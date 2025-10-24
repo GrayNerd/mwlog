@@ -1,6 +1,6 @@
 export namespace main {
 	
-	export class Reception {
+	export class Logging {
 	    id: number;
 	    callSign: string;
 	    frequency: string;
@@ -9,11 +9,10 @@ export namespace main {
 	    country: string;
 	    dateHeard: string;
 	    timeHeard: string;
-	    signalStrength: string;
 	    notes: string;
 	
 	    static createFrom(source: any = {}) {
-	        return new Reception(source);
+	        return new Logging(source);
 	    }
 	
 	    constructor(source: any = {}) {
@@ -26,7 +25,6 @@ export namespace main {
 	        this.country = source["country"];
 	        this.dateHeard = source["dateHeard"];
 	        this.timeHeard = source["timeHeard"];
-	        this.signalStrength = source["signalStrength"];
 	        this.notes = source["notes"];
 	    }
 	}

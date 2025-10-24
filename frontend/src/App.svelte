@@ -1,17 +1,34 @@
 <script>
   import { onMount, tick } from 'svelte';
-  import { GetAllReceptions, AddReception, UpdateReception, DeleteReception, GetCurrentDateTime } from '../wailsjs/go/main/App';
+  import { 
+    GetAllLoggings, AddLogging, UpdateLogging, DeleteLogging, GetCurrentDateTime, 
+    GetCurrentFrequency, SetFrequency, FindClosestMWFrequency, GetRigStatus,
+    GetRigAddress, SetRigAddress, TestRigConnection, GetMode, SendCustomCommand,
+    AttemptReconnection
+  } from '../wailsjs/go/main/App';
   import { TabulatorFull as Tabulator } from 'tabulator-tables';
 
   let table;
   let loading = false;
   let error = null;
   let tableInitialized = false;
-  let autoUpdateEnabled = true; // Default to active mode
+  let autoUpdateEnabled = true;
   let updateInterval;
-  let formWidth = 0;
+  let freqTable;
+  let selectedFrequency = null;
+  
+  // Hamlib integration state
+  let currentRadioFrequency = 0;
+  let closestMWFrequency = 0;
+  let isRigConnected = false;
+  let rigStatusMessage = 'Disconnected';
+  let rigAddress = 'localhost:4532';
+  let radioMode = '';
+  let frequencyPollInterval;
+  let reconnectionAttempts = 0;
+  const MAX_RECONNECTION_ATTEMPTS = 5;
 
-  // Country mapping for states/provinces - this now serves as our single source
+  // Country mapping for states/provinces
   const stateToCountry = {
     // US States -> United States
     'AL': 'United States', 'AK': 'United States', 'AZ': 'United States', 'AR': 'United States',
@@ -35,6 +52,9 @@
 
   // Get states and provinces from stateToCountry keys
   const statesAndProvinces = Object.keys(stateToCountry);
+
+  // North American MW frequencies (530-1700 kHz in 10 kHz steps)
+  const mwFrequencies = Array.from({ length: 118 }, (_, i) => 530 + i * 10);
 
   let formData = {
     id: null,
@@ -84,14 +104,11 @@
     autoUpdateEnabled = !autoUpdateEnabled;
     
     if (autoUpdateEnabled) {
-      // Start auto-update interval
       updateInterval = setInterval(async () => {
         await loadCurrentDateTime();
-      }, 60000); // Update every minute
-      // Do initial update immediately
+      }, 60000);
       loadCurrentDateTime();
     } else {
-      // Stop auto-update interval
       if (updateInterval) {
         clearInterval(updateInterval);
         updateInterval = null;
@@ -105,7 +122,6 @@
     formData.state = value;
     stateValid = validateState();
     
-    // Auto-fill country based on state
     if (stateValid && stateToCountry[value]) {
       formData.country = stateToCountry[value];
     }
@@ -117,12 +133,10 @@
     formData.state = value;
     stateValid = true;
     
-    // Auto-fill country based on state
     if (value && stateToCountry[value]) {
       formData.country = stateToCountry[value];
     }
     
-    // After selecting from dropdown, focus on notes field
     setTimeout(() => {
       document.getElementById('notes').focus();
     }, 10);
@@ -133,6 +147,8 @@
     const value = event.target.value;
     if (value === '' || (value >= 530 && value <= 1700)) {
       formData.frequency = value;
+      selectedFrequency = null;
+      clearFrequencySelection();
     }
   }
 
@@ -144,22 +160,211 @@
     }
   }
 
-  // Track form width changes
-  function trackFormWidth() {
-    const formContainer = document.querySelector('.form-container');
-    if (formContainer) {
-      const resizeObserver = new ResizeObserver(entries => {
-        for (let entry of entries) {
-          const newWidth = Math.round(entry.contentRect.width);
-          if (newWidth !== formWidth) {
-            formWidth = newWidth;
-            console.log(`Form width changed to: ${formWidth}px`);
-          }
-        }
-      });
-      
-      resizeObserver.observe(formContainer);
+  // Handle frequency selection from frequency list
+  function handleFrequencySelect(freq, row) {
+    formData.frequency = freq.toString();
+    selectedFrequency = freq;
+    
+    clearFrequencySelection();
+    if (row) {
+      row.getElement().classList.add('frequency-selected');
     }
+    
+    if (isRigConnected) {
+      setRadioFrequency(freq);
+    } else {
+      error = 'Radio is disconnected - cannot set frequency';
+      attemptReconnection();
+    }
+    
+    setTimeout(() => {
+      document.getElementById('callSign').focus();
+    }, 10);
+  }
+
+  // Clear frequency selection highlighting
+  function clearFrequencySelection() {
+    if (freqTable) {
+      const rows = freqTable.getRows();
+      rows.forEach(row => {
+        row.getElement().classList.remove('frequency-selected');
+      });
+    }
+  }
+
+  // Hamlib integration functions with auto-reconnection
+  async function readRadioFrequency() {
+    try {
+      const freq = await GetCurrentFrequency();
+      currentRadioFrequency = Math.round(freq);
+      await findClosestFrequency();
+      
+      try {
+        radioMode = await GetMode();
+      } catch (modeErr) {
+        radioMode = 'Unknown';
+      }
+      
+      if (!isRigConnected) {
+        console.log('✅ Radio reconnected successfully');
+        reconnectionAttempts = 0;
+      }
+      isRigConnected = true;
+      rigStatusMessage = `Connected: ${currentRadioFrequency} kHz ${radioMode}`;
+      
+    } catch (error) {
+      console.error('Failed to read radio frequency:', error);
+      handleRadioDisconnection(error);
+    }
+  }
+
+  async function findClosestFrequency() {
+    try {
+      const freq = await FindClosestMWFrequency();
+      closestMWFrequency = freq;
+      
+      if (freqTable) {
+        const rows = freqTable.getRows();
+        rows.forEach(row => {
+          const rowFreq = row.getData().frequency;
+          if (rowFreq === closestMWFrequency) {
+            row.getElement().classList.add('frequency-selected');
+            selectedFrequency = rowFreq;
+          } else {
+            row.getElement().classList.remove('frequency-selected');
+          }
+        });
+      }
+    } catch (error) {
+      console.error('Failed to find closest frequency:', error);
+    }
+  }
+
+  async function setRadioFrequency(freq) {
+    try {
+      await SetFrequency(freq);
+      await readRadioFrequency();
+    } catch (error) {
+      console.error('Failed to set frequency:', error);
+      handleRadioDisconnection(error);
+    }
+  }
+
+  function handleRadioDisconnection(error) {
+    if (isRigConnected) {
+      console.log('📻 Radio disconnected:', error.message);
+      isRigConnected = false;
+      rigStatusMessage = `Disconnected - ${error.message}`;
+      radioMode = '';
+      
+      attemptReconnection();
+    } else {
+      rigStatusMessage = `Disconnected - ${error.message}`;
+    }
+  }
+
+  async function attemptReconnection() {
+    if (reconnectionAttempts >= MAX_RECONNECTION_ATTEMPTS) {
+      console.log('Max reconnection attempts reached, giving up');
+      rigStatusMessage = 'Disconnected - Max reconnection attempts reached';
+      return;
+    }
+
+    reconnectionAttempts++;
+    console.log(`Attempting reconnection (${reconnectionAttempts}/${MAX_RECONNECTION_ATTEMPTS})...`);
+    
+    try {
+      const reconnected = await AttemptReconnection();
+      if (reconnected) {
+        console.log('✅ Successfully reconnected to radio');
+        isRigConnected = true;
+        reconnectionAttempts = 0;
+        await readRadioFrequency();
+      } else {
+        console.log(`❌ Reconnection attempt ${reconnectionAttempts} failed`);
+        const backoffTime = Math.min(1000 * Math.pow(2, reconnectionAttempts), 30000);
+        setTimeout(attemptReconnection, backoffTime);
+      }
+    } catch (err) {
+      console.log(`❌ Reconnection attempt ${reconnectionAttempts} failed:`, err);
+      const backoffTime = Math.min(1000 * Math.pow(2, reconnectionAttempts), 30000);
+      setTimeout(attemptReconnection, backoffTime);
+    }
+  }
+
+  async function checkRigStatus() {
+    try {
+      const status = await GetRigStatus();
+      const address = await GetRigAddress();
+      rigAddress = address;
+      
+      if (status) {
+        isRigConnected = true;
+        reconnectionAttempts = 0;
+        await readRadioFrequency();
+      } else {
+        isRigConnected = false;
+        rigStatusMessage = 'Disconnected - rigctld not available';
+        attemptReconnection();
+      }
+    } catch (error) {
+      console.error('Failed to check rig status:', error);
+      isRigConnected = false;
+      rigStatusMessage = 'Disconnected - rigctld not available';
+      attemptReconnection();
+    }
+  }
+
+  async function updateRigAddress() {
+    try {
+      await SetRigAddress(rigAddress);
+      reconnectionAttempts = 0;
+      await checkRigStatus();
+      error = null;
+    } catch (err) {
+      error = 'Failed to connect to rigctld: ' + err.message;
+      console.error('Failed to update rig address:', err);
+      handleRadioDisconnection(err);
+    }
+  }
+
+  async function testRigConnection() {
+    try {
+      const connected = await TestRigConnection();
+      if (connected) {
+        reconnectionAttempts = 0;
+        await checkRigStatus();
+        error = null;
+      } else {
+        error = 'Failed to connect to rigctld';
+        handleRadioDisconnection(new Error('Test connection failed'));
+      }
+    } catch (err) {
+      error = 'Failed to connect to rigctld: ' + err.message;
+      handleRadioDisconnection(err);
+    }
+  }
+
+  async function manualReconnect() {
+    console.log('Manual reconnection requested');
+    reconnectionAttempts = 0;
+    await attemptReconnection();
+  }
+
+  function startFrequencyPolling() {
+    if (frequencyPollInterval) {
+      clearInterval(frequencyPollInterval);
+    }
+    
+    frequencyPollInterval = setInterval(async () => {
+      if (isRigConnected) {
+        await readRadioFrequency();
+      } else {
+        if (reconnectionAttempts === 0) {
+          attemptReconnection();
+        }
+      }
+    }, 2000);
   }
 
   async function testBackendConnection() {
@@ -182,10 +387,8 @@
   }
 
   onMount(async () => {
-    // Wait for DOM to be fully rendered
     await tick();
     
-    // Test backend first
     const backendConnected = await testBackendConnection();
     
     if (!backendConnected) {
@@ -194,17 +397,22 @@
     }
     
     await loadCurrentDateTime();
+    await checkRigStatus();
+    await initFrequencyTable();
     await initTable();
     
-    // Start auto-update interval since it defaults to enabled
     if (autoUpdateEnabled) {
       updateInterval = setInterval(async () => {
         await loadCurrentDateTime();
       }, 60000);
     }
     
-    // Start tracking form width
-    trackFormWidth();
+    startFrequencyPolling();
+    
+    return () => {
+      if (updateInterval) clearInterval(updateInterval);
+      if (frequencyPollInterval) clearInterval(frequencyPollInterval);
+    };
   });
 
   async function loadCurrentDateTime() {
@@ -223,7 +431,6 @@
         }
       }
       
-      // Fallback to JavaScript if backend fails
       console.log('Using fallback datetime calculation');
       const now = new Date();
       const year = now.getUTCFullYear();
@@ -239,7 +446,6 @@
       
     } catch (err) {
       console.error('Error getting current datetime from backend:', err);
-      // Fallback to JavaScript calculation
       const now = new Date();
       const year = now.getUTCFullYear();
       const month = String(now.getUTCMonth() + 1).padStart(2, '0');
@@ -317,44 +523,96 @@
     updateDateTimeFields();
   }
 
-  async function initTable() {
+  async function initFrequencyTable() {
     try {
-      console.log('Loading receptions data...');
+      await tick();
       
-      if (typeof GetAllReceptions !== 'function') {
-        throw new Error('GetAllReceptions is not a function. Check Wails bindings.');
+      const freqElement = document.getElementById('frequency-list');
+      if (!freqElement) {
+        throw new Error('Frequency list element #frequency-list not found in DOM');
       }
       
-      const data = await GetAllReceptions();
+      console.log('Initializing frequency table...');
+      
+      const freqData = mwFrequencies.map(freq => ({
+        frequency: freq,
+        display: `${freq}`
+      }));
+      
+      freqTable = new Tabulator("#frequency-list", {
+        data: freqData,
+        layout: "fitColumns",
+        responsiveLayout: "hide",
+        rowHeight: 24,
+        height: "100%",
+        headerVisible: false,
+        columns: [
+          { 
+            title: "",
+            field: "display",
+            width: 70,
+            minWidth: 70,
+            maxWidth: 70,
+            headerHozAlign: "center",
+            hozAlign: "center",
+            headerSort: false,
+            formatter: function(cell) {
+              const freq = cell.getData().frequency;
+              const isSelected = selectedFrequency === freq;
+              return `<div class="frequency-cell ${isSelected ? 'frequency-selected' : ''}">${cell.getValue()}</div>`;
+            }
+          }
+        ]
+      });
+      
+      freqTable.on("rowClick", function(e, row) {
+        const freq = row.getData().frequency;
+        handleFrequencySelect(freq, row);
+      });
+      
+      console.log('Frequency table initialized successfully');
+      
+    } catch (err) {
+      console.error('Error initializing frequency table:', err);
+    }
+  }
+
+  async function initTable() {
+    try {
+      console.log('Loading loggings data...');
+      
+      if (typeof GetAllLoggings !== 'function') {
+        throw new Error('GetAllLoggings is not a function. Check Wails bindings.');
+      }
+      
+      const data = await GetAllLoggings();
       console.log('Received data:', data);
       
       if (data === undefined) {
-        throw new Error('GetAllReceptions returned undefined');
+        throw new Error('GetAllLoggings returned undefined');
       }
       
       if (data === null) {
-        throw new Error('GetAllReceptions returned null');
+        throw new Error('GetAllLoggings returned null');
       }
       
       const tableData = Array.isArray(data) ? data : [];
-      console.log(`Loaded ${tableData.length} receptions`);
+      console.log(`Loaded ${tableData.length} loggings`);
       
-      // Wait for DOM to be ready and ensure table element exists
       await tick();
       
-      const tableElement = document.getElementById('reception-table');
+      const tableElement = document.getElementById('logging-table');
       if (!tableElement) {
-        throw new Error('Table element #reception-table not found in DOM');
+        throw new Error('Table element #logging-table not found in DOM');
       }
       
       console.log('Table element found, initializing Tabulator...');
       
-      // Initialize table with the data - reordered to match new form order
-      table = new Tabulator("#reception-table", {
+      table = new Tabulator("#logging-table", {
         data: tableData,
         layout: "fitColumns",
         responsiveLayout: "hide",
-        rowHeight: 35, // Reduced row height
+        rowHeight: 35,
         columnDefaults: {
           resizable: false
         },
@@ -429,7 +687,7 @@
             minWidth: 100,
             headerHozAlign: "center",
             hozAlign: "left",
-            sorter: false // Disable sorting for notes column
+            headerSort: false
           },
           { 
             title: "Actions", 
@@ -440,14 +698,14 @@
             resizable: false,
             headerHozAlign: "center",
             hozAlign: "center",
-            sorter: false, // Disable sorting for actions column
+            headerSort: false,
             formatter: () => '<button class="edit-btn">Edit</button><button class="delete-btn">Delete</button>',
             cellClick: (e, cell) => {
               const row = cell.getRow();
               const data = row.getData();
               
               if (e.target.classList?.contains('delete-btn')) {
-                if (confirm('Delete this reception log?')) {
+                if (confirm('Delete this logging?')) {
                   handleDelete(data.id);
                 }
               } else if (e.target.classList?.contains('edit-btn')) {
@@ -460,7 +718,6 @@
       
       tableInitialized = true;
       
-      // Handle empty data
       if (tableData.length === 0) {
         handleEmptyTable();
       }
@@ -489,14 +746,14 @@
     
     try {
       table.setData([{
-        callSign: 'No receptions logged yet',
+        callSign: 'No loggings yet',
         frequency: '',
         city: '',
         state: '',
         country: '',
         dateHeard: '',
         timeHeard: '',
-        notes: 'Add your first reception using the form above!'
+        notes: 'Add your first logging using the form above!'
       }]);
       
       table.updateColumnDefinition("Actions", {
@@ -527,14 +784,14 @@
         country: String(formData.country || '').trim(),
         dateHeard: formData.dateHeard,
         timeHeard: formData.timeHeard,
-        notes: String(formData.notes || '').trim() // Ensure notes is included
+        notes: String(formData.notes || '').trim()
       };
       
       console.log('Submitting data:', submissionData);
 
       let result;
       if (formData.id) {
-        result = await UpdateReception(
+        result = await UpdateLogging(
           formData.id,
           submissionData.callSign,
           submissionData.frequency,
@@ -543,10 +800,10 @@
           submissionData.country,
           submissionData.dateHeard,
           submissionData.timeHeard,
-          submissionData.notes // Added notes parameter
+          submissionData.notes
         );
       } else {
-        result = await AddReception(
+        result = await AddLogging(
           submissionData.callSign,
           submissionData.frequency,
           submissionData.city,
@@ -554,18 +811,18 @@
           submissionData.country,
           submissionData.dateHeard,
           submissionData.timeHeard,
-          submissionData.notes // Added notes parameter
+          submissionData.notes
         );
       }
       
       console.log('Save result:', result);
       await resetForm();
       await refreshTable();
-      console.log('Successfully saved reception');
+      console.log('Successfully saved logging');
       
     } catch (err) {
-      console.error('Error saving reception:', err);
-      error = 'Error saving reception: ' + err.message;
+      console.error('Error saving logging:', err);
+      error = 'Error saving logging: ' + err.message;
     } finally {
       loading = false;
     }
@@ -585,22 +842,25 @@
     formData.city = data.city || '';
     formData.state = data.state || '';
     formData.country = data.country || '';
-    formData.notes = data.notes || ''; // Ensure notes is loaded when editing
+    formData.notes = data.notes || '';
     stateValid = validateState();
+    
+    selectedFrequency = null;
+    clearFrequencySelection();
     
     document.querySelector('.form-container')?.scrollIntoView({ behavior: 'smooth' });
   }
 
   async function handleDelete(id) {
-    if (!confirm('Are you sure you want to delete this reception log?')) {
+    if (!confirm('Are you sure you want to delete this logging?')) {
       return;
     }
     
     try {
-      await DeleteReception(id);
+      await DeleteLogging(id);
       await refreshTable();
     } catch (err) {
-      error = 'Error deleting reception: ' + err.message;
+      error = 'Error deleting logging: ' + err.message;
     }
   }
 
@@ -615,17 +875,19 @@
     formData.notes = '';
     stateValid = true;
     error = null;
+    selectedFrequency = null;
+    clearFrequencySelection();
   }
 
   async function refreshTable() {
     try {
       console.log('Refreshing table data...');
       
-      if (typeof GetAllReceptions !== 'function') {
-        throw new Error('GetAllReceptions is not available');
+      if (typeof GetAllLoggings !== 'function') {
+        throw new Error('GetAllLoggings is not available');
       }
       
-      const data = await GetAllReceptions();
+      const data = await GetAllLoggings();
       console.log('Refresh received data:', data);
       
       const tableData = Array.isArray(data) ? data : [];
@@ -637,13 +899,14 @@
           handleEmptyTable();
         } else {
           table.updateColumnDefinition("Actions", {
+            headerSort: false,
             formatter: () => '<button class="edit-btn">Edit</button><button class="delete-btn">Delete</button>',
             cellClick: (e, cell) => {
               const row = cell.getRow();
               const data = row.getData();
               
               if (e.target.classList?.contains('delete-btn')) {
-                if (confirm('Delete this reception log?')) {
+                if (confirm('Delete this logging?')) {
                   handleDelete(data.id);
                 }
               } else if (e.target.classList?.contains('edit-btn')) {
@@ -675,194 +938,223 @@
     </button>
   {/if}
 
-  <!-- FORM CONTAINER - Compact layout with Notes on second row -->
-  <div class="form-container">
-    <form on:submit={handleSubmit}>
-      <!-- First Line: All fields except Notes -->
-      <div class="form-section">
-        <div class="form-row compact-line">
-          <div class="input-group compact date-time-group">
-            <div class="clock-container">
-              <button 
-                type="button" 
-                class="clock-button {autoUpdateEnabled ? 'clock-enabled' : 'clock-disabled'}"
-                on:click={toggleAutoUpdate}
-                title="{autoUpdateEnabled ? 'Auto-update enabled - Click to disable' : 'Auto-update disabled - Click to enable'}"
-              >
-                <!-- Clock face (always visible) -->
-                <svg class="clock-face" width="24" height="24" viewBox="0 0 24 24" fill="none">
-                  <circle cx="12" cy="12" r="11" stroke="#00d9ff" stroke-width="2" fill="#16213e"/>
-                  <circle cx="12" cy="12" r="1.5" fill="#00d9ff"/>
-                  <!-- Hour hand - larger to fill more space -->
-                  <line x1="12" y1="12" x2="12" y2="5" stroke="#00d9ff" stroke-width="2.5" stroke-linecap="round"/>
-                  <!-- Minute hand - larger to fill more space -->
-                  <line x1="12" y1="12" x2="16.5" y2="12" stroke="#00d9ff" stroke-width="2" stroke-linecap="round"/>
-                </svg>
-                
-                <!-- NOT symbol (only when disabled) -->
-                {#if !autoUpdateEnabled}
-                  <svg class="not-symbol" width="24" height="24" viewBox="0 0 24 24" fill="none">
-                    <line x1="6" y1="6" x2="18" y2="18" stroke="#ff4444" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
-                    <line x1="18" y1="6" x2="6" y2="18" stroke="#ff4444" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
-                  </svg>
-                {/if}
+  <div class="main-container">
+    <!-- Frequency List Panel - Left Side -->
+    <div class="frequency-panel">
+      <div class="rig-controls">
+        <div class="rig-status {isRigConnected ? 'connected' : 'disconnected'}">
+          {isRigConnected ? '📻 ' : '❌ '}{rigStatusMessage}
+          {#if !isRigConnected && reconnectionAttempts > 0}
+            <div class="reconnection-info">
+              Reconnecting... ({reconnectionAttempts}/{MAX_RECONNECTION_ATTEMPTS})
+            </div>
+          {/if}
+        </div>
+        <div class="rig-address-control">
+          <label for="rigAddress">Rigctld:</label>
+          <input 
+            id="rigAddress"
+            type="text" 
+            bind:value={rigAddress}
+            placeholder="localhost:4532"
+          />
+          <button on:click={updateRigAddress} class="small-btn">Update</button>
+          <button on:click={testRigConnection} class="small-btn">Test</button>
+          {#if !isRigConnected}
+            <button on:click={manualReconnect} class="small-btn reconnect-btn">Reconnect</button>
+          {/if}
+        </div>
+      </div>
+      <div id="frequency-list" class="frequency-list"></div>
+    </div>
+
+    <!-- Main Content Area - Right Side -->
+    <div class="content-area">
+      <!-- FORM CONTAINER - Compact layout with Notes on second row -->
+      <div class="form-container">
+        <form on:submit={handleSubmit}>
+          <!-- First Line: All fields except Notes -->
+          <div class="form-section">
+            <div class="form-row compact-line">
+              <div class="input-group compact date-time-group">
+                <div class="clock-container">
+                  <button 
+                    type="button" 
+                    class="clock-button {autoUpdateEnabled ? 'clock-enabled' : 'clock-disabled'}"
+                    on:click={toggleAutoUpdate}
+                    title="{autoUpdateEnabled ? 'Auto-update enabled - Click to disable' : 'Auto-update disabled - Click to enable'}"
+                  >
+                    <svg class="clock-face" width="24" height="24" viewBox="0 0 24 24" fill="none">
+                      <circle cx="12" cy="12" r="11" stroke="#00d9ff" stroke-width="2" fill="#16213e"/>
+                      <circle cx="12" cy="12" r="1.5" fill="#00d9ff"/>
+                      <line x1="12" y1="12" x2="12" y2="5" stroke="#00d9ff" stroke-width="2.5" stroke-linecap="round"/>
+                      <line x1="12" y1="12" x2="16.5" y2="12" stroke="#00d9ff" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                    
+                    {#if !autoUpdateEnabled}
+                      <svg class="not-symbol" width="24" height="24" viewBox="0 0 24 24" fill="none">
+                        <line x1="6" y1="6" x2="18" y2="18" stroke="#ff4444" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+                        <line x1="18" y1="6" x2="6" y2="18" stroke="#ff4444" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+                      </svg>
+                    {/if}
+                  </button>
+                </div>
+                <label for="dateUTC">Date (UTC)</label>
+                <input
+                  id="dateUTC"
+                  type="date"
+                  bind:value={formData.dateUTC}
+                  on:change={updateDateTimeFields}
+                  required
+                  class:field-valid={formData.dateUTC}
+                  class:field-empty={!formData.dateUTC}
+                />
+              </div>
+              
+              <div class="input-group compact time-group">
+                <label for="timeUTC">Time (UTC)</label>
+                <input
+                  id="timeUTC"
+                  type="text"
+                  bind:value={formData.timeUTC}
+                  on:input={updateDateTimeFields}
+                  required
+                  pattern="([01][0-9]|2[0-3])[0-5][0-9]"
+                  maxlength="4"
+                  title="Enter time as HHMM (00-23 hours, 00-59 minutes)"
+                  class:field-valid={isTimeValid && formData.timeUTC}
+                  class:field-invalid={formData.timeUTC && !isTimeValid}
+                  class:field-empty={!formData.timeUTC}
+                />
+              </div>
+
+              <div class="input-group compact freq-group">
+                <label for="frequency">Freq (kHz)</label>
+                <input
+                  id="frequency"
+                  type="number"
+                  step="1"
+                  bind:value={formData.frequency}
+                  on:input={handleFrequencyInput}
+                  required
+                  min="530"
+                  max="1700"
+                  class:field-valid={validateFrequency() && formData.frequency}
+                  class:field-invalid={formData.frequency && !validateFrequency()}
+                  class:field-empty={!formData.frequency}
+                  on:wheel={(e) => e.preventDefault()}
+                />
+              </div>
+
+              <div class="input-group compact callsign-group">
+                <label for="callSign">Callsign</label>
+                <input
+                  id="callSign"
+                  type="text"
+                  bind:value={formData.callSign}
+                  required
+                  style="text-transform: uppercase;"
+                  class:field-valid={formData.callSign}
+                  class:field-empty={!formData.callSign}
+                />
+              </div>
+
+              <div class="input-group compact city-group">
+                <label for="city">City</label>
+                <input
+                  id="city"
+                  type="text"
+                  bind:value={formData.city}
+                  maxlength="50"
+                  class:field-valid={formData.city}
+                  class:field-empty={!formData.city}
+                />
+              </div>
+              
+              <div class="input-group compact state-group">
+                <label for="state">State/Prov</label>
+                <div class="state-input-container">
+                  <input
+                    id="state"
+                    type="text"
+                    bind:value={formData.state}
+                    on:input={handleStateInput}
+                    on:keydown={handleStateKeydown}
+                    maxlength="2"
+                    style="text-transform: uppercase;"
+                    class:field-valid={stateValid && formData.state}
+                    class:field-invalid={formData.state && !stateValid}
+                    class:field-empty={!formData.state}
+                  />
+                  <select on:change={handleStateSelect} class="state-dropdown" tabindex="-1">
+                    <option value="">Select...</option>
+                    {#each statesAndProvinces as state}
+                      <option value={state}>{state}</option>
+                    {/each}
+                  </select>
+                </div>
+              </div>
+              
+              <div class="input-group compact country-group">
+                <label for="country">Country</label>
+                <input
+                  id="country"
+                  type="text"
+                  bind:value={formData.country}
+                  maxlength="50"
+                  class:field-valid={formData.country}
+                  class:field-empty={!formData.country}
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- Second Line: Notes Only -->
+          <div class="form-section">
+            <div class="form-row">
+              <div class="input-group notes-full-width">
+                <label for="notes">Notes</label>
+                <textarea
+                  id="notes"
+                  placeholder="Additional notes about the logging..."
+                  bind:value={formData.notes}
+                  rows="2"
+                  maxlength="500"
+                  class:field-valid={formData.notes}
+                  class:field-empty={!formData.notes}
+                />
+                <div class="char-count">{formData.notes.length}/500</div>
+              </div>
+            </div>
+          </div>
+          
+          <div class="button-group">
+            {#if formData.id}
+              <button type="submit" class="update-btn" disabled={loading}>
+                {#if loading}Updating...{:else}Update Logging{/if}
               </button>
+              <button type="button" on:click={resetForm} class="cancel-btn" disabled={loading}>
+                Cancel
+              </button>
+            {:else}
+              <button type="submit" disabled={loading}>
+                {#if loading}Adding...{:else}Add Logging{/if}
+              </button>
+            {/if}
+          </div>
+        </form>
+      </div>
+
+      <div class="table-container">
+        <div id="logging-table" class="logging-table">
+          {#if !tableInitialized}
+            <div class="loading">
+              <div>Loading logging data...</div>
+              <div class="loading-details">Initializing table</div>
             </div>
-            <label for="dateUTC">Date (UTC)</label>
-            <input
-              id="dateUTC"
-              type="date"
-              bind:value={formData.dateUTC}
-              on:change={updateDateTimeFields}
-              required
-              class:field-valid={formData.dateUTC}
-              class:field-empty={!formData.dateUTC}
-            />
-          </div>
-          
-          <div class="input-group compact time-group">
-            <label for="timeUTC">Time (UTC)</label>
-            <input
-              id="timeUTC"
-              type="text"
-              bind:value={formData.timeUTC}
-              on:input={updateDateTimeFields}
-              required
-              pattern="([01][0-9]|2[0-3])[0-5][0-9]"
-              maxlength="4"
-              title="Enter time as HHMM (00-23 hours, 00-59 minutes)"
-              class:field-valid={isTimeValid && formData.timeUTC}
-              class:field-invalid={formData.timeUTC && !isTimeValid}
-              class:field-empty={!formData.timeUTC}
-            />
-          </div>
-
-          <div class="input-group compact freq-group">
-            <label for="frequency">Freq (kHz)</label>
-            <input
-              id="frequency"
-              type="number"
-              step="1"
-              bind:value={formData.frequency}
-              on:input={handleFrequencyInput}
-              required
-              min="530"
-              max="1700"
-              class:field-valid={validateFrequency() && formData.frequency}
-              class:field-invalid={formData.frequency && !validateFrequency()}
-              class:field-empty={!formData.frequency}
-              on:wheel={(e) => e.preventDefault()}
-            />
-          </div>
-
-          <div class="input-group compact callsign-group">
-            <label for="callSign">Callsign</label>
-            <input
-              id="callSign"
-              type="text"
-              bind:value={formData.callSign}
-              required
-              style="text-transform: uppercase;"
-              class:field-valid={formData.callSign}
-              class:field-empty={!formData.callSign}
-            />
-          </div>
-
-          <div class="input-group compact city-group">
-            <label for="city">City</label>
-            <input
-              id="city"
-              type="text"
-              bind:value={formData.city}
-              maxlength="50"
-              class:field-valid={formData.city}
-              class:field-empty={!formData.city}
-            />
-          </div>
-          
-          <div class="input-group compact state-group">
-            <label for="state">State/Prov</label>
-            <div class="state-input-container">
-              <input
-                id="state"
-                type="text"
-                bind:value={formData.state}
-                on:input={handleStateInput}
-                on:keydown={handleStateKeydown}
-                maxlength="2"
-                style="text-transform: uppercase;"
-                class:field-valid={stateValid && formData.state}
-                class:field-invalid={formData.state && !stateValid}
-                class:field-empty={!formData.state}
-              />
-              <select on:change={handleStateSelect} class="state-dropdown" tabindex="-1">
-                <option value="">Select...</option>
-                {#each statesAndProvinces as state}
-                  <option value={state}>{state}</option>
-                {/each}
-              </select>
-            </div>
-          </div>
-          
-          <div class="input-group compact country-group">
-            <label for="country">Country</label>
-            <input
-              id="country"
-              type="text"
-              bind:value={formData.country}
-              maxlength="50"
-              class:field-valid={formData.country}
-              class:field-empty={!formData.country}
-            />
-          </div>
+          {/if}
         </div>
       </div>
-
-      <!-- Second Line: Notes Only -->
-      <div class="form-section">
-        <div class="form-row">
-          <div class="input-group notes-full-width">
-            <label for="notes">Notes</label>
-            <textarea
-              id="notes"
-              placeholder="Additional notes about the reception..."
-              bind:value={formData.notes}
-              rows="2"
-              maxlength="500"
-              class:field-valid={formData.notes}
-              class:field-empty={!formData.notes}
-            />
-            <div class="char-count">{formData.notes.length}/500</div>
-          </div>
-        </div>
-      </div>
-      
-      <div class="button-group">
-        {#if formData.id}
-          <button type="submit" class="update-btn" disabled={loading}>
-            {#if loading}Updating...{:else}Update Reception{/if}
-          </button>
-          <button type="button" on:click={resetForm} class="cancel-btn" disabled={loading}>
-            Cancel
-          </button>
-        {:else}
-          <button type="submit" disabled={loading}>
-            {#if loading}Adding...{:else}Add Reception{/if}
-          </button>
-        {/if}
-      </div>
-    </form>
-  </div>
-
-  <div class="table-container">
-    <!-- Always render the table element, just conditionally show loading state -->
-    <div id="reception-table" class="reception-table">
-      {#if !tableInitialized}
-        <div class="loading">
-          <div>Loading reception data...</div>
-          <div class="loading-details">Initializing table</div>
-        </div>
-      {/if}
     </div>
   </div>
 </div>
@@ -879,34 +1171,183 @@
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
     line-height: 1.0;
     color: #eee;
-    min-width: 1024px; /* Changed to 1024px minimum width */
-    overflow-x: auto; /* Allow horizontal scrolling if needed */
+    min-width: 1120px;
+    overflow-x: auto;
   }
 
   .app {
     padding: 10px;
     min-height: 100vh;
-    max-width: 1400px;
+    max-width: 1500px;
     margin: 0 auto;
-    min-width: 1024px; /* Changed to 1024px minimum width */
+    min-width: 1120px;
   }
 
-  .header {
+  .main-container {
+    display: flex;
+    gap: 10px;
+    height: calc(100vh - 20px);
+  }
+
+  /* Frequency Panel */
+  .frequency-panel {
+    width: 80px;
+    min-width: 80px;
+    background: #16213e;
+    border-radius: 10px;
+    border: 2px solid #00d9ff;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .rig-controls {
+    padding: 8px;
+    background: #0f3460;
+    border-bottom: 1px solid #00d9ff;
+  }
+
+  .rig-status {
+    padding: 6px;
+    font-size: 0.7rem;
     text-align: center;
-    margin-bottom: 10px;
-    padding: 5px 0;
+    border-radius: 4px;
+    margin-bottom: 6px;
+    font-weight: bold;
   }
 
-  h1 {
-    font-size: 1rem;
-    margin-bottom: 10px;
+  .rig-status.connected {
+    background: #1b5e20;
+    color: #a5d6a7;
+    border: 1px solid #4caf50;
+  }
+
+  .rig-status.disconnected {
+    background: #b71c1c;
+    color: #ffcdd2;
+    border: 1px solid #f44336;
+  }
+
+  .reconnection-info {
+    font-size: 0.6rem;
+    margin-top: 2px;
+    opacity: 0.8;
+    font-weight: normal;
+  }
+
+  .rig-address-control {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+
+  .rig-address-control label {
+    font-size: 0.6rem;
     color: #00d9ff;
-    text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    margin-bottom: 0;
+    white-space: nowrap;
   }
 
-  .header p {
-    color: #a0a0a0;
-    font-size: 1.1rem;
+  .rig-address-control input {
+    flex: 1;
+    padding: 3px 4px;
+    font-size: 0.7rem;
+    height: 22px;
+  }
+
+  .small-btn {
+    padding: 3px 6px;
+    font-size: 0.6rem;
+    height: 22px;
+    white-space: nowrap;
+  }
+
+  .reconnect-btn {
+    background: #ff9800;
+    color: #1a1a2e;
+  }
+
+  .reconnect-btn:hover {
+    background: #f57c00;
+  }
+
+  .frequency-list {
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* Frequency Tabulator Styling */
+  :global(#frequency-list) {
+    background: transparent;
+    border: none;
+  }
+
+  :global(#frequency-list .tabulator) {
+    background: transparent;
+    border: none;
+    font-size: 11px;
+  }
+
+  :global(#frequency-list .tabulator-header) {
+    display: none !important;
+  }
+
+  :global(#frequency-list .tabulator-col) {
+    border-right: none;
+    background: transparent !important;
+    padding: 0 !important;
+  }
+
+  :global(#frequency-list .tabulator-row) {
+    background: #16213e;
+    color: #eee;
+    border-bottom: 1px solid #0f3460;
+    cursor: pointer;
+    height: 24px !important;
+    min-height: 24px !important;
+  }
+
+  :global(#frequency-list .tabulator-row:hover) {
+    background: #1f2d4a !important;
+  }
+
+  :global(#frequency-list .tabulator-row.tabulator-row-even) {
+    background: #1a2540;
+  }
+
+  :global(#frequency-list .tabulator-row.frequency-selected),
+  :global(#frequency-list .frequency-cell.frequency-selected) {
+    background: #0f3460 !important;
+    color: #00d9ff !important;
+    font-weight: bold;
+    border: 1px solid #00d9ff !important;
+  }
+
+  :global(#frequency-list .tabulator-cell) {
+    border-right: none;
+    padding: 2px 1px !important;
+    text-align: center;
+    line-height: 1 !important;
+    height: 24px !important;
+  }
+
+  :global(#frequency-list .frequency-cell) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    width: 100%;
+    border-radius: 3px;
+    transition: all 0.2s ease;
+  }
+
+  /* Content Area */
+  .content-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
   }
 
   .error-message {
@@ -940,10 +1381,9 @@
     background: #16213e;
     padding: 20px;
     border-radius: 10px;
-    margin-bottom: 20px;
     box-shadow: 0 6px 12px rgba(0,0,0,0.3);
     border: 2px solid #00d9ff;
-    min-width: 984px; /* Adjusted to account for 1024px window */
+    min-width: 0;
   }
 
   .form-section {
@@ -985,22 +1425,22 @@
     min-height: 60px;
   }
 
-  /* Clock button styles - FIXED POSITIONING */
+  /* Clock button styles */
   .date-time-group {
     position: relative;
-    margin-left: 40px; /* Push everything right to make space for clock */
-    width: 110px; /* Fixed width for date group */
+    margin-left: 40px;
+    width: 110px;
   }
 
   .clock-container {
     position: absolute;
-    left: -40px; /* Position inside the left border */
-    top: 17px; /* Changed from 30px to 17px */
+    left: -40px;
+    top: 17px;
   }
 
   .clock-button {
-    width: 34px; /* Match the height of input fields */
-    height: 34px; /* Match the height of input fields */
+    width: 34px;
+    height: 34px;
     border: 2px solid #00d9ff;
     border-radius: 50%;
     background: #16213e;
@@ -1041,14 +1481,15 @@
     transform: translate(-50%, -50%);
   }
 
+  /* Tighter input field widths */
   .time-group {
     margin-left: 40px; 
-    width: 85px; 
+    width: 70px;
   }
 
   .freq-group {
     margin-left: 40px; 
-    width: 80px;
+    width: 70px;
   }
 
   .callsign-group {
@@ -1094,7 +1535,7 @@
     cursor: pointer;
     font-size: 0.8rem;
     padding: 0 4px;
-    max-height: 30px; /* Prevent dropdown from being too tall */
+    max-height: 30px;
     overflow: hidden;
   }
 
@@ -1116,7 +1557,7 @@
   }
 
   .form-row.compact-line {
-    grid-template-columns: 110px 85px 80px 90px 110px 70px 110px 1fr;
+    grid-template-columns: 110px 70px 70px 90px 110px 70px 110px 1fr;
     gap: 10px;
     margin-bottom: 10px;
     align-items: end;
@@ -1176,11 +1617,13 @@
     margin-top: 2px;
   }
 
+  /* Tighter button spacing */
   .button-group {
     display: flex;
     gap: 10px;
     flex-wrap: wrap;
-    margin-top: 15px;
+    margin-top: 10px;
+    margin-bottom: 5px;
   }
 
   button {
@@ -1228,18 +1671,13 @@
     overflow: hidden;
     box-shadow: 0 6px 12px rgba(0,0,0,0.3);
     border: 2px solid #00d9ff;
-    min-width: 984px; /* Adjusted to match form width */
+    flex: 1;
+    min-width: 0;
   }
 
-  .table-container h2 {
-    padding: 20px 25px 0;
-    color: #00d9ff;
-    font-size: 1.5rem;
-  }
-
-  .reception-table {
-    padding: 0; /* Remove padding to eliminate blank space on sides */
-    min-height: 400px;
+  .logging-table {
+    padding: 0;
+    height: 100%;
   }
 
   .loading {
@@ -1255,11 +1693,12 @@
     margin-top: 5px;
   }
 
-  /* Tabulator styling - Remove padding and ensure full width */
-  :global(#reception-table) {
+  /* Tabulator styling */
+  :global(#logging-table) {
     background: transparent;
     border: none;
     border-radius: 6px;
+    height: 100%;
   }
 
   :global(.tabulator) {
@@ -1286,23 +1725,6 @@
     padding: 0 !important;
   }
 
-  /* Remove sort indicator from notes and actions columns */
-  :global(.tabulator-col[field="notes"] .tabulator-col-sorter),
-  :global(.tabulator-col[field="actions"] .tabulator-col-sorter) {
-    display: none !important;
-  }
-
-  /* Make notes and actions columns not clickable for sorting */
-  :global(.tabulator-col[field="notes"]),
-  :global(.tabulator-col[field="actions"]) {
-    pointer-events: none;
-  }
-
-  :global(.tabulator-col[field="notes"] .tabulator-col-title),
-  :global(.tabulator-col[field="actions"] .tabulator-col-title) {
-    pointer-events: none;
-  }
-
   :global(.tabulator-row) {
     background: #16213e;
     color: #eee;
@@ -1322,7 +1744,7 @@
 
   :global(.tabulator-cell) {
     border-right: 1px solid #0f3460;
-    padding: 6px 8px !important; /* Reduced vertical padding */
+    padding: 6px 8px !important;
     line-height: 1.2 !important;
     vertical-align: middle !important;
   }
@@ -1340,18 +1762,18 @@
     padding-right: 8px !important;
   }
 
-  /* Action buttons styling - remove padding and make compact */
+  /* Action buttons styling */
   :global(.edit-btn), :global(.delete-btn) {
-    padding: 4px 8px !important; /* Reduced padding */
-    margin: 0 2px !important; /* Reduced margin */
-    font-size: 11px !important; /* Smaller font */
+    padding: 4px 8px !important;
+    margin: 0 2px !important;
+    font-size: 11px !important;
     border-radius: 3px !important;
     border: none;
     cursor: pointer;
     font-weight: 600;
     transition: all 0.2s;
     line-height: 1 !important;
-    height: 22px !important; /* Fixed height */
+    height: 22px !important;
   }
 
   :global(.edit-btn) {
@@ -1374,20 +1796,20 @@
 
   /* Remove extra padding from action column cells */
   :global(.tabulator-cell[title="Actions"]) {
-    padding: 2px 4px !important; /* Minimal padding */
+    padding: 2px 4px !important;
   }
 
-  /* Field sizing - tighter layout */
+  /* Field sizing */
   #dateUTC {
     width: 110px;
   }
 
   #timeUTC {
-    width: 85px;
+    width: 70px;
   }
 
   #frequency {
-    width: 80px;
+    width: 70px;
   }
 
   #callSign {
@@ -1395,7 +1817,7 @@
   }
 
   #city {
-    width: 110px;
+    width: 110;
   }
 
   #state {
@@ -1406,45 +1828,25 @@
     width: 110px;
   }
 
-  /* Prevent window from being resized smaller than minimum */
-  @media (max-width: 1024px) {
+  /* Responsive adjustments */
+  @media (max-width: 1200px) {
     :global(body) {
-      min-width: 1024px;
+      min-width: 1120px;
     }
     
     .app {
-      min-width: 1024px;
-    }
-    
-    .form-container {
-      min-width: 984px;
-    }
-    
-    .table-container {
-      min-width: 984px;
+      min-width: 1120px;
     }
   }
 
   @media (max-width: 768px) {
     :global(body) {
-      min-width: 1024px; /* Keep 1024px minimum */
+      min-width: 1120px;
     }
     
     .app {
-      min-width: 1024px;
+      min-width: 1120px;
       padding: 10px;
-    }
-    
-    .form-container {
-      min-width: 984px;
-    }
-    
-    .table-container {
-      min-width: 984px;
-    }
-    
-    h1 {
-      font-size: 2rem;
     }
     
     .form-row.compact-line {
@@ -1470,7 +1872,7 @@
       width: 100%;
     }
     
-    .reception-table {
+    .logging-table {
       padding: 0;
     }
     
@@ -1480,33 +1882,6 @@
 
     #dateUTC, #timeUTC, #frequency, #callSign, #city, #state, #country {
       width: 100%;
-    }
-  }
-
-  @media (max-width: 480px) {
-    :global(body) {
-      min-width: 1024px; /* Keep 1024px minimum */
-    }
-    
-    .app {
-      min-width: 1024px;
-    }
-    
-    .form-container {
-      padding: 15px;
-      min-width: 984px;
-    }
-    
-    .table-container {
-      min-width: 984px;
-    }
-    
-    h1 {
-      font-size: 1.75rem;
-    }
-    
-    .header p {
-      font-size: 1rem;
     }
   }
 </style>

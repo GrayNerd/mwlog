@@ -1,12 +1,18 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
+	"math"
+	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	_ "github.com/mattn/go-sqlite3"
@@ -14,42 +20,46 @@ import (
 
 // App struct
 type App struct {
-	ctx context.Context
-	db  *sql.DB
+	ctx         context.Context
+	db          *sql.DB
+	rigAddress  string
+	isConnected bool
+	mu          sync.RWMutex
 }
 
-type Reception struct {
-	ID            int    `json:"id"`
-	CallSign      string `json:"callSign"`
-	Frequency     string `json:"frequency"`
-	City          string `json:"city"`
-	State         string `json:"state"`
-	Country       string `json:"country"`
-	DateHeard     string `json:"dateHeard"`      // YYYY-MM-DD
-	TimeHeard     string `json:"timeHeard"`      // HHMM
-	SignalStrength string `json:"signalStrength"`
-	Notes         string `json:"notes"`
+type Logging struct {
+	ID        int    `json:"id"`
+	CallSign  string `json:"callSign"`
+	Frequency string `json:"frequency"`
+	City      string `json:"city"`
+	State     string `json:"state"`
+	Country   string `json:"country"`
+	DateHeard string `json:"dateHeard"`
+	TimeHeard string `json:"timeHeard"`
+	Notes     string `json:"notes"`
 }
 
 // NewApp creates a new App application struct
 func NewApp() *App {
-	return &App{}
+	return &App{
+		rigAddress: "localhost:4532",
+	}
 }
 
 // startup is called when the app starts
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
-	
+
 	// Get the executable directory
 	exePath, err := os.Executable()
 	if err != nil {
 		panic(fmt.Sprintf("Failed to get executable path: %v", err))
 	}
 	exeDir := filepath.Dir(exePath)
-	
+
 	// Database file path in the same directory as executable
 	dbPath := filepath.Join(exeDir, "radio_log.db")
-	
+
 	// Check if database file exists
 	dbExists := false
 	if _, err := os.Stat(dbPath); err == nil {
@@ -58,10 +68,9 @@ func (a *App) startup(ctx context.Context) {
 	} else if os.IsNotExist(err) {
 		fmt.Printf("📝 Database file does not exist, will create: %s\n", dbPath)
 	} else {
-		// Some other error occurred
 		panic(fmt.Sprintf("Failed to check database file: %v", err))
 	}
-	
+
 	// Initialize database
 	db, err := sql.Open("sqlite3", dbPath)
 	if err != nil {
@@ -77,7 +86,7 @@ func (a *App) startup(ctx context.Context) {
 
 	// Create table if it doesn't exist
 	createTableSQL := `
-	CREATE TABLE IF NOT EXISTS receptions (
+	CREATE TABLE IF NOT EXISTS loggings (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
 		call_sign TEXT NOT NULL,
 		frequency TEXT NOT NULL,
@@ -86,205 +95,394 @@ func (a *App) startup(ctx context.Context) {
 		country TEXT,
 		date_heard TEXT NOT NULL,
 		time_heard TEXT NOT NULL,
-		signal_strength TEXT,
 		notes TEXT
 	);`
-	
+
 	_, err = db.Exec(createTableSQL)
 	if err != nil {
 		panic(fmt.Sprintf("Failed to create table: %v", err))
 	}
-	
+
+	// Test rigctld connection (non-blocking)
+	go a.testInitialConnection()
+
 	// Log database status
 	if dbExists {
 		fmt.Printf("✅ Database opened successfully: %s\n", dbPath)
-		
-		// Verify table exists and count records
+
 		var tableExists bool
 		err = db.QueryRow(`
 			SELECT EXISTS (
 				SELECT 1 FROM sqlite_master 
-				WHERE type='table' AND name='receptions'
+				WHERE type='table' AND name='loggings'
 			)
 		`).Scan(&tableExists)
-		
+
 		if err != nil {
 			fmt.Printf("⚠️  Warning: Could not verify table existence: %v\n", err)
 		} else if tableExists {
 			var count int
-			err = db.QueryRow("SELECT COUNT(*) FROM receptions").Scan(&count)
+			err = db.QueryRow("SELECT COUNT(*) FROM loggings").Scan(&count)
 			if err != nil {
-				fmt.Printf("📊 Table 'receptions' exists\n")
+				fmt.Printf("📊 Table 'loggings' exists\n")
 			} else {
-				fmt.Printf("📊 Table 'receptions' exists with %d records\n", count)
+				fmt.Printf("📊 Table 'loggings' exists with %d records\n", count)
 			}
 		} else {
-			fmt.Printf("⚠️  Warning: Table 'receptions' does not exist, creating...\n")
+			fmt.Printf("⚠️  Warning: Table 'loggings' does not exist, creating...\n")
 			_, err = db.Exec(createTableSQL)
 			if err != nil {
 				panic(fmt.Sprintf("Failed to create table: %v", err))
 			}
-			fmt.Printf("✅ Table 'receptions' created successfully\n")
+			fmt.Printf("✅ Table 'loggings' created successfully\n")
 		}
 	} else {
 		fmt.Printf("✅ New database created: %s\n", dbPath)
-		fmt.Printf("✅ Table 'receptions' created successfully\n")
+		fmt.Printf("✅ Table 'loggings' created successfully\n")
 	}
 }
 
-// tableExists checks if the receptions table exists
+// testInitialConnection tests connection without blocking startup
+func (a *App) testInitialConnection() {
+	_, err := a.GetCurrentFrequency()
+	if err != nil {
+		log.Printf("⚠️  Could not connect to rigctld at %s: %v", a.rigAddress, err)
+	} else {
+		a.mu.Lock()
+		a.isConnected = true
+		a.mu.Unlock()
+		log.Printf("✅ Connected to rigctld at %s", a.rigAddress)
+	}
+}
+
+// Hamlib integration functions
+func (a *App) sendRigCommand(command string) (string, error) {
+	conn, err := net.Dial("tcp", a.rigAddress)
+	if err != nil {
+		a.mu.Lock()
+		a.isConnected = false
+		a.mu.Unlock()
+		return "", fmt.Errorf("failed to connect to rigctld: %v", err)
+	}
+	defer conn.Close()
+
+	// Set read timeout
+	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+
+	// Send command
+	_, err = conn.Write([]byte(command + "\n"))
+	if err != nil {
+		a.mu.Lock()
+		a.isConnected = false
+		a.mu.Unlock()
+		return "", fmt.Errorf("failed to send command: %v", err)
+	}
+
+	// Use bufio.Reader to read until newline
+	reader := bufio.NewReader(conn)
+	response, err := reader.ReadString('\n')
+	if err != nil {
+		a.mu.Lock()
+		a.isConnected = false
+		a.mu.Unlock()
+		return "", fmt.Errorf("failed to read response: %v", err)
+	}
+
+	a.mu.Lock()
+	a.isConnected = true
+	a.mu.Unlock()
+	response = strings.TrimSpace(response)
+
+	// Check for rigctl error response (starts with RPRT)
+	if strings.HasPrefix(response, "RPRT") {
+		parts := strings.Split(response, " ")
+		if len(parts) > 1 {
+			if errorCode, err := strconv.Atoi(parts[1]); err == nil && errorCode != 0 {
+				return "", fmt.Errorf("rig error: %d", errorCode)
+			}
+		}
+	}
+
+	return response, nil
+}
+
+func (a *App) getFrequency() (float64, error) {
+	response, err := a.sendRigCommand("f")
+	if err != nil {
+		return 0, err
+	}
+
+	// Parse frequency response (in Hz)
+	frequencyHz, err := strconv.ParseFloat(response, 64)
+	if err != nil {
+		return 0, fmt.Errorf("failed to parse frequency: %v", err)
+	}
+
+	// Convert Hz to kHz
+	frequencykHz := frequencyHz / 1000.0
+
+	return frequencykHz, nil
+}
+
+func (a *App) getMode() (string, error) {
+	response, err := a.sendRigCommand("m")
+	if err != nil {
+		return "", err
+	}
+
+	// Mode response format: "MODE PASSBAND"
+	parts := strings.Split(response, " ")
+	if len(parts) > 0 {
+		return parts[0], nil
+	}
+
+	return response, nil
+}
+
+// GetCurrentFrequency returns the current frequency from the radio in kHz
+func (a *App) GetCurrentFrequency() (float64, error) {
+	return a.getFrequency()
+}
+
+// SetFrequency sets the radio to a specific frequency (in kHz)
+func (a *App) SetFrequency(frequencykHz float64) error {
+	// Convert kHz to Hz
+	frequencyHz := int(frequencykHz * 1000)
+	_, err := a.sendRigCommand(fmt.Sprintf("F %d", frequencyHz))
+	return err
+}
+
+// FindClosestMWFrequency finds the closest MW frequency to the radio's current frequency
+func (a *App) FindClosestMWFrequency() (float64, error) {
+	currentFreq, err := a.GetCurrentFrequency()
+	if err != nil {
+		return 0, err
+	}
+	
+	// MW frequencies (530-1700 kHz in 10 kHz steps)
+	mwFrequencies := generateMWFrequencies()
+	closestFreq := mwFrequencies[0]
+	smallestDiff := math.Abs(currentFreq - closestFreq)
+
+	for _, freq := range mwFrequencies {
+		diff := math.Abs(currentFreq - freq)
+		if diff < smallestDiff {
+			smallestDiff = diff
+			closestFreq = freq
+		}
+	}
+	return closestFreq, nil
+}
+
+func generateMWFrequencies() []float64 {
+	var freqs []float64
+	for i := 530; i <= 1700; i += 10 {
+		freqs = append(freqs, float64(i))
+	}
+	return freqs
+}
+
+// GetRigStatus returns the connection status of the rig
+func (a *App) GetRigStatus() bool {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.isConnected
+}
+
+// GetRigAddress returns the current rigctld address
+func (a *App) GetRigAddress() string {
+	return a.rigAddress
+}
+
+// SetRigAddress sets a new rigctld address and tests the connection
+func (a *App) SetRigAddress(address string) error {
+	oldAddress := a.rigAddress
+	a.rigAddress = address
+
+	// Test connection with new address
+	_, err := a.GetCurrentFrequency()
+	if err != nil {
+		// Revert if new address fails
+		a.rigAddress = oldAddress
+		return fmt.Errorf("failed to connect to %s: %v", address, err)
+	}
+
+	a.mu.Lock()
+	a.isConnected = true
+	a.mu.Unlock()
+	return nil
+}
+
+// TestRigConnection tests the connection to rigctld
+func (a *App) TestRigConnection() (bool, error) {
+	_, err := a.GetCurrentFrequency()
+	if err != nil {
+		a.mu.Lock()
+		a.isConnected = false
+		a.mu.Unlock()
+		return false, err
+	}
+	a.mu.Lock()
+	a.isConnected = true
+	a.mu.Unlock()
+	return true, nil
+}
+
+// AttemptReconnection attempts to reconnect to the radio
+func (a *App) AttemptReconnection() (bool, error) {
+	log.Printf("Attempting to reconnect to rigctld at %s...", a.rigAddress)
+	connected, err := a.TestRigConnection()
+	if connected {
+		log.Printf("✅ Successfully reconnected to rigctld at %s", a.rigAddress)
+	} else {
+		log.Printf("❌ Failed to reconnect to rigctld at %s: %v", a.rigAddress, err)
+	}
+	return connected, err
+}
+
+// GetMode returns the current radio mode
+func (a *App) GetMode() (string, error) {
+	return a.getMode()
+}
+
+// SendCustomCommand sends a custom command to rigctld
+func (a *App) SendCustomCommand(command string) (string, error) {
+	return a.sendRigCommand(command)
+}
+
+// Database functions
 func (a *App) tableExists() (bool, error) {
 	var exists bool
 	query := `
 		SELECT EXISTS (
 			SELECT 1 FROM sqlite_master 
-			WHERE type='table' AND name='receptions'
+			WHERE type='table' AND name='loggings'
 		)
 	`
 	err := a.db.QueryRow(query).Scan(&exists)
 	return exists, err
 }
 
-// GetAllReceptions returns all receptions from the database
-func (a *App) GetAllReceptions() ([]Reception, error) {
-	// First check if table exists
+func (a *App) GetAllLoggings() ([]Logging, error) {
 	tableExists, err := a.tableExists()
 	if err != nil {
 		return nil, fmt.Errorf("failed to check table existence: %v", err)
 	}
-	
+
 	if !tableExists {
-		// Table doesn't exist, return empty array
-		return []Reception{}, nil
+		return []Logging{}, nil
 	}
-	
-	query := `SELECT id, call_sign, frequency, city, state, country, date_heard, time_heard, signal_strength, notes 
-	          FROM receptions 
+
+	query := `SELECT id, call_sign, frequency, city, state, country, date_heard, time_heard, notes 
+	          FROM loggings 
 	          ORDER BY date_heard DESC, time_heard DESC`
 	rows, err := a.db.Query(query)
 	if err != nil {
-		return nil, fmt.Errorf("failed to query receptions: %v", err)
+		return nil, fmt.Errorf("failed to query loggings: %v", err)
 	}
 	defer rows.Close()
 
-	var receptions []Reception
+	var loggings []Logging
 	for rows.Next() {
-		var r Reception
-		err := rows.Scan(&r.ID, &r.CallSign, &r.Frequency, &r.City, &r.State, &r.Country, &r.DateHeard, &r.TimeHeard, &r.SignalStrength, &r.Notes)
+		var l Logging
+		err := rows.Scan(&l.ID, &l.CallSign, &l.Frequency, &l.City, &l.State, &l.Country, &l.DateHeard, &l.TimeHeard, &l.Notes)
 		if err != nil {
-			return nil, fmt.Errorf("failed to scan reception row: %v", err)
+			return nil, fmt.Errorf("failed to scan logging row: %v", err)
 		}
-		receptions = append(receptions, r)
+		loggings = append(loggings, l)
 	}
-	
-	// Check for errors from iterating over rows
+
 	if err = rows.Err(); err != nil {
 		return nil, fmt.Errorf("error iterating rows: %v", err)
 	}
-	
-	return receptions, nil
+
+	return loggings, nil
 }
 
-// AddReception adds a new reception to the database
-func (a *App) AddReception(callSign, frequency, city, state, country, dateHeard, timeHeard, signalStrength, notes string) error {
-	// Force callsign to uppercase
+func (a *App) AddLogging(callSign, frequency, city, state, country, dateHeard, timeHeard, notes string) error {
 	callSign = strings.ToUpper(strings.TrimSpace(callSign))
-	
-	// Check if table exists
+
 	tableExists, err := a.tableExists()
 	if err != nil {
 		return fmt.Errorf("failed to check table existence: %v", err)
 	}
-	
+
 	if !tableExists {
-		return fmt.Errorf("receptions table does not exist")
+		return fmt.Errorf("loggings table does not exist")
 	}
-	
-	query := `INSERT INTO receptions (call_sign, frequency, city, state, country, date_heard, time_heard, signal_strength, notes) 
-	          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-	_, err = a.db.Exec(query, callSign, frequency, city, state, country, dateHeard, timeHeard, signalStrength, notes)
+
+	query := `INSERT INTO loggings (call_sign, frequency, city, state, country, date_heard, time_heard, notes) 
+	          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+	_, err = a.db.Exec(query, callSign, frequency, city, state, country, dateHeard, timeHeard, notes)
 	if err != nil {
-		return fmt.Errorf("failed to insert reception: %v", err)
+		return fmt.Errorf("failed to insert logging: %v", err)
 	}
 	return nil
 }
 
-// UpdateReception updates an existing reception
-func (a *App) UpdateReception(id int, callSign, frequency, city, state, country, dateHeard, timeHeard, signalStrength, notes string) error {
-	// Force callsign to uppercase
+func (a *App) UpdateLogging(id int, callSign, frequency, city, state, country, dateHeard, timeHeard, notes string) error {
 	callSign = strings.ToUpper(strings.TrimSpace(callSign))
-	
-	// Check if table exists
+
 	tableExists, err := a.tableExists()
 	if err != nil {
 		return fmt.Errorf("failed to check table existence: %v", err)
 	}
-	
+
 	if !tableExists {
-		return fmt.Errorf("receptions table does not exist")
+		return fmt.Errorf("loggings table does not exist")
 	}
-	
-	query := `UPDATE receptions 
-	          SET call_sign=?, frequency=?, city=?, state=?, country=?, date_heard=?, time_heard=?, signal_strength=?, notes=? 
+
+	query := `UPDATE loggings 
+	          SET call_sign=?, frequency=?, city=?, state=?, country=?, date_heard=?, time_heard=?, notes=?
 	          WHERE id=?`
-	result, err := a.db.Exec(query, callSign, frequency, city, state, country, dateHeard, timeHeard, signalStrength, notes, id)
+	result, err := a.db.Exec(query, callSign, frequency, city, state, country, dateHeard, timeHeard, notes, id)
 	if err != nil {
-		return fmt.Errorf("failed to update reception: %v", err)
+		return fmt.Errorf("failed to update logging: %v", err)
 	}
-	
+
 	rowsAffected, err := result.RowsAffected()
 	if err != nil {
 		return fmt.Errorf("failed to get rows affected: %v", err)
 	}
-	
+
 	if rowsAffected == 0 {
-		return fmt.Errorf("no reception found with ID %d", id)
+		return fmt.Errorf("no logging found with ID %d", id)
 	}
-	
+
 	return nil
 }
 
-// DeleteReception deletes a reception by ID
-func (a *App) DeleteReception(id int) error {
-	// Check if table exists
+func (a *App) DeleteLogging(id int) error {
 	tableExists, err := a.tableExists()
 	if err != nil {
 		return fmt.Errorf("failed to check table existence: %v", err)
 	}
-	
+
 	if !tableExists {
-		return fmt.Errorf("receptions table does not exist")
+		return fmt.Errorf("loggings table does not exist")
 	}
-	
-	query := `DELETE FROM receptions WHERE id=?`
+
+	query := `DELETE FROM loggings WHERE id=?`
 	result, err := a.db.Exec(query, id)
 	if err != nil {
-		return fmt.Errorf("failed to delete reception: %v", err)
+		return fmt.Errorf("failed to delete logging: %v", err)
 	}
-	
+
 	rowsAffected, err := result.RowsAffected()
 	if err != nil {
 		return fmt.Errorf("failed to get rows affected: %v", err)
 	}
-	
+
 	if rowsAffected == 0 {
-		return fmt.Errorf("no reception found with ID %d", id)
+		return fmt.Errorf("no logging found with ID %d", id)
 	}
-	
+
 	return nil
 }
 
-// GetCurrentDateTime returns the current UTC date and time in the format needed for the form
 func (a *App) GetCurrentDateTime() string {
 	now := time.Now().UTC()
-	
-	// Format date as YYYY-MM-DD for the date input field
 	datePart := now.Format("2006-01-02")
-	
-	// Format time as HHMM for the time input field (24-hour format, no colon)
 	timePart := now.Format("1504")
-	
-	// Return as a string that can be parsed by the frontend
-	// Format: "YYYY-MM-DD,HHMM"
 	return fmt.Sprintf("%s,%s", datePart, timePart)
 }

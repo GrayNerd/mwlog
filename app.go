@@ -18,6 +18,13 @@ import (
 	_ "github.com/mattn/go-sqlite3"
 )
 
+import (
+	// ... your existing imports ...
+	"github.com/wailsapp/wails/v2/pkg/menu"
+	"github.com/wailsapp/wails/v2/pkg/menu/keys"
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+)
+
 // App struct
 type App struct {
 	ctx         context.Context
@@ -485,4 +492,67 @@ func (a *App) GetCurrentDateTime() string {
 	datePart := now.Format("2006-01-02")
 	timePart := now.Format("1504")
 	return fmt.Sprintf("%s,%s", datePart, timePart)
+}
+
+func (a *App) setupMenu() *menu.Menu {
+	appMenu := menu.NewMenu()
+
+	// File menu
+	fileMenu := appMenu.AddSubmenu("File")
+	fileMenu.AddText("Import FCC Data", keys.CmdOrCtrl("i"), func(_ *menu.CallbackData) {
+		go a.ImportFCCData()
+	})
+	fileMenu.AddSeparator()
+	fileMenu.AddText("Exit", keys.CmdOrCtrl("q"), func(_ *menu.CallbackData) {
+		a.Shutdown()
+	})
+
+	// View menu
+	viewMenu := appMenu.AddSubmenu("View")
+	viewMenu.AddText("Refresh", keys.CmdOrCtrl("r"), func(_ *menu.CallbackData) {
+		// You can add refresh functionality here
+		runtime.EventsEmit(a.ctx, "refresh")
+	})
+
+	return appMenu
+}
+
+// Shutdown gracefully shuts down the application
+func (a *App) Shutdown() {
+	if a.db != nil {
+		a.db.Close()
+	}
+	runtime.Quit(a.ctx)
+}
+
+// ImportFCCData is the wrapper function for the menu item
+func (a *App) ImportFCCData() {
+	data, err := ImportFCC(a.ctx)
+	if err != nil {
+		runtime.MessageDialog(a.ctx, runtime.MessageDialogOptions{
+			Type:    runtime.ErrorDialog,
+			Title:   "Import Error",
+			Message: fmt.Sprintf("Failed to import FCC data: %v", err),
+		})
+		return
+	}
+
+	if data != nil {
+		runtime.MessageDialog(a.ctx, runtime.MessageDialogOptions{
+			Type:    runtime.InfoDialog,
+			Title:   "Import Successful",
+			Message: fmt.Sprintf("Successfully imported %d FCC stations", len(data)),
+		})
+		
+		// Emit event to notify frontend about new FCC data
+		runtime.EventsEmit(a.ctx, "fccDataImported", data)
+	}
+}
+
+// shutdown is called when the app is closing
+func (a *App) shutdown(ctx context.Context) {
+    if a.db != nil {
+        a.db.Close()
+        fmt.Println("Database connection closed")
+    }
 }

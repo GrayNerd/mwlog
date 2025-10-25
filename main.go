@@ -20,12 +20,14 @@ func main() {
 		Title:  "AM Radio DX Logger",
 		Width:  1200,
 		Height: 800,
+		Menu: app.setupMenu(),
 		MinWidth: 1200,
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
 		BackgroundColour: &options.RGBA{R: 27, G: 38, B: 54, A: 1},
-		OnStartup:        app.startup,
+		OnStartup: app.startup,
+		OnShutdown: app.shutdown,	
 		Bind: []interface{}{
 			app,
 		},

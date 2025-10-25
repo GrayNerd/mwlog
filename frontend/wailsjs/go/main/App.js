@@ -42,6 +42,10 @@ export function GetRigStatus() {
   return window['go']['main']['App']['GetRigStatus']();
 }
 
+export function ImportFCCData() {
+  return window['go']['main']['App']['ImportFCCData']();
+}
+
 export function SendCustomCommand(arg1) {
   return window['go']['main']['App']['SendCustomCommand'](arg1);
 }
@@ -52,6 +56,10 @@ export function SetFrequency(arg1) {
 
 export function SetRigAddress(arg1) {
   return window['go']['main']['App']['SetRigAddress'](arg1);
+}
+
+export function Shutdown() {
+  return window['go']['main']['App']['Shutdown']();
 }
 
 export function TestRigConnection() {

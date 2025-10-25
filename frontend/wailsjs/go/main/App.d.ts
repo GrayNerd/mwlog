@@ -22,11 +22,15 @@ export function GetRigAddress():Promise<string>;
 
 export function GetRigStatus():Promise<boolean>;
 
+export function ImportFCCData():Promise<void>;
+
 export function SendCustomCommand(arg1:string):Promise<string>;
 
 export function SetFrequency(arg1:number):Promise<void>;
 
 export function SetRigAddress(arg1:string):Promise<void>;
+
+export function Shutdown():Promise<void>;
 
 export function TestRigConnection():Promise<boolean>;
 

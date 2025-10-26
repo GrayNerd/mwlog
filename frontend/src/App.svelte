@@ -2235,7 +2235,7 @@
     flex: 1;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
     min-width: 0;
   }
 
@@ -2273,7 +2273,7 @@
     overflow: hidden;
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
     border: 2px solid #00d9ff;
-    flex: 1;
+    flex: 2;
     min-width: 0;
   }
 
@@ -2284,7 +2284,7 @@
     overflow: hidden;
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
     border: 2px solid #00d9ff;
-    flex: 1;
+    flex: 2;
     min-width: 0;
   }
 
@@ -2342,16 +2342,25 @@
 
   .form-container {
     background: #16213e;
-    padding: 20px;
+    padding: 5px;
+    padding-bottom: 0px;
     border-radius: 10px;
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
     border: 2px solid #00d9ff;
     min-width: 0;
-    flex: 1;
+    height: 230px;
+    min-height: x;
+    max-height: 320px;
+    overflow: hidden;
   }
 
   .form-section {
     margin-bottom: 15px;
+  }
+
+  /* Alternatively, you can remove margin from notes section and add padding to button group */
+  .form-section.notes-section {
+    margin-bottom: 4px; /* Reduced from 8px */
   }
 
   .input-group {
@@ -2516,8 +2525,8 @@
 
   .form-row {
     display: grid;
-    gap: 10px;
-    margin-bottom: 15px;
+    gap: 8px;
+    margin-bottom: 8px;
   }
 
   .form-row.compact-line {
@@ -2588,10 +2597,10 @@
   /* Tighter button spacing */
   .button-group {
     display: flex;
-    gap: 8px;
+    gap: 6px;
     flex-wrap: wrap;
-    margin-top: 8px;
-    margin-bottom: 0 !important;
+    margin-top: 0px;
+    margin-bottom: 0;
   }
 
   button {
@@ -2872,7 +2881,8 @@
   .location-row {
     display: flex;
     justify-content: space-between;
-    margin-bottom: 2px;
+    margin-bottom: 1px;
+    line-height: 1.2;
   }
 
   .location-row:last-child {
@@ -2882,7 +2892,8 @@
   .location-label {
     color: #00d9ff;
     font-weight: 300;
-    margin-right: 5px;
+    margin-right: 3px;
+    font-size: 0.7rem;
   }
 
   .location-value {

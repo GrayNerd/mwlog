@@ -446,7 +446,7 @@
         reconnectionAttempts = 0;
       }
       isRigConnected = true;
-      rigStatusMessage = `Connected: ${currentRadioFrequency} kHz`;
+      rigStatusMessage = `Connected ${currentRadioFrequency} kHz`;
     } catch (error) {
       console.error("Failed to read radio frequency:", error);
       handleRadioDisconnection(error);
@@ -1153,221 +1153,204 @@
     }
   }
 
-  async function initFCCTable() {
-    try {
-      await tick();
+async function initFCCTable() {
+  try {
+    await tick();
 
-      const fccElement = document.getElementById("fcc-table");
-      if (!fccElement) {
-        throw new Error("FCC table element #fcc-table not found in DOM");
-      }
-
-      console.log("Initializing FCC table...");
-
-      const initialData = [
-        {
-          station: "Loading FCC data...",
-          khz: "",
-          city: "",
-          state: "",
-          country: "",
-          dayPower: "",
-          nightPower: "",
-          distance: "",
-          bearing: "",
-          latitude: 0,
-          longitude: 0,
-          status: "Please wait",
-        },
-      ];
-
-      fccTable = new Tabulator("#fcc-table", {
-        data: initialData,
-        layout: "fitColumns",
-        responsiveLayout: "hide",
-        rowHeight: 30,
-        columnDefaults: {
-          resizable: false,
-        },
-        columns: [
-          {
-            title: "Freq",
-            field: "khz",
-            width: 70,
-            minWidth: 70,
-            maxWidth: 70,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            formatter: function (cell) {
-              const value = cell.getValue();
-              if (value && value.trim() !== "") {
-                const freq = parseFloat(value.trim());
-                return !isNaN(freq) ? freq.toString() : value;
-              }
-              return value;
-            },
-          },
-          {
-            title: "Station",
-            field: "station",
-            width: 90,
-            minWidth: 90,
-            maxWidth: 90,
-            headerHozAlign: "center",
-            hozAlign: "center",
-          },
-          {
-            title: "City",
-            field: "city",
-            width: 120,
-            minWidth: 120,
-            maxWidth: 120,
-            headerHozAlign: "center",
-            hozAlign: "left",
-          },
-          {
-            title: "State",
-            field: "state",
-            width: 60,
-            minWidth: 60,
-            maxWidth: 60,
-            headerHozAlign: "center",
-            hozAlign: "center",
-          },
-          {
-            title: "Country",
-            field: "country",
-            width: 100,
-            minWidth: 100,
-            maxWidth: 100,
-            headerHozAlign: "center",
-            hozAlign: "left",
-          },
-          {
-            title: "Day Pwr",
-            field: "dayPower",
-            width: 70,
-            minWidth: 70,
-            maxWidth: 70,
-            headerHozAlign: "center",
-            hozAlign: "center",
-          },
-          {
-            title: "Night Pwr",
-            field: "nightPower",
-            width: 70,
-            minWidth: 70,
-            maxWidth: 70,
-            headerHozAlign: "center",
-            hozAlign: "center",
-          },
-          {
-            title: "Latitude",
-            field: "latitude",
-            width: 90,
-            minWidth: 90,
-            maxWidth: 90,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            formatter: function (cell) {
-              const value = cell.getValue();
-              if (value && !isNaN(value)) {
-                return value.toFixed(4);
-              }
-              return value;
-            },
-          },
-          {
-            title: "Longitude",
-            field: "longitude",
-            width: 90,
-            minWidth: 90,
-            maxWidth: 90,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            formatter: function (cell) {
-              const value = cell.getValue();
-              if (value && !isNaN(value)) {
-                return value.toFixed(4);
-              }
-              return value;
-            },
-          },
-          {
-            title: "Distance",
-            field: "distance",
-            width: 80,
-            minWidth: 80,
-            maxWidth: 80,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            formatter: function (cell) {
-              const value = cell.getValue();
-              if (value && value > 0) {
-                return Math.round(value) + " km";
-              }
-              return value;
-            },
-          },
-          {
-            title: "Bearing",
-            field: "bearing",
-            width: 70,
-            minWidth: 70,
-            maxWidth: 70,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            formatter: function (cell) {
-              const value = cell.getValue();
-              if (value && value > 0) {
-                return Math.round(value) + "°";
-              }
-              return value;
-            },
-          },
-          {
-            title: "Status",
-            field: "status",
-            width: 70,
-            minWidth: 70,
-            maxWidth: 70,
-            headerHozAlign: "center",
-            hozAlign: "center",
-          },
-          {
-            title: "Actions",
-            field: "actions",
-            width: 70,
-            minWidth: 70,
-            maxWidth: 70,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            headerSort: false,
-            formatter: function () {
-              return '<button class="log-btn">Log</button>';
-            },
-            cellClick: function (e, cell) {
-              if (e.target.classList.contains("log-btn")) {
-                const rowData = cell.getRow().getData();
-                handleLogStation(rowData);
-              }
-            },
-          },
-        ],
-      });
-
-      fccTable.on("tableBuilt", function () {
-        console.log("FCC table built successfully");
-        fccTableInitialized = true;
-        loadFCCDataAfterTableInit();
-      });
-
-      console.log("FCC table initialization started");
-    } catch (err) {
-      console.error("Error initializing FCC table:", err);
-      fccTableInitialized = false;
+    const fccElement = document.getElementById("fcc-table");
+    if (!fccElement) {
+      throw new Error("FCC table element #fcc-table not found in DOM");
     }
+
+    console.log("Initializing FCC table...");
+
+    const initialData = [
+      {
+        station: "Loading FCC data...",
+        khz: "",
+        city: "",
+        state: "",
+        country: "",
+        dayPower: "",
+        nightPower: "",
+        distance: "",
+        bearing: "",
+        latitude: 0,
+        longitude: 0,
+        status: "Please wait",
+      },
+    ];
+
+    fccTable = new Tabulator("#fcc-table", {
+      data: initialData,
+      layout: "fitColumns", // Same as station table
+      responsiveLayout: "hide", // Same as station table
+      rowHeight: 35, // Same as station table
+      columnDefaults: {
+        resizable: false, // Same as station table - disable resizing
+      },
+      columns: [
+        {
+          title: "Station",
+          field: "station",
+          width: 90,
+          minWidth: 90,
+          maxWidth: 90,
+          headerHozAlign: "center",
+          hozAlign: "center",
+        },
+        {
+          title: "City",
+          field: "city",
+          width: 120,
+          minWidth: 120,
+          maxWidth: 120,
+          headerHozAlign: "center",
+          hozAlign: "left",
+        },
+        {
+          title: "State",
+          field: "state",
+          width: 70,
+          minWidth: 70,
+          maxWidth: 70,
+          headerHozAlign: "center",
+          hozAlign: "center",
+        },
+        {
+          title: "Country",
+          field: "country",
+          width: 120,
+          minWidth: 120,
+          maxWidth: 120,
+          headerHozAlign: "center",
+          hozAlign: "left",
+        },
+        {
+          title: "Day Pwr",
+          field: "dayPower",
+          width: 80,
+          minWidth: 80,
+          maxWidth: 80,
+          headerHozAlign: "center",
+          hozAlign: "center",
+        },
+        {
+          title: "Night Pwr",
+          field: "nightPower",
+          width: 80,
+          minWidth: 80,
+          maxWidth: 80,
+          headerHozAlign: "center",
+          hozAlign: "center",
+        },
+        {
+          title: "Latitude",
+          field: "latitude",
+          width: 100,
+          minWidth: 100,
+          maxWidth: 100,
+          headerHozAlign: "center",
+          hozAlign: "center",
+          formatter: function (cell) {
+            const value = cell.getValue();
+            if (value && !isNaN(value)) {
+              return value.toFixed(4);
+            }
+            return value;
+          },
+        },
+        {
+          title: "Longitude",
+          field: "longitude",
+          width: 100,
+          minWidth: 100,
+          maxWidth: 100,
+          headerHozAlign: "center",
+          hozAlign: "center",
+          formatter: function (cell) {
+            const value = cell.getValue();
+            if (value && !isNaN(value)) {
+              return value.toFixed(4);
+            }
+            return value;
+          },
+        },
+        {
+          title: "Distance",
+          field: "distance",
+          width: 90,
+          minWidth: 90,
+          maxWidth: 90,
+          headerHozAlign: "center",
+          hozAlign: "center",
+          formatter: function (cell) {
+            const value = cell.getValue();
+            if (value && value > 0) {
+              return Math.round(value) + " km";
+            }
+            return value;
+          },
+        },
+        {
+          title: "Bearing",
+          field: "bearing",
+          width: 80,
+          minWidth: 80,
+          maxWidth: 80,
+          headerHozAlign: "center",
+          hozAlign: "center",
+          formatter: function (cell) {
+            const value = cell.getValue();
+            if (value && value > 0) {
+              return Math.round(value) + "°";
+            }
+            return value;
+          },
+        },
+        {
+          title: "Status",
+          field: "status",
+          width: 100,
+          minWidth: 100,
+          maxWidth: 100,
+          headerHozAlign: "center",
+          hozAlign: "center",
+        },
+        {
+          title: "Actions",
+          field: "actions",
+          width: 70,
+          minWidth: 70,
+          maxWidth: 70,
+          headerHozAlign: "center",
+          hozAlign: "center",
+          headerSort: false,
+          formatter: function () {
+            return '<button class="log-btn">Log</button>';
+          },
+          cellClick: function (e, cell) {
+            if (e.target.classList.contains("log-btn")) {
+              const rowData = cell.getRow().getData();
+              handleLogStation(rowData);
+            }
+          },
+        },
+      ],
+    });
+
+    fccTable.on("tableBuilt", function () {
+      console.log("FCC table built successfully");
+      fccTableInitialized = true;
+      loadFCCDataAfterTableInit();
+    });
+
+    console.log("FCC table initialization started");
+  } catch (err) {
+    console.error("Error initializing FCC table:", err);
+    fccTableInitialized = false;
   }
+}
 
   // In your loadFCCDataAfterTableInit function, update the error handling:
   async function loadFCCDataAfterTableInit() {
@@ -2523,16 +2506,16 @@
     min-width: 0;
   }
 
-  /* FCC Container */
-  .fcc-container {
-    background: #16213e;
-    border-radius: 10px;
-    overflow: hidden;
-    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
-    border: 2px solid #00d9ff;
-    flex: 2;
-    min-width: 0;
-  }
+/* Ensure the FCC container can scroll horizontally if needed */
+.fcc-container {
+  background: #16213e;
+  border-radius: 10px;
+  overflow: auto; /* Changed from hidden to auto for horizontal scrolling */
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
+  border: 2px solid #00d9ff;
+  flex: 2;
+  min-width: 0;
+}
 
   .table-header {
     padding: 10px 15px;
@@ -2581,11 +2564,6 @@
     height: 100%;
   }
 
-  .fcc-table {
-    padding: 0;
-    height: 100%;
-  }
-
   .form-container {
     background: #16213e;
     padding: 5px;
@@ -2593,6 +2571,7 @@
     border-radius: 10px;
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
     border: 2px solid #00d9ff;
+    flex: 2;
     min-width: 0;
     height: 230px;
     min-height: x;
@@ -2915,12 +2894,12 @@
     border-radius: 6px;
     height: 100%;
   }
-
+  
   :global(#fcc-table .tabulator) {
-    background: transparent;
-    border: none;
-    font-size: 14px;
-  }
+  background: transparent;
+  border: none;
+  font-size: 14px;
+}
 
   :global(.tabulator) {
     background: transparent;

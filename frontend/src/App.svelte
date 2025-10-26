@@ -185,11 +185,13 @@
     }
   }
 
-  // Update FCC list when frequency selection changes
-  $: {
-    if (selectedFrequency !== null && fccTable && fccTableInitialized) {
-      updateFCCListForFrequency(selectedFrequency);
-    }
+  // Add this with your other variable declarations
+  let frequencyInputTimeout;
+
+  // Simple reactive statement to update FCC table when frequency changes
+  $: if (selectedFrequency !== null && fccTable && fccTableInitialized) {
+    updateFCCListForFrequency(selectedFrequency);
+    updateFrequencyDisplay();
   }
 
   function updateFCCListForFrequency(frequency) {
@@ -201,10 +203,30 @@
       return;
     }
 
+    // Ensure we have FCC data loaded
+    if (!fccList || fccList.length === 0) {
+      fccTable.setData([
+        {
+          station: "No FCC data available",
+          khz: "",
+          city: "",
+          state: "",
+          country: "",
+          dayPower: "",
+          nightPower: "",
+          distance: "",
+          bearing: "",
+          status: "Import FCC data first",
+        },
+      ]);
+      return;
+    }
+
     const filteredFCC = fccList.filter((station) => {
+      if (!station.khz) return false;
       // Parse the frequency string (remove leading spaces and convert to number)
       const stationFreq = parseFloat(station.khz.trim());
-      return stationFreq === frequency;
+      return !isNaN(stationFreq) && stationFreq === frequency;
     });
 
     fccTable.setData(filteredFCC);
@@ -213,7 +235,7 @@
       fccTable.setData([
         {
           station: "No FCC stations found",
-          khz: "",
+          khz: frequency.toString(),
           city: "",
           state: "",
           country: "",
@@ -225,8 +247,30 @@
         },
       ]);
     }
+
+    // Update the frequency display in the FCC table header
+    updateFrequencyDisplay();
   }
 
+  // Update the frequency display in the FCC table header
+  function updateFrequencyDisplay() {
+    const frequencyDisplayElement =
+      document.querySelector(".frequency-display");
+    if (frequencyDisplayElement) {
+      frequencyDisplayElement.textContent = selectedFrequency
+        ? selectedFrequency + " kHz"
+        : "Select a frequency";
+    }
+
+    const tableInfoElement = document.querySelector(
+      ".fcc-container .table-info",
+    );
+    if (tableInfoElement) {
+      tableInfoElement.textContent = selectedFrequency
+        ? `Showing FCC stations on ${selectedFrequency} kHz`
+        : "Click a frequency in the left panel to see FCC stations";
+    }
+  }
   // Validate frequency
   function validateFrequency() {
     if (!formData.frequency) return false;
@@ -287,10 +331,60 @@
   // Handle frequency input
   function handleFrequencyInput(event) {
     const value = event.target.value;
+    console.log("Frequency input:", value);
+
     if (value === "" || (value >= 530 && value <= 1700)) {
       formData.frequency = value;
-      selectedFrequency = null;
-      clearFrequencySelection();
+
+      if (value && value.trim() !== "") {
+        const freq = parseFloat(value);
+        if (!isNaN(freq)) {
+          // Clear previous timeout
+          if (frequencyInputTimeout) {
+            clearTimeout(frequencyInputTimeout);
+          }
+
+          // Set new timeout to avoid excessive updates during typing
+          frequencyInputTimeout = setTimeout(() => {
+            console.log("Setting frequency from input:", freq);
+
+            // Clear callsign if changing frequency manually
+            if (formData.callSign) {
+              clearCallsignData();
+            }
+
+            selectedFrequency = freq;
+            updateFrequencySelection(freq);
+
+            // Update FCC table
+            if (fccTable && fccTableInitialized) {
+              updateFCCListForFrequency(freq);
+            }
+          }, 800); // Increased delay to avoid conflicts
+        }
+      } else {
+        // Clear selection when frequency is empty
+        selectedFrequency = null;
+        clearFrequencySelection();
+        // Reset FCC table
+        if (fccTable && fccTableInitialized) {
+          fccTable.setData([
+            {
+              station: "Select a frequency",
+              khz: "",
+              city: "",
+              state: "",
+              country: "",
+              dayPower: "",
+              nightPower: "",
+              distance: "",
+              bearing: "",
+              status: "Click a frequency to see stations",
+            },
+          ]);
+          updateFrequencyDisplay();
+        }
+      }
     }
   }
 
@@ -302,28 +396,28 @@
     }
   }
 
-  // Handle frequency selection from frequency list
-  function handleFrequencySelect(freq, row) {
-    formData.frequency = freq.toString();
-    selectedFrequency = freq;
+  // Function to clear callsign and station data
+  function clearCallsignData() {
+    console.log("Clearing callsign data");
+    formData.callSign = "";
+    formData.city = "";
+    formData.state = "";
+    formData.country = "";
+    selectedStationData = null;
 
-    clearFrequencySelection();
-    if (row) {
-      row.getElement().classList.add("frequency-selected");
+    // Also clear the filtered loggings to show all stations again
+    if (allLoggings && allLoggings.length > 0) {
+      filteredLoggings = [...allLoggings].sort((a, b) => {
+        const dateCompare = b.dateHeard.localeCompare(a.dateHeard);
+        if (dateCompare !== 0) return dateCompare;
+        return b.timeHeard.localeCompare(a.timeHeard);
+      });
+
+      if (table && tableInitialized) {
+        table.setData(filteredLoggings);
+      }
     }
-
-    if (isRigConnected) {
-      setRadioFrequency(freq);
-    } else {
-      error = "Radio is disconnected - cannot set frequency";
-      attemptReconnection();
-    }
-
-    setTimeout(() => {
-      document.getElementById("callSign").focus();
-    }, 10);
   }
-
   // Clear frequency selection highlighting
   function clearFrequencySelection() {
     if (freqTable) {
@@ -352,7 +446,7 @@
         reconnectionAttempts = 0;
       }
       isRigConnected = true;
-      rigStatusMessage = `Connected: ${currentRadioFrequency} kHz ${radioMode}`;
+      rigStatusMessage = `Connected: ${currentRadioFrequency} kHz`;
     } catch (error) {
       console.error("Failed to read radio frequency:", error);
       handleRadioDisconnection(error);
@@ -637,6 +731,9 @@
     await loadFCCData();
     await initFCCTable();
 
+    // Initialize frequency display
+    updateFrequencyDisplay();
+
     // Add event listener for FCC data imports
     if (typeof window !== "undefined") {
       window.runtime?.EventsOn("fccDataImported", (data) => {
@@ -833,6 +930,7 @@
       });
 
       freqTable.on("rowClick", function (e, row) {
+        console.log("Frequency table row clicked:", row.getData());
         const freq = row.getData().frequency;
         handleFrequencySelect(freq, row);
       });
@@ -841,6 +939,39 @@
     } catch (err) {
       console.error("Error initializing frequency table:", err);
     }
+  }
+
+  // Handle frequency selection from frequency list
+  function handleFrequencySelect(freq, row) {
+    console.log("Frequency selected:", freq);
+
+    // Clear callsign and related fields when frequency changes
+    if (formData.callSign) {
+      clearCallsignData();
+    }
+
+    // Update the form frequency field
+    formData.frequency = freq.toString();
+
+    // Update selected frequency and visual selection
+    selectedFrequency = freq;
+    updateFrequencySelection(freq);
+
+    // Update FCC table
+    if (fccTable && fccTableInitialized) {
+      updateFCCListForFrequency(freq);
+    }
+
+    if (isRigConnected) {
+      setRadioFrequency(freq);
+    } else {
+      error = "Radio is disconnected - cannot set frequency";
+      attemptReconnection();
+    }
+
+    setTimeout(() => {
+      document.getElementById("callSign").focus();
+    }, 10);
   }
 
   async function initTable() {
@@ -1718,18 +1849,18 @@
 
   // Helper function to update frequency selection
   function updateFrequencySelection(freq) {
+    console.log("Updating frequency selection:", freq);
+
     if (freqTable) {
       clearFrequencySelection();
       const rows = freqTable.getRows();
       const targetRow = rows.find((row) => row.getData().frequency === freq);
       if (targetRow) {
         targetRow.getElement().classList.add("frequency-selected");
+        console.log("Found and highlighted frequency row");
+      } else {
+        console.log("Frequency row not found for:", freq);
       }
-    }
-
-    // Also update FCC table for this frequency
-    if (freq !== null && fccTable && fccTableInitialized) {
-      updateFCCListForFrequency(freq);
     }
   }
 
@@ -1737,15 +1868,34 @@
   let searchTimeout;
 
   function handleCallsignInput() {
-    // Clear previous timeout
+    // Don't clear timeout if we're just typing frequency
     if (searchTimeout) {
       clearTimeout(searchTimeout);
     }
 
     // Set new timeout for search (500ms delay)
     searchTimeout = setTimeout(() => {
-      handleCallsignSearch();
+      // Only search if callsign is not empty and frequency hasn't just changed
+      if (formData.callSign && formData.callSign.trim() !== "") {
+        handleCallsignSearch();
+      }
     }, 500);
+  }
+
+  // Handle manual frequency change (when user wants to override callsign data)
+  function handleManualFrequencyChange() {
+    if (formData.callSign) {
+      clearCallsignData();
+    }
+
+    // Trigger frequency update
+    if (formData.frequency && formData.frequency.trim() !== "") {
+      const freq = parseFloat(formData.frequency);
+      if (!isNaN(freq)) {
+        selectedFrequency = freq;
+        updateFrequencySelection(freq);
+      }
+    }
   }
 
   // Handle clearing the form and resetting to current UTC
@@ -3034,6 +3184,7 @@
 
   .clear-btn {
     background: #f44336 !important;
+    color: white !important;
   }
 
   .clear-btn:hover:not(:disabled) {

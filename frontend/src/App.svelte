@@ -1030,7 +1030,6 @@
 
       console.log("Initializing FCC table...");
 
-      // Create initial data for the table
       const initialData = [
         {
           station: "Loading FCC data...",
@@ -1042,12 +1041,14 @@
           nightPower: "",
           distance: "",
           bearing: "",
+          latitude: 0,
+          longitude: 0,
           status: "Please wait",
         },
       ];
 
       fccTable = new Tabulator("#fcc-table", {
-        data: initialData, // Set initial data in constructor
+        data: initialData,
         layout: "fitColumns",
         responsiveLayout: "hide",
         rowHeight: 30,
@@ -1127,6 +1128,38 @@
             hozAlign: "center",
           },
           {
+            title: "Latitude",
+            field: "latitude",
+            width: 90,
+            minWidth: 90,
+            maxWidth: 90,
+            headerHozAlign: "center",
+            hozAlign: "center",
+            formatter: function (cell) {
+              const value = cell.getValue();
+              if (value && !isNaN(value)) {
+                return value.toFixed(4);
+              }
+              return value;
+            },
+          },
+          {
+            title: "Longitude",
+            field: "longitude",
+            width: 90,
+            minWidth: 90,
+            maxWidth: 90,
+            headerHozAlign: "center",
+            hozAlign: "center",
+            formatter: function (cell) {
+              const value = cell.getValue();
+              if (value && !isNaN(value)) {
+                return value.toFixed(4);
+              }
+              return value;
+            },
+          },
+          {
             title: "Distance",
             field: "distance",
             width: 80,
@@ -1167,15 +1200,31 @@
             headerHozAlign: "center",
             hozAlign: "center",
           },
+          {
+            title: "Actions",
+            field: "actions",
+            width: 70,
+            minWidth: 70,
+            maxWidth: 70,
+            headerHozAlign: "center",
+            hozAlign: "center",
+            headerSort: false,
+            formatter: function () {
+              return '<button class="log-btn">Log</button>';
+            },
+            cellClick: function (e, cell) {
+              if (e.target.classList.contains("log-btn")) {
+                const rowData = cell.getRow().getData();
+                handleLogStation(rowData);
+              }
+            },
+          },
         ],
       });
 
-      // Wait for table to be built before setting the flag
       fccTable.on("tableBuilt", function () {
         console.log("FCC table built successfully");
         fccTableInitialized = true;
-
-        // Now that table is built, load the FCC data
         loadFCCDataAfterTableInit();
       });
 
@@ -1454,6 +1503,167 @@
   function clearError() {
     error = null;
   }
+
+  // Handle Log button click from FCC table
+  function handleLogStation(stationData) {
+    console.log("Logging station:", stationData);
+
+    // Populate form fields with station data
+    formData.callSign = stationData.station || "";
+    formData.frequency = stationData.khz ? stationData.khz.trim() : "";
+    formData.city = stationData.city || "";
+    formData.state = stationData.state || "";
+    formData.country = stationData.country || "";
+
+    // Set selected station data for location display
+    selectedStationData = stationData;
+
+    // Scroll to form
+    document
+      .querySelector(".form-container")
+      ?.scrollIntoView({ behavior: "smooth" });
+
+    // Focus on notes field for quick entry (since other fields are populated)
+    setTimeout(() => {
+      document.getElementById("notes")?.focus();
+    }, 100);
+  }
+
+  // Add this variable with your other declarations
+  let selectedStationData = null;
+
+  // Improved sunrise/sunset calculation functions
+  function calculateSunrise() {
+    if (
+      !selectedStationData ||
+      !formData.dateUTC ||
+      !selectedStationData.latitude ||
+      !selectedStationData.longitude
+    ) {
+      return "N/A";
+    }
+
+    try {
+      const date = new Date(formData.dateUTC + "T12:00:00Z"); // Use noon UTC as reference
+      const lat = selectedStationData.latitude;
+      const lon = selectedStationData.longitude;
+
+      // More accurate calculation using solar position algorithms
+      const sunrise = calculateSolarTime(date, lat, lon, true);
+      return sunrise;
+    } catch (error) {
+      console.error("Error calculating sunrise:", error);
+      return "N/A";
+    }
+  }
+
+  function calculateSunset() {
+    if (
+      !selectedStationData ||
+      !formData.dateUTC ||
+      !selectedStationData.latitude ||
+      !selectedStationData.longitude
+    ) {
+      return "N/A";
+    }
+
+    try {
+      const date = new Date(formData.dateUTC + "T12:00:00Z"); // Use noon UTC as reference
+      const lat = selectedStationData.latitude;
+      const lon = selectedStationData.longitude;
+
+      // More accurate calculation using solar position algorithms
+      const sunset = calculateSolarTime(date, lat, lon, false);
+      return sunset;
+    } catch (error) {
+      console.error("Error calculating sunset:", error);
+      return "N/A";
+    }
+  }
+
+  // Main solar time calculation function
+  function calculateSolarTime(date, latitude, longitude, isSunrise = true) {
+    // Convert to radians
+    const latRad = (latitude * Math.PI) / 180;
+
+    // Calculate day of year
+    const start = new Date(date.getFullYear(), 0, 0);
+    const diff = date - start;
+    const oneDay = 1000 * 60 * 60 * 24;
+    const dayOfYear = Math.floor(diff / oneDay);
+
+    // Calculate solar declination (simplified)
+    const declination =
+      0.4093 * Math.sin((2 * Math.PI * (dayOfYear - 81)) / 368);
+
+    // Calculate hour angle
+    const hourAngle = Math.acos(-Math.tan(latRad) * Math.tan(declination));
+
+    // Calculate solar time (in hours)
+    let solarTimeHours;
+    if (isSunrise) {
+      solarTimeHours = 12 - (hourAngle * 180) / Math.PI / 15 - longitude / 15;
+    } else {
+      solarTimeHours = 12 + (hourAngle * 180) / Math.PI / 15 - longitude / 15;
+    }
+
+    // Adjust for timezone (UTC)
+    solarTimeHours = solarTimeHours % 24;
+    if (solarTimeHours < 0) solarTimeHours += 24;
+
+    // Convert to hours and minutes
+    const hours = Math.floor(solarTimeHours);
+    const minutes = Math.floor((solarTimeHours - hours) * 60);
+
+    return `${String(hours).padStart(2, "0")}${String(minutes).padStart(2, "0")}`;
+  }
+
+  // Alternative simpler calculation that's more reliable
+  function calculateSimpleSolarTime(date, latitude, isSunrise = true) {
+    // Simple calculation based on latitude and day of year
+    const start = new Date(date.getFullYear(), 0, 0);
+    const diff = date - start;
+    const oneDay = 1000 * 60 * 60 * 24;
+    const dayOfYear = Math.floor(diff / oneDay);
+
+    // Calculate the equation of time (simplified)
+    const B = (2 * Math.PI * (dayOfYear - 81)) / 365;
+    const equationOfTime =
+      9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
+
+    // Calculate solar noon (in hours)
+    const solarNoon = 12 + equationOfTime / 60;
+
+    // Calculate day length based on latitude
+    const latRad = (latitude * Math.PI) / 180;
+    const declination =
+      0.4093 * Math.sin((2 * Math.PI * (dayOfYear - 81)) / 368);
+    const hourAngle = Math.acos(-Math.tan(latRad) * Math.tan(declination));
+    const dayLength = (24 * hourAngle) / Math.PI;
+
+    let solarTimeHours;
+    if (isSunrise) {
+      solarTimeHours = solarNoon - dayLength / 2;
+    } else {
+      solarTimeHours = solarNoon + dayLength / 2;
+    }
+
+    // Convert to UTC and ensure valid range
+    solarTimeHours = solarTimeHours % 24;
+    if (solarTimeHours < 0) solarTimeHours += 24;
+
+    const hours = Math.floor(solarTimeHours);
+    const minutes = Math.floor((solarTimeHours - hours) * 60);
+
+    return `${String(hours).padStart(2, "0")}${String(minutes).padStart(2, "0")}`;
+  }
+
+  // Update calculations when date changes
+  $: if (formData.dateUTC && selectedStationData) {
+    // Trigger reactive updates for sunrise/sunset
+    calculateSunrise();
+    calculateSunset();
+  }
 </script>
 
 <div class="app">
@@ -1728,6 +1938,40 @@
                   class:field-empty={!formData.country}
                 />
               </div>
+
+              <!-- Add location information display here -->
+              <div class="location-info">
+                <div class="location-row">
+                  <span class="location-label">Latitude: </span>
+                  <span class="location-value"
+                    >{selectedStationData?.latitude?.toFixed(4) || "N/A"}</span
+                  >
+                  <span class="location-label">Longitude: </span>
+                  <span class="location-value"
+                    >{selectedStationData?.longitude?.toFixed(4) || "N/A"}</span
+                  >
+                </div>
+                <div class="location-row">
+                  <span class="location-label">Bearing: </span>
+                  <span class="location-value"
+                    >{selectedStationData?.bearing
+                      ? Math.round(selectedStationData.bearing) + "°"
+                      : "N/A"}</span
+                  >
+                  <span class="location-label">Distance: </span>
+                  <span class="location-value"
+                    >{selectedStationData?.distance
+                      ? Math.round(selectedStationData.distance) + " km"
+                      : "N/A"}</span
+                  >
+                </div>
+                <div class="location-row">
+                  <span class="location-label">Sunrise: </span>
+                  <span class="location-value">{calculateSunrise()}</span>
+                  <span class="location-label">Sunset: </span>
+                  <span class="location-value">{calculateSunset()}</span>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -1836,7 +2080,7 @@
 
   /* Frequency Panel */
   .frequency-panel {
-    width: 80px;
+    width: 90px;
     min-width: 80px;
     background: #16213e;
     border-radius: 10px;
@@ -2039,7 +2283,7 @@
     border-radius: 10px;
     overflow: hidden;
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
-    border: 2px solid #4caf50;
+    border: 2px solid #00d9ff;
     flex: 1;
     min-width: 0;
   }
@@ -2051,7 +2295,9 @@
   }
 
   .fcc-container .table-header {
-    border-bottom: 1px solid #4caf50;
+    padding: 10px 15px;
+    background: #0f3460;
+    border-bottom: 1px solid #00d9ff;
   }
 
   .table-header h3 {
@@ -2062,7 +2308,10 @@
   }
 
   .fcc-container .table-header h3 {
-    color: #4caf50;
+    color: #00d9ff;
+    font-size: 1rem;
+    margin: 0;
+    font-weight: 600;
   }
 
   .callsign-filter {
@@ -2071,7 +2320,7 @@
   }
 
   .frequency-display {
-    color: #00d9ff;
+    color: #4caf50;
     font-weight: bold;
   }
 
@@ -2339,14 +2588,14 @@
   /* Tighter button spacing */
   .button-group {
     display: flex;
-    gap: 10px;
+    gap: 8px;
     flex-wrap: wrap;
-    margin-top: 10px;
-    margin-bottom: 5px;
+    margin-top: 8px;
+    margin-bottom: 0 !important;
   }
 
   button {
-    padding: 8px 16px;
+    padding: 5px 13px;
     border: none;
     border-radius: 4px;
     background: #00d9ff;
@@ -2410,6 +2659,12 @@
     border: none;
     border-radius: 6px;
     height: 100%;
+  }
+
+  :global(#fcc-table .tabulator) {
+    background: transparent;
+    border: none;
+    font-size: 14px;
   }
 
   :global(.tabulator) {
@@ -2601,5 +2856,72 @@
     #country {
       width: 100%;
     }
+  }
+
+  /* Location information styles */
+  .location-info {
+    margin-left: 40px;
+    padding: 8px;
+    background: #0f3460;
+    border-radius: 4px;
+    border: 1px solid #00d9ff;
+    font-size: 0.8rem;
+    min-width: 300px;
+  }
+
+  .location-row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 2px;
+  }
+
+  .location-row:last-child {
+    margin-bottom: 0;
+  }
+
+  .location-label {
+    color: #00d9ff;
+    font-weight: 300;
+    margin-right: 5px;
+  }
+
+  .location-value {
+    color: #eee;
+    font-weight: 400;
+  }
+
+  /* Log button styles */
+  :global(.log-btn) {
+    background: #4caf50 !important;
+    color: white !important;
+    border: none !important;
+    border-radius: 3px !important;
+    padding: 4px 8px !important;
+    font-size: 11px !important;
+    cursor: pointer !important;
+    font-weight: 600 !important;
+    transition: all 0.2s !important;
+    line-height: 1 !important;
+    height: 22px !important;
+    width: 100% !important;
+  }
+
+  :global(.log-btn:hover) {
+    background: #45a049 !important;
+    transform: translateY(-1px) !important;
+  }
+
+  /* Adjust form layout to accommodate location info */
+  .form-row.compact-line {
+    grid-template-columns: 110px 70px 70px 90px 110px 70px 110px 1fr;
+    gap: 10px;
+    margin-bottom: 10px;
+    align-items: end;
+  }
+
+  /* Ensure the location info stays aligned */
+  .country-group {
+    margin-left: 40px;
+    width: 110px;
   }
 </style>

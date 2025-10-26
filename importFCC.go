@@ -150,7 +150,7 @@ func processFCCRecords(records [][]string) ([]CSVRow, error) {
 		}
 
 		rawStation := strings.TrimSpace(record[0])
-		station := formatStationName(rawStation)
+		station := rawStation
 		frequency := parseFrequency(strings.TrimSpace(record[1]))
 		powerType := strings.TrimSpace(record[4])
 		power := strings.TrimSpace(record[13])
@@ -319,55 +319,6 @@ func getStatusField(record []string) string {
 		return ""
 	}
 	return strings.TrimSpace(record[8])
-}
-
-func formatStationName(station string) string {
-	station = strings.TrimSpace(station)
-	if station == "" {
-		return ""
-	}
-
-	// If it's already in proper format, return as is
-	if len(station) > 1 {
-		firstChar := station[0:1]
-		rest := station[1:]
-		if strings.ToUpper(firstChar) == firstChar && strings.ToLower(rest) == rest {
-			return station
-		}
-	}
-
-	// For most stations, uppercase the first 3-4 characters and lowercase the rest
-	if len(station) >= 3 {
-		firstChar := strings.ToUpper(station[0:1])
-		secondChar := strings.ToUpper(station[1:2])
-		thirdChar := ""
-		fourthChar := ""
-		
-		if len(station) >= 3 {
-			thirdChar = strings.ToUpper(station[2:3])
-		}
-		if len(station) >= 4 {
-			fourthChar = strings.ToUpper(station[3:4])
-		}
-		
-		if firstChar == "K" || firstChar == "W" || firstChar == "C" || firstChar == "X" {
-			if len(station) == 4 {
-				return firstChar + secondChar + thirdChar + fourthChar
-			} else if len(station) > 4 {
-				if len(station) >= 4 {
-					return firstChar + secondChar + thirdChar + fourthChar + strings.ToLower(station[4:])
-				} else {
-					return firstChar + secondChar + thirdChar + strings.ToLower(station[3:])
-				}
-			}
-		}
-	}
-
-	// Fallback: First character uppercase, rest lowercase
-	if len(station) == 1 {
-		return strings.ToUpper(station)
-	}
-	return strings.ToUpper(station[0:1]) + strings.ToLower(station[1:])
 }
 
 func formatCityName(city string) string {

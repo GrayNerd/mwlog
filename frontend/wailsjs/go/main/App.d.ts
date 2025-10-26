@@ -16,6 +16,8 @@ export function GetCurrentDateTime():Promise<string>;
 
 export function GetCurrentFrequency():Promise<number>;
 
+export function GetFCCDataPath():Promise<string>;
+
 export function GetMode():Promise<string>;
 
 export function GetRigAddress():Promise<string>;
@@ -23,6 +25,10 @@ export function GetRigAddress():Promise<string>;
 export function GetRigStatus():Promise<boolean>;
 
 export function ImportFCCData():Promise<void>;
+
+export function LoadFCCList():Promise<Array<main.FCCStation>>;
+
+export function SaveFCCList(arg1:Array<main.FCCStation>):Promise<void>;
 
 export function SendCustomCommand(arg1:string):Promise<string>;
 

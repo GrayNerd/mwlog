@@ -1,5 +1,39 @@
 export namespace main {
 	
+	export class FCCStation {
+	    khz: string;
+	    country: string;
+	    station: string;
+	    city: string;
+	    state: string;
+	    dayPower: string;
+	    nightPower: string;
+	    latitude: number;
+	    longitude: number;
+	    distance: number;
+	    bearing: number;
+	    status: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new FCCStation(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.khz = source["khz"];
+	        this.country = source["country"];
+	        this.station = source["station"];
+	        this.city = source["city"];
+	        this.state = source["state"];
+	        this.dayPower = source["dayPower"];
+	        this.nightPower = source["nightPower"];
+	        this.latitude = source["latitude"];
+	        this.longitude = source["longitude"];
+	        this.distance = source["distance"];
+	        this.bearing = source["bearing"];
+	        this.status = source["status"];
+	    }
+	}
 	export class Logging {
 	    id: number;
 	    callSign: string;

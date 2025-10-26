@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"log"
 	"math"
@@ -16,14 +17,12 @@ import (
 	"time"
 
 	_ "github.com/mattn/go-sqlite3"
-)
-
-import (
-	// ... your existing imports ...
 	"github.com/wailsapp/wails/v2/pkg/menu"
 	"github.com/wailsapp/wails/v2/pkg/menu/keys"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
+
+// ... your existing imports ...
 
 // App struct
 type App struct {
@@ -44,6 +43,37 @@ type Logging struct {
 	DateHeard string `json:"dateHeard"`
 	TimeHeard string `json:"timeHeard"`
 	Notes     string `json:"notes"`
+}
+
+// CSVRow represents FCC station data
+type CSVRow struct {
+	Khz       string  `json:"khz"`
+	Country   string  `json:"country"`
+	Station   string  `json:"station"`
+	City      string  `json:"city"`
+	State     string  `json:"state"`
+	DayPower  string  `json:"dayPower"`
+	NightPower string `json:"nightPower"`
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+	Distance  float64 `json:"distance"`
+	Bearing   float64 `json:"bearing"`
+	Status    string  `json:"status"`
+}
+
+type FCCStation struct {
+	Khz        string  `json:"khz"`
+	Country    string  `json:"country"`
+	Station    string  `json:"station"`
+	City       string  `json:"city"`
+	State      string  `json:"state"`
+	DayPower   string  `json:"dayPower"`
+	NightPower string  `json:"nightPower"`
+	Latitude   float64 `json:"latitude"`
+	Longitude  float64 `json:"longitude"`
+	Distance   float64 `json:"distance"`
+	Bearing    float64 `json:"bearing"`
+	Status     string  `json:"status"`
 }
 
 // NewApp creates a new App application struct
@@ -556,3 +586,81 @@ func (a *App) shutdown(ctx context.Context) {
         fmt.Println("Database connection closed")
     }
 }
+
+// LoadFCCList loads FCC data from a JSON file
+func (a *App) LoadFCCList() ([]FCCStation, error) {
+	// Get the executable directory
+	exePath, err := os.Executable()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get executable path: %v", err)
+	}
+	exeDir := filepath.Dir(exePath)
+
+	// Look for FCC data file in the same directory as executable - CORRECTED FILENAME
+	fccDataPath := filepath.Join(exeDir, "FCCData.json")
+	
+	// Check if file exists
+	if _, err := os.Stat(fccDataPath); os.IsNotExist(err) {
+		log.Printf("📝 FCC data file not found: %s", fccDataPath)
+		return []FCCStation{}, nil // Return empty array if file doesn't exist
+	}
+
+	// Read the JSON file
+	data, err := os.ReadFile(fccDataPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read FCC data file: %v", err)
+	}
+
+	// Parse JSON data
+	var fccStations []FCCStation
+	err = json.Unmarshal(data, &fccStations)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse FCC JSON data: %v", err)
+	}
+
+	log.Printf("✅ Loaded %d FCC stations from %s", len(fccStations), fccDataPath)
+	return fccStations, nil
+}
+
+
+// SaveFCCList saves FCC data to a JSON file
+func (a *App) SaveFCCList(stations []FCCStation) error {
+	// Get the executable directory
+	exePath, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("failed to get executable path: %v", err)
+	}
+	exeDir := filepath.Dir(exePath)
+
+	// Save FCC data file in the same directory as executable - CORRECTED FILENAME
+	fccDataPath := filepath.Join(exeDir, "FCCData.json")
+
+	// Convert to JSON
+	data, err := json.MarshalIndent(stations, "", "  ")
+	if err != nil {
+		return fmt.Errorf("failed to marshal FCC data: %v", err)
+	}
+
+	// Write to file
+	err = os.WriteFile(fccDataPath, data, 0644)
+	if err != nil {
+		return fmt.Errorf("failed to write FCC data file: %v", err)
+	}
+
+	log.Printf("✅ Saved %d FCC stations to %s", len(stations), fccDataPath)
+	return nil
+}
+
+
+// GetFCCDataPath returns the path to the FCC data file
+func (a *App) GetFCCDataPath() (string, error) {
+	exePath, err := os.Executable()
+	if err != nil {
+		return "", fmt.Errorf("failed to get executable path: %v", err)
+	}
+	exeDir := filepath.Dir(exePath)
+	return filepath.Join(exeDir, "FCCData.json"), nil // CORRECTED FILENAME
+}
+
+
+

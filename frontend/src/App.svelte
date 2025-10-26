@@ -1,12 +1,25 @@
 <script>
-  import { onMount, tick } from 'svelte';
-  import { 
-    GetAllLoggings, AddLogging, UpdateLogging, DeleteLogging, GetCurrentDateTime, 
-    GetCurrentFrequency, SetFrequency, FindClosestMWFrequency, GetRigStatus,
-    GetRigAddress, SetRigAddress, TestRigConnection, GetMode, SendCustomCommand,
-    AttemptReconnection
-  } from '../wailsjs/go/main/App';
-  import { TabulatorFull as Tabulator } from 'tabulator-tables';
+  import { onMount, tick } from "svelte";
+  import {
+    GetAllLoggings,
+    AddLogging,
+    UpdateLogging,
+    DeleteLogging,
+    GetCurrentDateTime,
+    GetCurrentFrequency,
+    SetFrequency,
+    FindClosestMWFrequency,
+    GetRigStatus,
+    GetRigAddress,
+    SetRigAddress,
+    TestRigConnection,
+    GetMode,
+    SendCustomCommand,
+    AttemptReconnection,
+    LoadFCCList,
+    GetFCCDataPath,
+  } from "../wailsjs/go/main/App";
+  import { TabulatorFull as Tabulator } from "tabulator-tables";
 
   let table;
   let loading = false;
@@ -16,14 +29,17 @@
   let updateInterval;
   let freqTable;
   let selectedFrequency = null;
-  
+  let fccTable;
+  let fccList = []; // Store FCC data
+  let fccTableInitialized = false;
+
   // Hamlib integration state
   let currentRadioFrequency = 0;
   let closestMWFrequency = 0;
   let isRigConnected = false;
-  let rigStatusMessage = 'Disconnected';
-  let rigAddress = 'localhost:4532';
-  let radioMode = '';
+  let rigStatusMessage = "Disconnected";
+  let rigAddress = "localhost:4532";
+  let radioMode = "";
   let frequencyPollInterval;
   let reconnectionAttempts = 0;
   const MAX_RECONNECTION_ATTEMPTS = 5;
@@ -31,23 +47,70 @@
   // Country mapping for states/provinces
   const stateToCountry = {
     // US States -> United States
-    'AL': 'United States', 'AK': 'United States', 'AZ': 'United States', 'AR': 'United States',
-    'CA': 'United States', 'CO': 'United States', 'CT': 'United States', 'DE': 'United States',
-    'FL': 'United States', 'GA': 'United States', 'HI': 'United States', 'ID': 'United States',
-    'IL': 'United States', 'IN': 'United States', 'IA': 'United States', 'KS': 'United States',
-    'KY': 'United States', 'LA': 'United States', 'ME': 'United States', 'MD': 'United States',
-    'MA': 'United States', 'MI': 'United States', 'MN': 'United States', 'MS': 'United States',
-    'MO': 'United States', 'MT': 'United States', 'NE': 'United States', 'NV': 'United States',
-    'NH': 'United States', 'NJ': 'United States', 'NM': 'United States', 'NY': 'United States',
-    'NC': 'United States', 'ND': 'United States', 'OH': 'United States', 'OK': 'United States',
-    'OR': 'United States', 'PA': 'United States', 'RI': 'United States', 'SC': 'United States',
-    'SD': 'United States', 'TN': 'United States', 'TX': 'United States', 'UT': 'United States',
-    'VT': 'United States', 'VA': 'United States', 'WA': 'United States', 'WV': 'United States',
-    'WI': 'United States', 'WY': 'United States',
+    AL: "United States",
+    AK: "United States",
+    AZ: "United States",
+    AR: "United States",
+    CA: "United States",
+    CO: "United States",
+    CT: "United States",
+    DE: "United States",
+    FL: "United States",
+    GA: "United States",
+    HI: "United States",
+    ID: "United States",
+    IL: "United States",
+    IN: "United States",
+    IA: "United States",
+    KS: "United States",
+    KY: "United States",
+    LA: "United States",
+    ME: "United States",
+    MD: "United States",
+    MA: "United States",
+    MI: "United States",
+    MN: "United States",
+    MS: "United States",
+    MO: "United States",
+    MT: "United States",
+    NE: "United States",
+    NV: "United States",
+    NH: "United States",
+    NJ: "United States",
+    NM: "United States",
+    NY: "United States",
+    NC: "United States",
+    ND: "United States",
+    OH: "United States",
+    OK: "United States",
+    OR: "United States",
+    PA: "United States",
+    RI: "United States",
+    SC: "United States",
+    SD: "United States",
+    TN: "United States",
+    TX: "United States",
+    UT: "United States",
+    VT: "United States",
+    VA: "United States",
+    WA: "United States",
+    WV: "United States",
+    WI: "United States",
+    WY: "United States",
     // Canadian Provinces -> Canada
-    'AB': 'Canada', 'BC': 'Canada', 'MB': 'Canada', 'NB': 'Canada', 'NL': 'Canada',
-    'NS': 'Canada', 'NT': 'Canada', 'NU': 'Canada', 'ON': 'Canada', 'PE': 'Canada',
-    'QC': 'Canada', 'SK': 'Canada', 'YT': 'Canada'
+    AB: "Canada",
+    BC: "Canada",
+    MB: "Canada",
+    NB: "Canada",
+    NL: "Canada",
+    NS: "Canada",
+    NT: "Canada",
+    NU: "Canada",
+    ON: "Canada",
+    PE: "Canada",
+    QC: "Canada",
+    SK: "Canada",
+    YT: "Canada",
   };
 
   // Get states and provinces from stateToCountry keys
@@ -58,32 +121,108 @@
 
   let formData = {
     id: null,
-    callSign: '',
-    frequency: '',
-    city: '',
-    state: '',
-    country: '',
-    dateHeard: '',
-    timeHeard: '',
-    dateUTC: '',
-    timeUTC: '',
-    notes: ''
+    callSign: "",
+    frequency: "",
+    city: "",
+    state: "",
+    country: "",
+    dateHeard: "",
+    timeHeard: "",
+    dateUTC: "",
+    timeUTC: "",
+    notes: "",
   };
 
   let stateValid = true;
+  let allLoggings = []; // Store all loggings for filtering
+  let filteredLoggings = []; // Store filtered loggings for display
 
   // Computed property for time validation
   $: isTimeValid = (() => {
     if (!formData.timeUTC) return false;
     if (!/^\d{4}$/.test(formData.timeUTC)) return false;
-    
+
     const hours = parseInt(formData.timeUTC.substring(0, 2));
     const minutes = parseInt(formData.timeUTC.substring(2, 4));
-    
-    return !isNaN(hours) && !isNaN(minutes) && 
-           hours >= 0 && hours <= 23 && 
-           minutes >= 0 && minutes <= 59;
+
+    return (
+      !isNaN(hours) &&
+      !isNaN(minutes) &&
+      hours >= 0 &&
+      hours <= 23 &&
+      minutes >= 0 &&
+      minutes <= 59
+    );
   })();
+
+  // Filter loggings when callsign changes
+  $: {
+    if (formData.callSign && formData.callSign.trim() !== "") {
+      const callSignUpper = formData.callSign.toUpperCase().trim();
+      filteredLoggings = allLoggings.filter(
+        (log) => log.callSign.toUpperCase() === callSignUpper,
+      );
+    } else {
+      // When no callsign, show all stations (most recent first)
+      filteredLoggings = [...allLoggings].sort((a, b) => {
+        // Sort by date and time descending (most recent first)
+        const dateCompare = b.dateHeard.localeCompare(a.dateHeard);
+        if (dateCompare !== 0) return dateCompare;
+        return b.timeHeard.localeCompare(a.timeHeard);
+      });
+    }
+
+    // Update table if it exists
+    if (table && tableInitialized) {
+      table.setData(filteredLoggings);
+
+      if (filteredLoggings.length === 0) {
+        handleEmptyTable();
+      }
+    }
+  }
+
+  // Update FCC list when frequency selection changes
+  $: {
+    if (selectedFrequency !== null && fccTable && fccTableInitialized) {
+      updateFCCListForFrequency(selectedFrequency);
+    }
+  }
+
+  function updateFCCListForFrequency(frequency) {
+    if (!fccTable || !fccTableInitialized) {
+      console.log(
+        "FCC table not ready yet, skipping update for frequency:",
+        frequency,
+      );
+      return;
+    }
+
+    const filteredFCC = fccList.filter((station) => {
+      // Parse the frequency string (remove leading spaces and convert to number)
+      const stationFreq = parseFloat(station.khz.trim());
+      return stationFreq === frequency;
+    });
+
+    fccTable.setData(filteredFCC);
+
+    if (filteredFCC.length === 0) {
+      fccTable.setData([
+        {
+          station: "No FCC stations found",
+          khz: "",
+          city: "",
+          state: "",
+          country: "",
+          dayPower: "",
+          nightPower: "",
+          distance: "",
+          bearing: "",
+          status: "No stations on this frequency",
+        },
+      ]);
+    }
+  }
 
   // Validate frequency
   function validateFrequency() {
@@ -102,7 +241,7 @@
   // Toggle auto-update clock
   function toggleAutoUpdate() {
     autoUpdateEnabled = !autoUpdateEnabled;
-    
+
     if (autoUpdateEnabled) {
       updateInterval = setInterval(async () => {
         await loadCurrentDateTime();
@@ -121,7 +260,7 @@
     const value = event.target.value.toUpperCase();
     formData.state = value;
     stateValid = validateState();
-    
+
     if (stateValid && stateToCountry[value]) {
       formData.country = stateToCountry[value];
     }
@@ -132,20 +271,20 @@
     const value = event.target.value;
     formData.state = value;
     stateValid = true;
-    
+
     if (value && stateToCountry[value]) {
       formData.country = stateToCountry[value];
     }
-    
+
     setTimeout(() => {
-      document.getElementById('notes').focus();
+      document.getElementById("notes").focus();
     }, 10);
   }
 
   // Handle frequency input
   function handleFrequencyInput(event) {
     const value = event.target.value;
-    if (value === '' || (value >= 530 && value <= 1700)) {
+    if (value === "" || (value >= 530 && value <= 1700)) {
       formData.frequency = value;
       selectedFrequency = null;
       clearFrequencySelection();
@@ -154,9 +293,9 @@
 
   // Handle tab key on state field to skip to notes
   function handleStateKeydown(event) {
-    if (event.key === 'Tab') {
+    if (event.key === "Tab") {
       event.preventDefault();
-      document.getElementById('notes').focus();
+      document.getElementById("notes").focus();
     }
   }
 
@@ -164,21 +303,21 @@
   function handleFrequencySelect(freq, row) {
     formData.frequency = freq.toString();
     selectedFrequency = freq;
-    
+
     clearFrequencySelection();
     if (row) {
-      row.getElement().classList.add('frequency-selected');
+      row.getElement().classList.add("frequency-selected");
     }
-    
+
     if (isRigConnected) {
       setRadioFrequency(freq);
     } else {
-      error = 'Radio is disconnected - cannot set frequency';
+      error = "Radio is disconnected - cannot set frequency";
       attemptReconnection();
     }
-    
+
     setTimeout(() => {
-      document.getElementById('callSign').focus();
+      document.getElementById("callSign").focus();
     }, 10);
   }
 
@@ -186,8 +325,8 @@
   function clearFrequencySelection() {
     if (freqTable) {
       const rows = freqTable.getRows();
-      rows.forEach(row => {
-        row.getElement().classList.remove('frequency-selected');
+      rows.forEach((row) => {
+        row.getElement().classList.remove("frequency-selected");
       });
     }
   }
@@ -198,22 +337,21 @@
       const freq = await GetCurrentFrequency();
       currentRadioFrequency = Math.round(freq);
       await findClosestFrequency();
-      
+
       try {
         radioMode = await GetMode();
       } catch (modeErr) {
-        radioMode = 'Unknown';
+        radioMode = "Unknown";
       }
-      
+
       if (!isRigConnected) {
-        console.log('✅ Radio reconnected successfully');
+        console.log("✅ Radio reconnected successfully");
         reconnectionAttempts = 0;
       }
       isRigConnected = true;
       rigStatusMessage = `Connected: ${currentRadioFrequency} kHz ${radioMode}`;
-      
     } catch (error) {
-      console.error('Failed to read radio frequency:', error);
+      console.error("Failed to read radio frequency:", error);
       handleRadioDisconnection(error);
     }
   }
@@ -222,21 +360,21 @@
     try {
       const freq = await FindClosestMWFrequency();
       closestMWFrequency = freq;
-      
+
       if (freqTable) {
         const rows = freqTable.getRows();
-        rows.forEach(row => {
+        rows.forEach((row) => {
           const rowFreq = row.getData().frequency;
           if (rowFreq === closestMWFrequency) {
-            row.getElement().classList.add('frequency-selected');
+            row.getElement().classList.add("frequency-selected");
             selectedFrequency = rowFreq;
           } else {
-            row.getElement().classList.remove('frequency-selected');
+            row.getElement().classList.remove("frequency-selected");
           }
         });
       }
     } catch (error) {
-      console.error('Failed to find closest frequency:', error);
+      console.error("Failed to find closest frequency:", error);
     }
   }
 
@@ -245,18 +383,18 @@
       await SetFrequency(freq);
       await readRadioFrequency();
     } catch (error) {
-      console.error('Failed to set frequency:', error);
+      console.error("Failed to set frequency:", error);
       handleRadioDisconnection(error);
     }
   }
 
   function handleRadioDisconnection(error) {
     if (isRigConnected) {
-      console.log('📻 Radio disconnected:', error.message);
+      console.log("📻 Radio disconnected:", error.message);
       isRigConnected = false;
       rigStatusMessage = `Disconnected - ${error.message}`;
-      radioMode = '';
-      
+      radioMode = "";
+
       attemptReconnection();
     } else {
       rigStatusMessage = `Disconnected - ${error.message}`;
@@ -265,29 +403,40 @@
 
   async function attemptReconnection() {
     if (reconnectionAttempts >= MAX_RECONNECTION_ATTEMPTS) {
-      console.log('Max reconnection attempts reached, giving up');
-      rigStatusMessage = 'Disconnected - Max reconnection attempts reached';
+      console.log("Max reconnection attempts reached, giving up");
+      rigStatusMessage = "Disconnected - Max reconnection attempts reached";
       return;
     }
 
     reconnectionAttempts++;
-    console.log(`Attempting reconnection (${reconnectionAttempts}/${MAX_RECONNECTION_ATTEMPTS})...`);
-    
+    console.log(
+      `Attempting reconnection (${reconnectionAttempts}/${MAX_RECONNECTION_ATTEMPTS})...`,
+    );
+
     try {
       const reconnected = await AttemptReconnection();
       if (reconnected) {
-        console.log('✅ Successfully reconnected to radio');
+        console.log("✅ Successfully reconnected to radio");
         isRigConnected = true;
         reconnectionAttempts = 0;
         await readRadioFrequency();
       } else {
         console.log(`❌ Reconnection attempt ${reconnectionAttempts} failed`);
-        const backoffTime = Math.min(1000 * Math.pow(2, reconnectionAttempts), 30000);
+        const backoffTime = Math.min(
+          1000 * Math.pow(2, reconnectionAttempts),
+          30000,
+        );
         setTimeout(attemptReconnection, backoffTime);
       }
     } catch (err) {
-      console.log(`❌ Reconnection attempt ${reconnectionAttempts} failed:`, err);
-      const backoffTime = Math.min(1000 * Math.pow(2, reconnectionAttempts), 30000);
+      console.log(
+        `❌ Reconnection attempt ${reconnectionAttempts} failed:`,
+        err,
+      );
+      const backoffTime = Math.min(
+        1000 * Math.pow(2, reconnectionAttempts),
+        30000,
+      );
       setTimeout(attemptReconnection, backoffTime);
     }
   }
@@ -297,20 +446,20 @@
       const status = await GetRigStatus();
       const address = await GetRigAddress();
       rigAddress = address;
-      
+
       if (status) {
         isRigConnected = true;
         reconnectionAttempts = 0;
         await readRadioFrequency();
       } else {
         isRigConnected = false;
-        rigStatusMessage = 'Disconnected - rigctld not available';
+        rigStatusMessage = "Disconnected - rigctld not available";
         attemptReconnection();
       }
     } catch (error) {
-      console.error('Failed to check rig status:', error);
+      console.error("Failed to check rig status:", error);
       isRigConnected = false;
-      rigStatusMessage = 'Disconnected - rigctld not available';
+      rigStatusMessage = "Disconnected - rigctld not available";
       attemptReconnection();
     }
   }
@@ -322,8 +471,8 @@
       await checkRigStatus();
       error = null;
     } catch (err) {
-      error = 'Failed to connect to rigctld: ' + err.message;
-      console.error('Failed to update rig address:', err);
+      error = "Failed to connect to rigctld: " + err.message;
+      console.error("Failed to update rig address:", err);
       handleRadioDisconnection(err);
     }
   }
@@ -336,17 +485,17 @@
         await checkRigStatus();
         error = null;
       } else {
-        error = 'Failed to connect to rigctld';
-        handleRadioDisconnection(new Error('Test connection failed'));
+        error = "Failed to connect to rigctld";
+        handleRadioDisconnection(new Error("Test connection failed"));
       }
     } catch (err) {
-      error = 'Failed to connect to rigctld: ' + err.message;
+      error = "Failed to connect to rigctld: " + err.message;
       handleRadioDisconnection(err);
     }
   }
 
   async function manualReconnect() {
-    console.log('Manual reconnection requested');
+    console.log("Manual reconnection requested");
     reconnectionAttempts = 0;
     await attemptReconnection();
   }
@@ -355,7 +504,7 @@
     if (frequencyPollInterval) {
       clearInterval(frequencyPollInterval);
     }
-    
+
     frequencyPollInterval = setInterval(async () => {
       if (isRigConnected) {
         await readRadioFrequency();
@@ -369,60 +518,166 @@
 
   async function testBackendConnection() {
     try {
-      console.log('Testing backend connection...');
+      console.log("Testing backend connection...");
       const currentTime = await GetCurrentDateTime();
-      console.log('Current time from backend:', currentTime);
-      
+      console.log("Current time from backend:", currentTime);
+
       if (currentTime) {
-        console.log('✅ Backend connection successful');
+        console.log("✅ Backend connection successful");
         return true;
       } else {
-        console.log('❌ Backend returned empty response');
+        console.log("❌ Backend returned empty response");
         return false;
       }
     } catch (err) {
-      console.error('❌ Backend connection failed:', err);
+      console.error("❌ Backend connection failed:", err);
       return false;
+    }
+  }
+
+  async function loadFCCData() {
+    try {
+      console.log("Loading FCC data...");
+
+      // Call the backend to load FCC data from JSON file
+      fccList = await LoadFCCList();
+      console.log("FCC data loaded:", fccList.length, "stations");
+
+      // Get the FCC data file path for informational purposes
+      try {
+        const fccDataPath = await GetFCCDataPath();
+        console.log("FCC data path:", fccDataPath);
+      } catch (pathErr) {
+        console.log("Could not get FCC data path:", pathErr);
+      }
+
+      // Update FCC table with the loaded data
+      if (fccTable && fccTableInitialized) {
+        if (fccList.length > 0) {
+          // If we have a frequency selected, filter for that frequency
+          if (selectedFrequency !== null) {
+            updateFCCListForFrequency(selectedFrequency);
+          } else {
+            // Otherwise show all stations with a message
+            fccTable.setData([
+              {
+                station: "Select a frequency",
+                khz: "",
+                city: "",
+                state: "",
+                country: "",
+                dayPower: "",
+                nightPower: "",
+                distance: "",
+                bearing: "",
+                status: "Click a frequency to see stations",
+              },
+            ]);
+          }
+        } else {
+          // No FCC data available
+          fccTable.setData([
+            {
+              station: "No FCC data available",
+              khz: "",
+              city: "",
+              state: "",
+              country: "",
+              dayPower: "",
+              nightPower: "",
+              distance: "",
+              bearing: "",
+              status: "Import FCC data from File menu",
+            },
+          ]);
+        }
+      }
+    } catch (err) {
+      console.error("Error loading FCC data:", err);
+      error = "Failed to load FCC data: " + err.message;
+
+      // Initialize FCC table with error message
+      if (fccTable && fccTableInitialized) {
+        fccTable.setData([
+          {
+            station: "Error loading FCC data",
+            khz: "",
+            city: "",
+            state: "",
+            country: "",
+            dayPower: "",
+            nightPower: "",
+            distance: "",
+            bearing: "",
+            status: "Check console for details",
+          },
+        ]);
+      }
     }
   }
 
   onMount(async () => {
     await tick();
-    
+
     const backendConnected = await testBackendConnection();
-    
+
     if (!backendConnected) {
-      error = 'Backend connection failed. Please make sure the application is properly running.';
+      error =
+        "Backend connection failed. Please make sure the application is properly running.";
       return;
     }
-    
+
     await loadCurrentDateTime();
     await checkRigStatus();
     await initFrequencyTable();
     await initTable();
-    
+    await loadFCCData();
+    await initFCCTable();
+
+    // Add event listener for FCC data imports
+    if (typeof window !== "undefined") {
+      window.runtime?.EventsOn("fccDataImported", (data) => {
+        console.log("Received FCC data import event:", data);
+        fccList = data || [];
+        console.log("Updated FCC list with", fccList.length, "stations");
+
+        // Refresh the FCC table display
+        if (selectedFrequency !== null) {
+          updateFCCListForFrequency(selectedFrequency);
+        }
+
+        // Show success message
+        error = null;
+      });
+    }
+
     if (autoUpdateEnabled) {
       updateInterval = setInterval(async () => {
         await loadCurrentDateTime();
       }, 60000);
     }
-    
+
     startFrequencyPolling();
-    
+
     return () => {
       if (updateInterval) clearInterval(updateInterval);
       if (frequencyPollInterval) clearInterval(frequencyPollInterval);
+
+      // Clean up event listener
+      if (typeof window !== "undefined") {
+        window.runtime?.EventsOff("fccDataImported");
+      }
     };
   });
 
   async function loadCurrentDateTime() {
     try {
       const dateTimeString = await GetCurrentDateTime();
-      console.log('Received datetime from backend:', dateTimeString);
-      
+      console.log("Received datetime from backend:", dateTimeString);
+
       if (dateTimeString) {
-        const [datePart, timePart] = dateTimeString.split(',');
-        
+        const [datePart, timePart] = dateTimeString.split(",");
+
         if (datePart && timePart) {
           formData.dateUTC = datePart;
           formData.timeUTC = timePart;
@@ -430,115 +685,124 @@
           return;
         }
       }
-      
-      console.log('Using fallback datetime calculation');
+
+      console.log("Using fallback datetime calculation");
       const now = new Date();
       const year = now.getUTCFullYear();
-      const month = String(now.getUTCMonth() + 1).padStart(2, '0');
-      const day = String(now.getUTCDate()).padStart(2, '0');
+      const month = String(now.getUTCMonth() + 1).padStart(2, "0");
+      const day = String(now.getUTCDate()).padStart(2, "0");
       formData.dateUTC = `${year}-${month}-${day}`;
-      
-      const hours = String(now.getUTCHours()).padStart(2, '0');
-      const minutes = String(now.getUTCMinutes()).padStart(2, '0');
+
+      const hours = String(now.getUTCHours()).padStart(2, "0");
+      const minutes = String(now.getUTCMinutes()).padStart(2, "0");
       formData.timeUTC = `${hours}${minutes}`;
-      
+
       updateDateTimeFields();
-      
     } catch (err) {
-      console.error('Error getting current datetime from backend:', err);
+      console.error("Error getting current datetime from backend:", err);
       const now = new Date();
       const year = now.getUTCFullYear();
-      const month = String(now.getUTCMonth() + 1).padStart(2, '0');
-      const day = String(now.getUTCDate()).padStart(2, '0');
+      const month = String(now.getUTCMonth() + 1).padStart(2, "0");
+      const day = String(now.getUTCDate()).padStart(2, "0");
       formData.dateUTC = `${year}-${month}-${day}`;
-      
-      const hours = String(now.getUTCHours()).padStart(2, '0');
-      const minutes = String(now.getUTCMinutes()).padStart(2, '0');
+
+      const hours = String(now.getUTCHours()).padStart(2, "0");
+      const minutes = String(now.getUTCMinutes()).padStart(2, "0");
       formData.timeUTC = `${hours}${minutes}`;
-      
+
       updateDateTimeFields();
     }
   }
 
   function updateDateTimeFields() {
-    if (formData.dateUTC && formData.timeUTC && /^\d{4}$/.test(formData.timeUTC)) {
+    if (
+      formData.dateUTC &&
+      formData.timeUTC &&
+      /^\d{4}$/.test(formData.timeUTC)
+    ) {
       const hours = parseInt(formData.timeUTC.substring(0, 2));
       const minutes = parseInt(formData.timeUTC.substring(2, 4));
-      
+
       if (hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59) {
         formData.dateHeard = formData.dateUTC;
         formData.timeHeard = formData.timeUTC;
         return;
       }
     }
-    formData.dateHeard = '';
-    formData.timeHeard = '';
+    formData.dateHeard = "";
+    formData.timeHeard = "";
   }
 
   function validateForm() {
     const callSign = formData.callSign.toUpperCase().trim();
     if (!callSign) {
-      throw new Error('Call sign is required');
+      throw new Error("Call sign is required");
     }
-    
+
     if (!formData.frequency) {
-      throw new Error('Frequency is required');
+      throw new Error("Frequency is required");
     }
-    
+
     const freq = parseFloat(formData.frequency);
     if (isNaN(freq) || freq < 530 || freq > 1700) {
-      throw new Error('Frequency must be between 530 and 1700 kHz');
+      throw new Error("Frequency must be between 530 and 1700 kHz");
     }
-    
+
     if (!formData.dateUTC) {
-      throw new Error('Date is required');
+      throw new Error("Date is required");
     }
-    
+
     if (!formData.timeUTC) {
-      throw new Error('Time is required');
+      throw new Error("Time is required");
     }
-    
+
     if (!/^\d{4}$/.test(formData.timeUTC)) {
-      throw new Error('Time must be exactly 4 digits in HHMM format (e.g., 1430)');
+      throw new Error(
+        "Time must be exactly 4 digits in HHMM format (e.g., 1430)",
+      );
     }
-    
+
     const hours = parseInt(formData.timeUTC.substring(0, 2));
     const minutes = parseInt(formData.timeUTC.substring(2, 4));
-    
+
     if (isNaN(hours) || isNaN(minutes)) {
-      throw new Error('Time must contain only numbers');
+      throw new Error("Time must contain only numbers");
     }
-    
+
     if (hours < 0 || hours > 23) {
-      throw new Error('Hours must be between 00 and 23');
+      throw new Error("Hours must be between 00 and 23");
     }
     if (minutes < 0 || minutes > 59) {
-      throw new Error('Minutes must be between 00 and 59');
+      throw new Error("Minutes must be between 00 and 59");
     }
-    
+
     if (formData.state && !validateState()) {
-      throw new Error('State/Province must be a valid US state or Canadian province code');
+      throw new Error(
+        "State/Province must be a valid US state or Canadian province code",
+      );
     }
-    
+
     updateDateTimeFields();
   }
 
   async function initFrequencyTable() {
     try {
       await tick();
-      
-      const freqElement = document.getElementById('frequency-list');
+
+      const freqElement = document.getElementById("frequency-list");
       if (!freqElement) {
-        throw new Error('Frequency list element #frequency-list not found in DOM');
+        throw new Error(
+          "Frequency list element #frequency-list not found in DOM",
+        );
       }
-      
-      console.log('Initializing frequency table...');
-      
-      const freqData = mwFrequencies.map(freq => ({
+
+      console.log("Initializing frequency table...");
+
+      const freqData = mwFrequencies.map((freq) => ({
         frequency: freq,
-        display: `${freq}`
+        display: `${freq}`,
       }));
-      
+
       freqTable = new Tabulator("#frequency-list", {
         data: freqData,
         layout: "fitColumns",
@@ -547,7 +811,7 @@
         height: "100%",
         headerVisible: false,
         columns: [
-          { 
+          {
             title: "",
             field: "display",
             width: 70,
@@ -556,141 +820,151 @@
             headerHozAlign: "center",
             hozAlign: "center",
             headerSort: false,
-            formatter: function(cell) {
+            formatter: function (cell) {
               const freq = cell.getData().frequency;
               const isSelected = selectedFrequency === freq;
-              return `<div class="frequency-cell ${isSelected ? 'frequency-selected' : ''}">${cell.getValue()}</div>`;
-            }
-          }
-        ]
+              return `<div class="frequency-cell ${isSelected ? "frequency-selected" : ""}">${cell.getValue()}</div>`;
+            },
+          },
+        ],
       });
-      
-      freqTable.on("rowClick", function(e, row) {
+
+      freqTable.on("rowClick", function (e, row) {
         const freq = row.getData().frequency;
         handleFrequencySelect(freq, row);
       });
-      
-      console.log('Frequency table initialized successfully');
-      
+
+      console.log("Frequency table initialized successfully");
     } catch (err) {
-      console.error('Error initializing frequency table:', err);
+      console.error("Error initializing frequency table:", err);
     }
   }
 
   async function initTable() {
     try {
-      console.log('Loading loggings data...');
-      
-      if (typeof GetAllLoggings !== 'function') {
-        throw new Error('GetAllLoggings is not a function. Check Wails bindings.');
+      console.log("Loading loggings data...");
+
+      if (typeof GetAllLoggings !== "function") {
+        throw new Error(
+          "GetAllLoggings is not a function. Check Wails bindings.",
+        );
       }
-      
+
       const data = await GetAllLoggings();
-      console.log('Received data:', data);
-      
+      console.log("Received data:", data);
+
       if (data === undefined) {
-        throw new Error('GetAllLoggings returned undefined');
+        throw new Error("GetAllLoggings returned undefined");
       }
-      
+
       if (data === null) {
-        throw new Error('GetAllLoggings returned null');
+        throw new Error("GetAllLoggings returned null");
       }
-      
-      const tableData = Array.isArray(data) ? data : [];
-      console.log(`Loaded ${tableData.length} loggings`);
-      
+
+      allLoggings = Array.isArray(data) ? data : [];
+      // Apply initial filter (will show all stations since callsign is empty)
+      filteredLoggings = [...allLoggings].sort((a, b) => {
+        const dateCompare = b.dateHeard.localeCompare(a.dateHeard);
+        if (dateCompare !== 0) return dateCompare;
+        return b.timeHeard.localeCompare(a.timeHeard);
+      });
+
+      console.log(
+        `Loaded ${allLoggings.length} loggings, showing all stations initially`,
+      );
+
       await tick();
-      
-      const tableElement = document.getElementById('logging-table');
+
+      const tableElement = document.getElementById("logging-table");
       if (!tableElement) {
-        throw new Error('Table element #logging-table not found in DOM');
+        throw new Error("Table element #logging-table not found in DOM");
       }
-      
-      console.log('Table element found, initializing Tabulator...');
-      
+
+      console.log("Table element found, initializing Tabulator...");
+
       table = new Tabulator("#logging-table", {
-        data: tableData,
+        data: filteredLoggings,
         layout: "fitColumns",
         responsiveLayout: "hide",
         rowHeight: 35,
         columnDefaults: {
-          resizable: false
+          resizable: false,
         },
         columns: [
-          { 
-            title: "Date", 
-            field: "dateHeard", 
-            width: 100, 
-            minWidth: 100, 
+          {
+            title: "Date",
+            field: "dateHeard",
+            width: 100,
+            minWidth: 100,
             maxWidth: 100,
             headerHozAlign: "center",
-            hozAlign: "center"
+            hozAlign: "center",
           },
-          { 
-            title: "Time", 
-            field: "timeHeard", 
-            width: 80, 
-            minWidth: 80, 
+          {
+            title: "Time",
+            field: "timeHeard",
+            width: 80,
+            minWidth: 80,
             maxWidth: 80,
             headerHozAlign: "center",
-            hozAlign: "center"
+            hozAlign: "center",
           },
-          { 
-            title: "Freq", 
-            field: "frequency", 
-            width: 80, 
-            minWidth: 80, 
+          {
+            title: "Freq",
+            field: "frequency",
+            width: 80,
+            minWidth: 80,
             maxWidth: 80,
             headerHozAlign: "center",
-            hozAlign: "center"
+            hozAlign: "center",
           },
-          { 
-            title: "Callsign", 
-            field: "callSign", 
-            width: 90, 
-            minWidth: 90, 
+          {
+            title: "Callsign",
+            field: "callSign",
+            width: 90,
+            minWidth: 90,
             maxWidth: 90,
             headerHozAlign: "center",
-            hozAlign: "center"
+            hozAlign: "center",
           },
-          { 
-            title: "City", 
-            field: "city", 
-            width: 120, 
-            minWidth: 120, 
+          {
+            title: "City",
+            field: "city",
+            width: 120,
+            minWidth: 120,
             maxWidth: 120,
             headerHozAlign: "center",
-            hozAlign: "left"
+            hozAlign: "left",
           },
-          { 
-            title: "State", 
-            field: "state", 
-            width: 70, 
-            minWidth: 70, 
+          {
+            title: "State",
+            field: "state",
+            width: 70,
+            minWidth: 70,
             maxWidth: 70,
             headerHozAlign: "center",
-            hozAlign: "center"
+            hozAlign: "center",
           },
-          { 
-            title: "Country", 
-            field: "country", 
-            width: 120, 
-            minWidth: 120, 
+          {
+            title: "Country",
+            field: "country",
+            width: 120,
+            minWidth: 120,
             maxWidth: 120,
             headerHozAlign: "center",
-            hozAlign: "left"
+            hozAlign: "left",
           },
-          { 
-            title: "Notes", 
-            field: "notes", 
+          {
+            title: "Notes",
+            field: "notes",
             widthGrow: 1,
             minWidth: 100,
             headerHozAlign: "center",
             hozAlign: "left",
-            headerSort: false
+            headerSort: false,
           },
-          { 
-            title: "Actions", 
+          {
+            title: "Actions",
             field: "actions",
             width: 120,
             minWidth: 120,
@@ -699,69 +973,324 @@
             headerHozAlign: "center",
             hozAlign: "center",
             headerSort: false,
-            formatter: () => '<button class="edit-btn">Edit</button><button class="delete-btn">Delete</button>',
+            formatter: () =>
+              '<button class="edit-btn">Edit</button><button class="delete-btn">Delete</button>',
             cellClick: (e, cell) => {
               const row = cell.getRow();
               const data = row.getData();
-              
-              if (e.target.classList?.contains('delete-btn')) {
-                if (confirm('Delete this logging?')) {
+
+              if (e.target.classList?.contains("delete-btn")) {
+                if (confirm("Delete this logging?")) {
                   handleDelete(data.id);
                 }
-              } else if (e.target.classList?.contains('edit-btn')) {
+              } else if (e.target.classList?.contains("edit-btn")) {
                 handleEdit(data);
               }
-            }
-          }
-        ]
+            },
+          },
+        ],
       });
-      
+
       tableInitialized = true;
-      
-      if (tableData.length === 0) {
+
+      if (filteredLoggings.length === 0) {
         handleEmptyTable();
       }
-      
-      console.log('Table initialized successfully');
-      
+
+      console.log("Table initialized successfully");
     } catch (err) {
-      console.error('Error loading table data:', err);
-      let errorMessage = 'Error loading table data: ';
-      if (err.message.includes('not a function')) {
-        errorMessage += 'Backend function not available.';
-      } else if (err.message.includes('undefined') || err.message.includes('null')) {
-        errorMessage += 'No data returned from backend.';
-      } else if (err.message.includes('not found in DOM')) {
-        errorMessage += 'Table element not found. Please refresh the application.';
+      console.error("Error loading table data:", err);
+      let errorMessage = "Error loading table data: ";
+      if (err.message.includes("not a function")) {
+        errorMessage += "Backend function not available.";
+      } else if (
+        err.message.includes("undefined") ||
+        err.message.includes("null")
+      ) {
+        errorMessage += "No data returned from backend.";
+      } else if (err.message.includes("not found in DOM")) {
+        errorMessage +=
+          "Table element not found. Please refresh the application.";
       } else {
-        errorMessage += err.message || 'Unknown error occurred';
+        errorMessage += err.message || "Unknown error occurred";
       }
-      
+
       error = errorMessage;
+    }
+  }
+
+  async function initFCCTable() {
+    try {
+      await tick();
+
+      const fccElement = document.getElementById("fcc-table");
+      if (!fccElement) {
+        throw new Error("FCC table element #fcc-table not found in DOM");
+      }
+
+      console.log("Initializing FCC table...");
+
+      // Create initial data for the table
+      const initialData = [
+        {
+          station: "Loading FCC data...",
+          khz: "",
+          city: "",
+          state: "",
+          country: "",
+          dayPower: "",
+          nightPower: "",
+          distance: "",
+          bearing: "",
+          status: "Please wait",
+        },
+      ];
+
+      fccTable = new Tabulator("#fcc-table", {
+        data: initialData, // Set initial data in constructor
+        layout: "fitColumns",
+        responsiveLayout: "hide",
+        rowHeight: 30,
+        columnDefaults: {
+          resizable: false,
+        },
+        columns: [
+          {
+            title: "Freq",
+            field: "khz",
+            width: 70,
+            minWidth: 70,
+            maxWidth: 70,
+            headerHozAlign: "center",
+            hozAlign: "center",
+            formatter: function (cell) {
+              const value = cell.getValue();
+              if (value && value.trim() !== "") {
+                const freq = parseFloat(value.trim());
+                return !isNaN(freq) ? freq.toString() : value;
+              }
+              return value;
+            },
+          },
+          {
+            title: "Station",
+            field: "station",
+            width: 90,
+            minWidth: 90,
+            maxWidth: 90,
+            headerHozAlign: "center",
+            hozAlign: "center",
+          },
+          {
+            title: "City",
+            field: "city",
+            width: 120,
+            minWidth: 120,
+            maxWidth: 120,
+            headerHozAlign: "center",
+            hozAlign: "left",
+          },
+          {
+            title: "State",
+            field: "state",
+            width: 60,
+            minWidth: 60,
+            maxWidth: 60,
+            headerHozAlign: "center",
+            hozAlign: "center",
+          },
+          {
+            title: "Country",
+            field: "country",
+            width: 100,
+            minWidth: 100,
+            maxWidth: 100,
+            headerHozAlign: "center",
+            hozAlign: "left",
+          },
+          {
+            title: "Day Pwr",
+            field: "dayPower",
+            width: 70,
+            minWidth: 70,
+            maxWidth: 70,
+            headerHozAlign: "center",
+            hozAlign: "center",
+          },
+          {
+            title: "Night Pwr",
+            field: "nightPower",
+            width: 70,
+            minWidth: 70,
+            maxWidth: 70,
+            headerHozAlign: "center",
+            hozAlign: "center",
+          },
+          {
+            title: "Distance",
+            field: "distance",
+            width: 80,
+            minWidth: 80,
+            maxWidth: 80,
+            headerHozAlign: "center",
+            hozAlign: "center",
+            formatter: function (cell) {
+              const value = cell.getValue();
+              if (value && value > 0) {
+                return Math.round(value) + " km";
+              }
+              return value;
+            },
+          },
+          {
+            title: "Bearing",
+            field: "bearing",
+            width: 70,
+            minWidth: 70,
+            maxWidth: 70,
+            headerHozAlign: "center",
+            hozAlign: "center",
+            formatter: function (cell) {
+              const value = cell.getValue();
+              if (value && value > 0) {
+                return Math.round(value) + "°";
+              }
+              return value;
+            },
+          },
+          {
+            title: "Status",
+            field: "status",
+            width: 70,
+            minWidth: 70,
+            maxWidth: 70,
+            headerHozAlign: "center",
+            hozAlign: "center",
+          },
+        ],
+      });
+
+      // Wait for table to be built before setting the flag
+      fccTable.on("tableBuilt", function () {
+        console.log("FCC table built successfully");
+        fccTableInitialized = true;
+
+        // Now that table is built, load the FCC data
+        loadFCCDataAfterTableInit();
+      });
+
+      console.log("FCC table initialization started");
+    } catch (err) {
+      console.error("Error initializing FCC table:", err);
+      fccTableInitialized = false;
+    }
+  }
+
+  // In your loadFCCDataAfterTableInit function, update the error handling:
+  async function loadFCCDataAfterTableInit() {
+    try {
+      console.log("Loading FCC data after table initialization...");
+
+      // Call the backend to load FCC data from JSON file
+      fccList = await LoadFCCList();
+      console.log("FCC data loaded:", fccList.length, "stations");
+
+      // Get the FCC data file path for informational purposes
+      try {
+        const fccDataPath = await GetFCCDataPath();
+        console.log("FCC data path:", fccDataPath);
+      } catch (pathErr) {
+        console.log("Could not get FCC data path:", pathErr);
+      }
+
+      // Update FCC table with the loaded data
+      if (fccTable && fccTableInitialized) {
+        if (fccList.length > 0) {
+          // If we have a frequency selected, filter for that frequency
+          if (selectedFrequency !== null) {
+            updateFCCListForFrequency(selectedFrequency);
+          } else {
+            // Otherwise show message to select frequency
+            fccTable.setData([
+              {
+                station: "Select a frequency",
+                khz: "",
+                city: "",
+                state: "",
+                country: "",
+                dayPower: "",
+                nightPower: "",
+                distance: "",
+                bearing: "",
+                status: "Click a frequency to see stations",
+              },
+            ]);
+          }
+        } else {
+          // No FCC data available - update message to show correct filename
+          fccTable.setData([
+            {
+              station: "No FCC data available",
+              khz: "",
+              city: "",
+              state: "",
+              country: "",
+              dayPower: "",
+              nightPower: "",
+              distance: "",
+              bearing: "",
+              status: "Import FCC data or place FCCData.json in app directory",
+            },
+          ]);
+        }
+      }
+    } catch (err) {
+      console.error("Error loading FCC data:", err);
+      error = "Failed to load FCC data: " + err.message;
+
+      // Update FCC table with error message
+      if (fccTable && fccTableInitialized) {
+        fccTable.setData([
+          {
+            station: "Error loading FCC data",
+            khz: "",
+            city: "",
+            state: "",
+            country: "",
+            dayPower: "",
+            nightPower: "",
+            distance: "",
+            bearing: "",
+            status: "Check console for details",
+          },
+        ]);
+      }
     }
   }
 
   function handleEmptyTable() {
     if (!table || !tableInitialized) return;
-    
+
     try {
-      table.setData([{
-        callSign: 'No loggings yet',
-        frequency: '',
-        city: '',
-        state: '',
-        country: '',
-        dateHeard: '',
-        timeHeard: '',
-        notes: 'Add your first logging using the form above!'
-      }]);
-      
+      table.setData([
+        {
+          callSign: "No loggings yet",
+          frequency: "",
+          city: "",
+          state: "",
+          country: "",
+          dateHeard: "",
+          timeHeard: "",
+          notes: "Add your first logging using the form below!",
+        },
+      ]);
+
       table.updateColumnDefinition("Actions", {
-        formatter: () => '',
-        cellClick: () => {}
+        formatter: () => "",
+        cellClick: () => {},
       });
     } catch (err) {
-      console.error('Error handling empty table:', err);
+      console.error("Error handling empty table:", err);
     }
   }
 
@@ -769,25 +1298,25 @@
     e.preventDefault();
     loading = true;
     error = null;
-    
+
     try {
       validateForm();
-      
+
       const upperCallSign = formData.callSign.toUpperCase().trim();
       const upperState = formData.state.toUpperCase().trim();
-      
+
       const submissionData = {
         callSign: upperCallSign,
-        frequency: String(formData.frequency || ''),
-        city: String(formData.city || '').trim(),
+        frequency: String(formData.frequency || ""),
+        city: String(formData.city || "").trim(),
         state: upperState,
-        country: String(formData.country || '').trim(),
+        country: String(formData.country || "").trim(),
         dateHeard: formData.dateHeard,
         timeHeard: formData.timeHeard,
-        notes: String(formData.notes || '').trim()
+        notes: String(formData.notes || "").trim(),
       };
-      
-      console.log('Submitting data:', submissionData);
+
+      console.log("Submitting data:", submissionData);
 
       let result;
       if (formData.id) {
@@ -800,7 +1329,7 @@
           submissionData.country,
           submissionData.dateHeard,
           submissionData.timeHeard,
-          submissionData.notes
+          submissionData.notes,
         );
       } else {
         result = await AddLogging(
@@ -811,68 +1340,69 @@
           submissionData.country,
           submissionData.dateHeard,
           submissionData.timeHeard,
-          submissionData.notes
+          submissionData.notes,
         );
       }
-      
-      console.log('Save result:', result);
+
+      console.log("Save result:", result);
       await resetForm();
       await refreshTable();
-      console.log('Successfully saved logging');
-      
+      console.log("Successfully saved logging");
     } catch (err) {
-      console.error('Error saving logging:', err);
-      error = 'Error saving logging: ' + err.message;
+      console.error("Error saving logging:", err);
+      error = "Error saving logging: " + err.message;
     } finally {
       loading = false;
     }
   }
 
   function handleEdit(data) {
-    console.log('Editing data:', data);
+    console.log("Editing data:", data);
     if (data.dateHeard && data.timeHeard) {
       formData.dateUTC = data.dateHeard;
       formData.timeUTC = data.timeHeard;
       updateDateTimeFields();
     }
-    
+
     formData.id = data.id;
-    formData.callSign = data.callSign || '';
-    formData.frequency = data.frequency || '';
-    formData.city = data.city || '';
-    formData.state = data.state || '';
-    formData.country = data.country || '';
-    formData.notes = data.notes || '';
+    formData.callSign = data.callSign || "";
+    formData.frequency = data.frequency || "";
+    formData.city = data.city || "";
+    formData.state = data.state || "";
+    formData.country = data.country || "";
+    formData.notes = data.notes || "";
     stateValid = validateState();
-    
+
     selectedFrequency = null;
     clearFrequencySelection();
-    
-    document.querySelector('.form-container')?.scrollIntoView({ behavior: 'smooth' });
+
+    document
+      .querySelector(".form-container")
+      ?.scrollIntoView({ behavior: "smooth" });
   }
 
   async function handleDelete(id) {
-    if (!confirm('Are you sure you want to delete this logging?')) {
+    if (!confirm("Are you sure you want to delete this logging?")) {
       return;
     }
-    
+
     try {
       await DeleteLogging(id);
       await refreshTable();
     } catch (err) {
-      error = 'Error deleting logging: ' + err.message;
+      error = "Error deleting logging: " + err.message;
     }
   }
 
   async function resetForm() {
     await loadCurrentDateTime();
     formData.id = null;
-    formData.callSign = '';
-    formData.frequency = '';
-    formData.city = '';
-    formData.state = '';
-    formData.country = '';
-    formData.notes = '';
+    formData.callSign = "";
+    formData.frequency = "";
+    formData.city = "";
+    formData.state = "";
+    formData.country = "";
+    formData.notes = "";
     stateValid = true;
     error = null;
     selectedFrequency = null;
@@ -881,46 +1411,43 @@
 
   async function refreshTable() {
     try {
-      console.log('Refreshing table data...');
-      
-      if (typeof GetAllLoggings !== 'function') {
-        throw new Error('GetAllLoggings is not available');
+      console.log("Refreshing table data...");
+
+      if (typeof GetAllLoggings !== "function") {
+        throw new Error("GetAllLoggings is not available");
       }
-      
+
       const data = await GetAllLoggings();
-      console.log('Refresh received data:', data);
-      
-      const tableData = Array.isArray(data) ? data : [];
-      
+      console.log("Refresh received data:", data);
+
+      allLoggings = Array.isArray(data) ? data : [];
+
+      // Re-apply the current filter with new data
+      if (formData.callSign && formData.callSign.trim() !== "") {
+        const callSignUpper = formData.callSign.toUpperCase().trim();
+        filteredLoggings = allLoggings.filter(
+          (log) => log.callSign.toUpperCase() === callSignUpper,
+        );
+      } else {
+        filteredLoggings = [...allLoggings].sort((a, b) => {
+          const dateCompare = b.dateHeard.localeCompare(a.dateHeard);
+          if (dateCompare !== 0) return dateCompare;
+          return b.timeHeard.localeCompare(a.timeHeard);
+        });
+      }
+
       if (table) {
-        table.setData(tableData);
-        
-        if (tableData.length === 0) {
+        table.setData(filteredLoggings);
+
+        if (filteredLoggings.length === 0) {
           handleEmptyTable();
-        } else {
-          table.updateColumnDefinition("Actions", {
-            headerSort: false,
-            formatter: () => '<button class="edit-btn">Edit</button><button class="delete-btn">Delete</button>',
-            cellClick: (e, cell) => {
-              const row = cell.getRow();
-              const data = row.getData();
-              
-              if (e.target.classList?.contains('delete-btn')) {
-                if (confirm('Delete this logging?')) {
-                  handleDelete(data.id);
-                }
-              } else if (e.target.classList?.contains('edit-btn')) {
-                handleEdit(data);
-              }
-            }
-          });
         }
-        
-        console.log(`Table refreshed with ${tableData.length} items`);
+
+        console.log(`Table refreshed with ${filteredLoggings.length} items`);
       }
     } catch (err) {
-      console.error('Error refreshing table:', err);
-      error = 'Error refreshing table: ' + (err.message || 'Unknown error');
+      console.error("Error refreshing table:", err);
+      error = "Error refreshing table: " + (err.message || "Unknown error");
     }
   }
 
@@ -930,9 +1457,12 @@
 </script>
 
 <div class="app">
-  
   {#if error}
-    <button class="error-message" on:click={clearError} aria-label="Dismiss error message">
+    <button
+      class="error-message"
+      on:click={clearError}
+      aria-label="Dismiss error message"
+    >
       {error}
       <span class="close-btn">×</span>
     </button>
@@ -943,7 +1473,7 @@
     <div class="frequency-panel">
       <div class="rig-controls">
         <div class="rig-status {isRigConnected ? 'connected' : 'disconnected'}">
-          {isRigConnected ? '📻 ' : '❌ '}{rigStatusMessage}
+          {isRigConnected ? "📻 " : "❌ "}{rigStatusMessage}
           {#if !isRigConnected && reconnectionAttempts > 0}
             <div class="reconnection-info">
               Reconnecting... ({reconnectionAttempts}/{MAX_RECONNECTION_ATTEMPTS})
@@ -952,16 +1482,18 @@
         </div>
         <div class="rig-address-control">
           <label for="rigAddress">Rigctld:</label>
-          <input 
+          <input
             id="rigAddress"
-            type="text" 
+            type="text"
             bind:value={rigAddress}
             placeholder="localhost:4532"
           />
           <button on:click={updateRigAddress} class="small-btn">Update</button>
           <button on:click={testRigConnection} class="small-btn">Test</button>
           {#if !isRigConnected}
-            <button on:click={manualReconnect} class="small-btn reconnect-btn">Reconnect</button>
+            <button on:click={manualReconnect} class="small-btn reconnect-btn"
+              >Reconnect</button
+            >
           {/if}
         </div>
       </div>
@@ -970,7 +1502,35 @@
 
     <!-- Main Content Area - Right Side -->
     <div class="content-area">
-      <!-- FORM CONTAINER - Compact layout with Notes on second row -->
+      <!-- TABLE CONTAINER - Now above the form -->
+      <div class="table-container">
+        <div class="table-header">
+          <h3>
+            Recent Loggings for: <span class="callsign-filter"
+              >{formData.callSign
+                ? formData.callSign.toUpperCase()
+                : "All Stations"}</span
+            >
+          </h3>
+          <div class="table-info">
+            {#if formData.callSign}
+              Showing exact matches for {formData.callSign.toUpperCase()}
+            {:else}
+              Showing all stations (most recent first)
+            {/if}
+          </div>
+        </div>
+        <div id="logging-table" class="logging-table">
+          {#if !tableInitialized}
+            <div class="loading">
+              <div>Loading logging data...</div>
+              <div class="loading-details">Initializing table</div>
+            </div>
+          {/if}
+        </div>
+      </div>
+
+      <!-- FORM CONTAINER - Now below the table -->
       <div class="form-container">
         <form on:submit={handleSubmit}>
           <!-- First Line: All fields except Notes -->
@@ -978,23 +1538,80 @@
             <div class="form-row compact-line">
               <div class="input-group compact date-time-group">
                 <div class="clock-container">
-                  <button 
-                    type="button" 
-                    class="clock-button {autoUpdateEnabled ? 'clock-enabled' : 'clock-disabled'}"
+                  <button
+                    type="button"
+                    class="clock-button {autoUpdateEnabled
+                      ? 'clock-enabled'
+                      : 'clock-disabled'}"
                     on:click={toggleAutoUpdate}
-                    title="{autoUpdateEnabled ? 'Auto-update enabled - Click to disable' : 'Auto-update disabled - Click to enable'}"
+                    title={autoUpdateEnabled
+                      ? "Auto-update enabled - Click to disable"
+                      : "Auto-update disabled - Click to enable"}
                   >
-                    <svg class="clock-face" width="24" height="24" viewBox="0 0 24 24" fill="none">
-                      <circle cx="12" cy="12" r="11" stroke="#00d9ff" stroke-width="2" fill="#16213e"/>
-                      <circle cx="12" cy="12" r="1.5" fill="#00d9ff"/>
-                      <line x1="12" y1="12" x2="12" y2="5" stroke="#00d9ff" stroke-width="2.5" stroke-linecap="round"/>
-                      <line x1="12" y1="12" x2="16.5" y2="12" stroke="#00d9ff" stroke-width="2" stroke-linecap="round"/>
+                    <svg
+                      class="clock-face"
+                      width="24"
+                      height="24"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                    >
+                      <circle
+                        cx="12"
+                        cy="12"
+                        r="11"
+                        stroke="#00d9ff"
+                        stroke-width="2"
+                        fill="#16213e"
+                      />
+                      <circle cx="12" cy="12" r="1.5" fill="#00d9ff" />
+                      <line
+                        x1="12"
+                        y1="12"
+                        x2="12"
+                        y2="5"
+                        stroke="#00d9ff"
+                        stroke-width="2.5"
+                        stroke-linecap="round"
+                      />
+                      <line
+                        x1="12"
+                        y1="12"
+                        x2="16.5"
+                        y2="12"
+                        stroke="#00d9ff"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                      />
                     </svg>
-                    
+
                     {#if !autoUpdateEnabled}
-                      <svg class="not-symbol" width="24" height="24" viewBox="0 0 24 24" fill="none">
-                        <line x1="6" y1="6" x2="18" y2="18" stroke="#ff4444" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
-                        <line x1="18" y1="6" x2="6" y2="18" stroke="#ff4444" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+                      <svg
+                        class="not-symbol"
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                      >
+                        <line
+                          x1="6"
+                          y1="6"
+                          x2="18"
+                          y2="18"
+                          stroke="#ff4444"
+                          stroke-width="3"
+                          stroke-linecap="round"
+                          opacity="0.7"
+                        />
+                        <line
+                          x1="18"
+                          y1="6"
+                          x2="6"
+                          y2="18"
+                          stroke="#ff4444"
+                          stroke-width="3"
+                          stroke-linecap="round"
+                          opacity="0.7"
+                        />
                       </svg>
                     {/if}
                   </button>
@@ -1010,7 +1627,7 @@
                   class:field-empty={!formData.dateUTC}
                 />
               </div>
-              
+
               <div class="input-group compact time-group">
                 <label for="timeUTC">Time (UTC)</label>
                 <input
@@ -1040,7 +1657,8 @@
                   min="530"
                   max="1700"
                   class:field-valid={validateFrequency() && formData.frequency}
-                  class:field-invalid={formData.frequency && !validateFrequency()}
+                  class:field-invalid={formData.frequency &&
+                    !validateFrequency()}
                   class:field-empty={!formData.frequency}
                   on:wheel={(e) => e.preventDefault()}
                 />
@@ -1070,7 +1688,7 @@
                   class:field-empty={!formData.city}
                 />
               </div>
-              
+
               <div class="input-group compact state-group">
                 <label for="state">State/Prov</label>
                 <div class="state-input-container">
@@ -1086,7 +1704,11 @@
                     class:field-invalid={formData.state && !stateValid}
                     class:field-empty={!formData.state}
                   />
-                  <select on:change={handleStateSelect} class="state-dropdown" tabindex="-1">
+                  <select
+                    on:change={handleStateSelect}
+                    class="state-dropdown"
+                    tabindex="-1"
+                  >
                     <option value="">Select...</option>
                     {#each statesAndProvinces as state}
                       <option value={state}>{state}</option>
@@ -1094,7 +1716,7 @@
                   </select>
                 </div>
               </div>
-              
+
               <div class="input-group compact country-group">
                 <label for="country">Country</label>
                 <input
@@ -1127,13 +1749,18 @@
               </div>
             </div>
           </div>
-          
+
           <div class="button-group">
             {#if formData.id}
               <button type="submit" class="update-btn" disabled={loading}>
                 {#if loading}Updating...{:else}Update Logging{/if}
               </button>
-              <button type="button" on:click={resetForm} class="cancel-btn" disabled={loading}>
+              <button
+                type="button"
+                on:click={resetForm}
+                class="cancel-btn"
+                disabled={loading}
+              >
                 Cancel
               </button>
             {:else}
@@ -1145,12 +1772,29 @@
         </form>
       </div>
 
-      <div class="table-container">
-        <div id="logging-table" class="logging-table">
-          {#if !tableInitialized}
+      <!-- FCC LIST CONTAINER - Below the form -->
+      <div class="fcc-container">
+        <div class="table-header">
+          <h3>
+            FCC Stations on: <span class="frequency-display"
+              >{selectedFrequency
+                ? selectedFrequency + " kHz"
+                : "Select a frequency"}</span
+            >
+          </h3>
+          <div class="table-info">
+            {#if selectedFrequency}
+              Showing FCC stations on {selectedFrequency} kHz
+            {:else}
+              Click a frequency in the left panel to see FCC stations
+            {/if}
+          </div>
+        </div>
+        <div id="fcc-table" class="fcc-table">
+          {#if !fccTableInitialized}
             <div class="loading">
-              <div>Loading logging data...</div>
-              <div class="loading-details">Initializing table</div>
+              <div>Loading FCC data...</div>
+              <div class="loading-details">Initializing FCC table</div>
             </div>
           {/if}
         </div>
@@ -1168,8 +1812,9 @@
 
   :global(body) {
     background: #1a1a2e;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
-    line-height: 1.0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto",
+      sans-serif;
+    line-height: 1;
     color: #eee;
     min-width: 1120px;
     overflow-x: auto;
@@ -1377,13 +2022,83 @@
     font-weight: bold;
   }
 
+  /* Table Container */
+  .table-container {
+    background: #16213e;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
+    border: 2px solid #00d9ff;
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* FCC Container */
+  .fcc-container {
+    background: #16213e;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
+    border: 2px solid #4caf50;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .table-header {
+    padding: 10px 15px;
+    background: #0f3460;
+    border-bottom: 1px solid #00d9ff;
+  }
+
+  .fcc-container .table-header {
+    border-bottom: 1px solid #4caf50;
+  }
+
+  .table-header h3 {
+    color: #00d9ff;
+    font-size: 1rem;
+    margin: 0;
+    font-weight: 600;
+  }
+
+  .fcc-container .table-header h3 {
+    color: #4caf50;
+  }
+
+  .callsign-filter {
+    color: #4caf50;
+    font-weight: bold;
+  }
+
+  .frequency-display {
+    color: #00d9ff;
+    font-weight: bold;
+  }
+
+  .table-info {
+    font-size: 0.8rem;
+    color: #a0a0a0;
+    margin-top: 2px;
+  }
+
+  .logging-table {
+    padding: 0;
+    height: 100%;
+  }
+
+  .fcc-table {
+    padding: 0;
+    height: 100%;
+  }
+
   .form-container {
     background: #16213e;
     padding: 20px;
     border-radius: 10px;
-    box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
     border: 2px solid #00d9ff;
     min-width: 0;
+    flex: 1;
   }
 
   .form-section {
@@ -1483,32 +2198,32 @@
 
   /* Tighter input field widths */
   .time-group {
-    margin-left: 40px; 
+    margin-left: 40px;
     width: 70px;
   }
 
   .freq-group {
-    margin-left: 40px; 
+    margin-left: 40px;
     width: 70px;
   }
 
   .callsign-group {
-    margin-left: 40px; 
+    margin-left: 40px;
     width: 90px;
   }
 
   .city-group {
-    margin-left: 40px; 
+    margin-left: 40px;
     width: 110px;
   }
 
   .state-group {
-    margin-left: 40px; 
+    margin-left: 40px;
     width: 70px;
   }
 
   .country-group {
-    margin-left: 40px; 
+    margin-left: 40px;
     width: 110px;
   }
 
@@ -1563,7 +2278,9 @@
     align-items: end;
   }
 
-  input, select, textarea {
+  input,
+  select,
+  textarea {
     border: 1px solid #0f3460;
     border-radius: 4px;
     background: #0f3460;
@@ -1598,7 +2315,9 @@
     border-color: #f44336 !important;
   }
 
-  input:focus, select:focus, textarea:focus {
+  input:focus,
+  select:focus,
+  textarea:focus {
     outline: none;
     border-color: #00d9ff;
     box-shadow: 0 0 0 2px rgba(0, 217, 255, 0.2);
@@ -1665,21 +2384,6 @@
     background: #da190b;
   }
 
-  .table-container {
-    background: #16213e;
-    border-radius: 10px;
-    overflow: hidden;
-    box-shadow: 0 6px 12px rgba(0,0,0,0.3);
-    border: 2px solid #00d9ff;
-    flex: 1;
-    min-width: 0;
-  }
-
-  .logging-table {
-    padding: 0;
-    height: 100%;
-  }
-
   .loading {
     padding: 40px;
     text-align: center;
@@ -1695,6 +2399,13 @@
 
   /* Tabulator styling */
   :global(#logging-table) {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    height: 100%;
+  }
+
+  :global(#fcc-table) {
     background: transparent;
     border: none;
     border-radius: 6px;
@@ -1763,7 +2474,8 @@
   }
 
   /* Action buttons styling */
-  :global(.edit-btn), :global(.delete-btn) {
+  :global(.edit-btn),
+  :global(.delete-btn) {
     padding: 4px 8px !important;
     margin: 0 2px !important;
     font-size: 11px !important;
@@ -1777,12 +2489,12 @@
   }
 
   :global(.edit-btn) {
-    background: #2196F3;
+    background: #2196f3;
     color: white;
   }
 
   :global(.edit-btn:hover) {
-    background: #1976D2;
+    background: #1976d2;
   }
 
   :global(.delete-btn) {
@@ -1833,7 +2545,7 @@
     :global(body) {
       min-width: 1120px;
     }
-    
+
     .app {
       min-width: 1120px;
     }
@@ -1843,44 +2555,50 @@
     :global(body) {
       min-width: 1120px;
     }
-    
+
     .app {
       min-width: 1120px;
       padding: 10px;
     }
-    
+
     .form-row.compact-line {
       grid-template-columns: 1fr;
       gap: 10px;
     }
-    
+
     .date-time-group {
       margin-left: 0;
     }
-    
+
     .clock-container {
       position: static;
       margin-bottom: 5px;
       transform: none;
     }
-    
+
     .button-group {
       flex-direction: column;
     }
-    
+
     button {
       width: 100%;
     }
-    
+
     .logging-table {
       padding: 0;
     }
-    
+
     :global(.tabulator) {
       font-size: 12px;
     }
 
-    #dateUTC, #timeUTC, #frequency, #callSign, #city, #state, #country {
+    #dateUTC,
+    #timeUTC,
+    #frequency,
+    #callSign,
+    #city,
+    #state,
+    #country {
       width: 100%;
     }
   }

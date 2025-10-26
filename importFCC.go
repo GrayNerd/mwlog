@@ -16,21 +16,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-// CSVRow represents FCC station data
-type CSVRow struct {
-	Khz       string  `json:"khz"`
-	Country   string  `json:"country"`
-	Station   string  `json:"station"`
-	City      string  `json:"city"`
-	State     string  `json:"state"`
-	DayPower  string  `json:"dayPower"`
-	NightPower string `json:"nightPower"`
-	Latitude  float64 `json:"latitude"`
-	Longitude float64 `json:"longitude"`
-	Distance  float64 `json:"distance"`
-	Bearing   float64 `json:"bearing"`
-	Status    string  `json:"status"`
-}
+
 
 // Your location coordinates - update these to your actual location
 const (

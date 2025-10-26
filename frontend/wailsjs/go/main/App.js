@@ -30,6 +30,10 @@ export function GetCurrentFrequency() {
   return window['go']['main']['App']['GetCurrentFrequency']();
 }
 
+export function GetFCCDataPath() {
+  return window['go']['main']['App']['GetFCCDataPath']();
+}
+
 export function GetMode() {
   return window['go']['main']['App']['GetMode']();
 }
@@ -44,6 +48,14 @@ export function GetRigStatus() {
 
 export function ImportFCCData() {
   return window['go']['main']['App']['ImportFCCData']();
+}
+
+export function LoadFCCList() {
+  return window['go']['main']['App']['LoadFCCList']();
+}
+
+export function SaveFCCList(arg1) {
+  return window['go']['main']['App']['SaveFCCList'](arg1);
 }
 
 export function SendCustomCommand(arg1) {

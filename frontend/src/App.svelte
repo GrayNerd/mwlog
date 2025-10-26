@@ -162,6 +162,9 @@
       filteredLoggings = allLoggings.filter(
         (log) => log.callSign.toUpperCase() === callSignUpper,
       );
+
+      // Search FCC list when callsign is entered
+      handleCallsignSearch();
     } else {
       // When no callsign, show all stations (most recent first)
       filteredLoggings = [...allLoggings].sort((a, b) => {
@@ -1664,6 +1667,99 @@
     calculateSunrise();
     calculateSunset();
   }
+
+  // Add this function to handle callsign search and auto-fill
+  function handleCallsignSearch() {
+    if (!formData.callSign || formData.callSign.trim() === "") {
+      return;
+    }
+
+    const callsignUpper = formData.callSign.toUpperCase().trim();
+
+    // Search FCC list for matching callsign
+    const matchingStation = fccList.find(
+      (station) =>
+        station.station && station.station.toUpperCase() === callsignUpper,
+    );
+
+    if (matchingStation) {
+      // Populate form with FCC data
+      formData.frequency = matchingStation.khz
+        ? matchingStation.khz.trim()
+        : "";
+      formData.city = matchingStation.city || "";
+      formData.state = matchingStation.state || "";
+      formData.country = matchingStation.country || "";
+
+      // Set selected station data for location display
+      selectedStationData = matchingStation;
+
+      // Update selected frequency and highlight it
+      if (matchingStation.khz) {
+        const freq = parseFloat(matchingStation.khz.trim());
+        if (!isNaN(freq)) {
+          selectedFrequency = freq;
+          updateFrequencySelection(freq);
+        }
+      }
+
+      console.log(
+        `Found FCC station: ${matchingStation.station} on ${matchingStation.khz} kHz`,
+      );
+    } else {
+      console.log(`No FCC station found for callsign: ${callsignUpper}`);
+      // Optionally clear some fields if no match found
+      // formData.frequency = '';
+      // formData.city = '';
+      // formData.state = '';
+      // formData.country = '';
+    }
+  }
+
+  // Helper function to update frequency selection
+  function updateFrequencySelection(freq) {
+    if (freqTable) {
+      clearFrequencySelection();
+      const rows = freqTable.getRows();
+      const targetRow = rows.find((row) => row.getData().frequency === freq);
+      if (targetRow) {
+        targetRow.getElement().classList.add("frequency-selected");
+      }
+    }
+
+    // Also update FCC table for this frequency
+    if (freq !== null && fccTable && fccTableInitialized) {
+      updateFCCListForFrequency(freq);
+    }
+  }
+
+  // Add debounced search for better performance
+  let searchTimeout;
+
+  function handleCallsignInput() {
+    // Clear previous timeout
+    if (searchTimeout) {
+      clearTimeout(searchTimeout);
+    }
+
+    // Set new timeout for search (500ms delay)
+    searchTimeout = setTimeout(() => {
+      handleCallsignSearch();
+    }, 500);
+  }
+
+  // Handle clearing the form and resetting to current UTC
+  async function handleClearForm() {
+    await resetForm();
+    await loadCurrentDateTime(); // This will set current UTC date/time
+
+    // Additional clear actions if needed
+    selectedStationData = null;
+    selectedFrequency = null;
+    clearFrequencySelection();
+
+    console.log("Form cleared and reset to current UTC");
+  }
 </script>
 
 <div class="app">
@@ -1679,7 +1775,6 @@
   {/if}
 
   <div class="main-container">
-    <!-- Frequency List Panel - Left Side -->
     <div class="frequency-panel">
       <div class="rig-controls">
         <div class="rig-status {isRigConnected ? 'connected' : 'disconnected'}">
@@ -1691,15 +1786,6 @@
           {/if}
         </div>
         <div class="rig-address-control">
-          <label for="rigAddress">Rigctld:</label>
-          <input
-            id="rigAddress"
-            type="text"
-            bind:value={rigAddress}
-            placeholder="localhost:4532"
-          />
-          <button on:click={updateRigAddress} class="small-btn">Update</button>
-          <button on:click={testRigConnection} class="small-btn">Test</button>
           {#if !isRigConnected}
             <button on:click={manualReconnect} class="small-btn reconnect-btn"
               >Reconnect</button
@@ -1880,6 +1966,7 @@
                   id="callSign"
                   type="text"
                   bind:value={formData.callSign}
+                  on:input={handleCallsignInput}
                   required
                   style="text-transform: uppercase;"
                   class:field-valid={formData.callSign}
@@ -2010,6 +2097,14 @@
             {:else}
               <button type="submit" disabled={loading}>
                 {#if loading}Adding...{:else}Add Logging{/if}
+              </button>
+              <button
+                type="button"
+                on:click={handleClearForm}
+                class="clear-btn"
+                disabled={loading}
+              >
+                Clear
               </button>
             {/if}
           </div>
@@ -2210,6 +2305,7 @@
     color: #00d9ff !important;
     font-weight: bold;
     border: 1px solid #00d9ff !important;
+    padding-left: 2px !important;
   }
 
   :global(#frequency-list .tabulator-cell) {
@@ -2934,5 +3030,14 @@
   .country-group {
     margin-left: 40px;
     width: 110px;
+  }
+
+  .clear-btn {
+    background: #f44336 !important;
+  }
+
+  .clear-btn:hover:not(:disabled) {
+    background: #da190b !important;
+    transform: translateY(-1px);
   }
 </style>

@@ -2466,6 +2466,7 @@ async function initFCCTable() {
     flex-direction: column;
     gap: 8px;
     min-width: 0;
+    height: 100%;
   }
 
   .error-message {
@@ -2502,8 +2503,9 @@ async function initFCCTable() {
     overflow: hidden;
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
     border: 2px solid #00d9ff;
-    flex: 2;
+    flex: 1 1 auto;
     min-width: 0;
+    min-height: 200px;
   }
 
 /* Ensure the FCC container can scroll horizontally if needed */
@@ -2513,8 +2515,9 @@ async function initFCCTable() {
   overflow: auto; /* Changed from hidden to auto for horizontal scrolling */
   box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
   border: 2px solid #00d9ff;
-  flex: 2;
+  flex: 1 1 auto;
   min-width: 0;
+  min-height: 200px;
 }
 
   .table-header {
@@ -2571,17 +2574,22 @@ async function initFCCTable() {
     border-radius: 10px;
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
     border: 2px solid #00d9ff;
-    flex: 2;
+    flex: 0 0  auto;
     min-width: 0;
     height: 230px;
-    min-height: x;
-    max-height: 320px;
+    min-height: 230px;
+    max-height: 230px;
     overflow: hidden;
   }
 
   .form-section {
-    margin-bottom: 15px;
+    margin-bottom: 8px;
   }
+
+/* Remove margin from the last form section */
+.form-section:last-child {
+  margin-bottom: 0;
+}
 
   /* Alternatively, you can remove margin from notes section and add padding to button group */
   .form-section.notes-section {
@@ -2616,11 +2624,12 @@ async function initFCCTable() {
   }
 
   .input-group.notes-full-width textarea {
-    height: 60px;
+    height: 50px;
     font-size: 0.9rem;
-    padding: 8px;
+    padding: 6px;
     resize: vertical;
-    min-height: 60px;
+    min-height: 50px;
+    max-height: 50px;
   }
 
   /* Clock button styles */
@@ -2824,8 +2833,9 @@ async function initFCCTable() {
     display: flex;
     gap: 6px;
     flex-wrap: wrap;
-    margin-top: 0px;
+    margin-top: 8px;
     margin-bottom: 0;
+    padding-top: 5px;
   }
 
   button {
@@ -3169,5 +3179,9 @@ async function initFCCTable() {
   .clear-btn:hover:not(:disabled) {
     background: #da190b !important;
     transform: translateY(-1px);
+  }
+
+  .form-container {
+    height: 100px;
   }
 </style>

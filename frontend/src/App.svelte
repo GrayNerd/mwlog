@@ -1204,9 +1204,8 @@
           {
             title: "City",
             field: "city",
-            width: 120,
-            minWidth: 120,
-            maxWidth: 120,
+            widthGrow: 2,
+            minWidth: 140,
             headerHozAlign: "center",
             hozAlign: "left",
           },
@@ -1249,9 +1248,8 @@
           {
             title: "Latitude",
             field: "latitude",
-            width: 100,
-            minWidth: 100,
-            maxWidth: 100,
+            widthGrow: 1,
+            minWidth: 50,
             headerHozAlign: "center",
             hozAlign: "center",
             formatter: function (cell) {
@@ -1265,9 +1263,8 @@
           {
             title: "Longitude",
             field: "longitude",
-            width: 100,
-            minWidth: 100,
-            maxWidth: 100,
+            widthGrow: 1,
+            minWidth: 50,
             headerHozAlign: "center",
             hozAlign: "center",
             formatter: function (cell) {

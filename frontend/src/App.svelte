@@ -139,6 +139,9 @@
   let allLoggings = []; // Store all loggings for filtering
   let filteredLoggings = []; // Store filtered loggings for display
 
+  let sunriseTime = "N/A";
+  let sunsetTime = "N/A";
+
   // Computed property for time validation
   $: isTimeValid = (() => {
     if (!formData.timeUTC) return false;
@@ -269,7 +272,7 @@
     );
     if (tableInfoElement) {
       tableInfoElement.textContent = selectedFrequency
-        ? `Showing FCC stations on ${selectedFrequency} kHz`
+        ? ``
         : "Click a frequency in the left panel to see FCC stations";
     }
   }
@@ -1023,6 +1026,7 @@
         layout: "fitColumns",
         responsiveLayout: "hide",
         rowHeight: 35,
+        height: "100%",
         columnDefaults: {
           resizable: false,
         },
@@ -1188,6 +1192,7 @@
         layout: "fitColumns", // Same as station table
         responsiveLayout: "hide", // Same as station table
         rowHeight: 35, // Same as station table
+        height: "100%", // Same as station table
         columnDefaults: {
           resizable: false, // Same as station table - disable resizing
         },
@@ -1648,28 +1653,40 @@
   // Add this variable with your other declarations
   let selectedStationData = null;
 
-  // Improved sunrise/sunset calculation functions
   function calculateSunrise() {
-    if (
-      !selectedStationData ||
-      !formData.dateUTC ||
-      !selectedStationData.latitude ||
-      !selectedStationData.longitude
-    ) {
+    console.log("=== SUNRISE CALCULATION ===");
+    console.log("selectedStationData:", selectedStationData);
+    console.log("formData.dateUTC:", formData.dateUTC);
+
+    if (!selectedStationData) {
+      console.log("❌ No selectedStationData");
+      return "N/A";
+    }
+    if (!formData.dateUTC) {
+      console.log("❌ No dateUTC");
+      return "N/A";
+    }
+    if (!selectedStationData.latitude || !selectedStationData.longitude) {
+      console.log("❌ Missing lat/lon:", {
+        lat: selectedStationData.latitude,
+        lon: selectedStationData.longitude,
+      });
       return "N/A";
     }
 
     try {
-      const date = new Date(formData.dateUTC + "T12:00:00Z"); // Use noon UTC as reference
-      const lat = selectedStationData.latitude;
-      const lon = selectedStationData.longitude;
+      const date = new Date(formData.dateUTC + "T12:00:00Z");
+      const lat = parseFloat(selectedStationData.latitude);
+      const lon = parseFloat(selectedStationData.longitude);
 
-      // More accurate calculation using solar position algorithms
+      console.log("✅ Calculating with:", { date, lat, lon });
+
       const sunrise = calculateSolarTime(date, lat, lon, true);
+      console.log("✅ Calculated sunrise:", sunrise);
       return sunrise;
     } catch (error) {
-      console.error("Error calculating sunrise:", error);
-      return "N/A";
+      console.error("❌ Error in calculateSunrise:", error);
+      return "Error";
     }
   }
 
@@ -1730,7 +1747,6 @@
     // Convert to hours and minutes
     const hours = Math.floor(solarTimeHours);
     const minutes = Math.floor((solarTimeHours - hours) * 60);
-
     return `${String(hours).padStart(2, "0")}${String(minutes).padStart(2, "0")}`;
   }
 
@@ -1803,6 +1819,9 @@
       formData.city = matchingStation.city || "";
       formData.state = matchingStation.state || "";
       formData.country = matchingStation.country || "";
+
+      sunriseTime = calculateSunrise() + " UTC";
+      sunsetTime = calculateSunset() + " UTC";
 
       // Set selected station data for location display
       selectedStationData = matchingStation;
@@ -1889,9 +1908,40 @@
     selectedStationData = null;
     selectedFrequency = null;
     clearFrequencySelection();
+    sunriseTime = "N/A";
+    sunsetTime = "N/A";
 
     console.log("Form cleared and reset to current UTC");
   }
+
+
+  // Update the location display to use these reactive variables
+  $: locationDisplay = {
+    latitude: selectedStationData?.latitude?.toFixed(4) || "N/A",
+    longitude: selectedStationData?.longitude?.toFixed(4) || "N/A",
+    bearing: selectedStationData?.bearing
+      ? Math.round(selectedStationData.bearing) + "°"
+      : "N/A",
+    distance: selectedStationData?.distance
+      ? Math.round(selectedStationData.distance) + " km"
+      : "N/A",
+    sunrise: sunriseTime,
+    sunset: sunsetTime,
+  };
+
+  // Add this function
+  function updateSunTimes() {
+    // This forces Svelte to recognize the dependency
+    if (selectedStationData && formData.dateUTC) {
+      const sunrise = calculateSunrise();
+      const sunset = calculateSunset();
+      return { sunrise, sunset };
+    }
+    return { sunrise: "N/A", sunset: "N/A" };
+  }
+
+  // Use it in a reactive statement
+  $: sunTimes = updateSunTimes();
 </script>
 
 <div class="app">
@@ -1940,13 +1990,6 @@
                 : "All Stations"}</span
             >
           </h3>
-          <div class="table-info">
-            {#if formData.callSign}
-              Showing exact matches for {formData.callSign.toUpperCase()}
-            {:else}
-              Showing all stations (most recent first)
-            {/if}
-          </div>
         </div>
         <div id="logging-table" class="logging-table">
           {#if !tableInitialized}
@@ -2186,9 +2229,9 @@
                 </div>
                 <div class="location-row">
                   <span class="location-label">Sunrise: </span>
-                  <span class="location-value">{calculateSunrise()}</span>
+                  <span class="location-value">{sunriseTime}</span>
                   <span class="location-label">Sunset: </span>
-                  <span class="location-value">{calculateSunset()}</span>
+                  <span class="location-value">{sunsetTime}</span>
                 </div>
               </div>
             </div>
@@ -2201,7 +2244,6 @@
                 <label for="notes">Notes</label>
                 <textarea
                   id="notes"
-                  placeholder="Additional notes about the logging..."
                   bind:value={formData.notes}
                   rows="2"
                   maxlength="500"
@@ -2255,7 +2297,6 @@
           </h3>
           <div class="table-info">
             {#if selectedFrequency}
-              Showing FCC stations on {selectedFrequency} kHz
             {:else}
               Click a frequency in the left panel to see FCC stations
             {/if}
@@ -2493,11 +2534,11 @@
     min-height: 200px;
   }
 
-  /* Ensure the FCC container can scroll horizontally if needed */
   .fcc-container {
     background: #16213e;
+    padding: 0px;
     border-radius: 10px;
-    overflow: auto; /* Changed from hidden to auto for horizontal scrolling */
+    overflow: hidden; /* Changed from hidden to auto for horizontal scrolling */
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
     border: 2px solid #00d9ff;
     flex: 1 1 auto;

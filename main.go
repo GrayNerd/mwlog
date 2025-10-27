@@ -22,6 +22,7 @@ func main() {
 		Height: 800,
 		Menu: app.setupMenu(),
 		MinWidth: 1200,
+		MinHeight: 768,
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},

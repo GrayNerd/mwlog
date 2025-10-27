@@ -141,6 +141,7 @@
 
   let sunriseTime = "N/A";
   let sunsetTime = "N/A";
+  let connectionEnabled = true;
 
   // Computed property for time validation
   $: isTimeValid = (() => {
@@ -435,6 +436,8 @@
 
   // Hamlib integration functions with auto-reconnection
   async function readRadioFrequency() {
+    if (!connectionEnabled) return;
+
     try {
       const freq = await GetCurrentFrequency();
       currentRadioFrequency = Math.round(freq);
@@ -543,7 +546,45 @@
     }
   }
 
+  function toggleRigConnection() {
+    connectionEnabled = !connectionEnabled;
+
+    if (!connectionEnabled) {
+      // Manually disconnect
+      isRigConnected = false;
+      rigStatusMessage = "Not Connected";
+
+      // Stop polling
+      if (frequencyPollInterval) {
+        clearInterval(frequencyPollInterval);
+        frequencyPollInterval = null;
+      }
+
+      // Stop reconnection attempts
+      reconnectionAttempts = 0; // Reset to 0 so no message shows
+
+      console.log("📻 Manual disconnect - connection disabled");
+    } else {
+      // Re-enable connection
+      reconnectionAttempts = 0;
+      rigStatusMessage = "Connecting...";
+
+      // Restart polling and connection attempts
+      startFrequencyPolling();
+      attemptReconnection();
+
+      console.log("📻 Manual connect - connection enabled");
+    }
+  }
+
+  // Modify the existing checkRigStatus function to respect the connectionEnabled flag
   async function checkRigStatus() {
+    if (!connectionEnabled) {
+      isRigConnected = false;
+      rigStatusMessage = "Not Connected";
+      return;
+    }
+
     try {
       const status = await GetRigStatus();
       const address = await GetRigAddress();
@@ -608,12 +649,10 @@
     }
 
     frequencyPollInterval = setInterval(async () => {
-      if (isRigConnected) {
+      if (isRigConnected && connectionEnabled) {
         await readRadioFrequency();
-      } else {
-        if (reconnectionAttempts === 0) {
-          attemptReconnection();
-        }
+      } else if (connectionEnabled && reconnectionAttempts === 0) {
+        attemptReconnection();
       }
     }, 2000);
   }
@@ -967,9 +1006,15 @@
       updateFCCListForFrequency(freq);
     }
 
-    if (isRigConnected) {
+    // Only try to set radio frequency if connection is enabled AND connected
+    if (isRigConnected && connectionEnabled) {
       setRadioFrequency(freq);
+    } else if (!connectionEnabled) {
+      // Connection is manually disabled - don't show error, just update the form
+      console.log("Frequency selected but radio connection is manually disabled");
+      // No error message for manual disconnection
     } else {
+      // Connection is enabled but not connected - show error and attempt reconnection
       error = "Radio is disconnected - cannot set frequency";
       attemptReconnection();
     }
@@ -978,6 +1023,7 @@
       document.getElementById("callSign").focus();
     }, 10);
   }
+
 
   async function initTable() {
     try {
@@ -1914,7 +1960,6 @@
     console.log("Form cleared and reset to current UTC");
   }
 
-
   // Update the location display to use these reactive variables
   $: locationDisplay = {
     latitude: selectedStationData?.latitude?.toFixed(4) || "N/A",
@@ -1959,16 +2004,30 @@
   <div class="main-container">
     <div class="frequency-panel">
       <div class="rig-controls">
-        <div class="rig-status {isRigConnected ? 'connected' : 'disconnected'}">
-          {isRigConnected ? "📻 " : "❌ "}{rigStatusMessage}
-          {#if !isRigConnected && reconnectionAttempts > 0}
-            <div class="reconnection-info">
-              Reconnecting... ({reconnectionAttempts}/{MAX_RECONNECTION_ATTEMPTS})
-            </div>
+        <div
+          class="rig-status {isRigConnected && connectionEnabled
+            ? 'connected'
+            : 'disconnected'}
+        {connectionEnabled ? 'enabled' : 'disabled'}"
+          on:click={toggleRigConnection}
+          on:keydown={toggleRigConnection}
+          style="cursor: pointer;"
+          title={connectionEnabled ? "Click to disconnect" : "Click to connect"}
+        >
+          {#if connectionEnabled}
+            {isRigConnected ? "📻 " : "❌ "}{rigStatusMessage}
+            {#if !isRigConnected && reconnectionAttempts > 0}
+              <div class="reconnection-info">
+                Reconnecting... ({reconnectionAttempts}/{MAX_RECONNECTION_ATTEMPTS})
+              </div>
+            {/if}
+          {:else}
+            ⚫ Not Connected
           {/if}
         </div>
+
         <div class="rig-address-control">
-          {#if !isRigConnected}
+          {#if !isRigConnected && connectionEnabled && reconnectionAttempts === 0}
             <button on:click={manualReconnect} class="small-btn reconnect-btn"
               >Reconnect</button
             >
@@ -2296,8 +2355,7 @@
             >
           </h3>
           <div class="table-info">
-            {#if selectedFrequency}
-            {:else}
+            {#if selectedFrequency}{:else}
               Click a frequency in the left panel to see FCC stations
             {/if}
           </div>
@@ -2396,6 +2454,39 @@
     display: flex;
     gap: 4px;
     align-items: center;
+  }
+
+  .rig-status.connected.enabled {
+    background: #4caf50 !important; /* Light green when connected and enabled */
+    color: #e8f5e9 !important;
+    border: 1px solid #81c784 !important;
+  }
+
+  .rig-status.connected.enabled:hover {
+    background: #45a049 !important;
+    border: 1px solid #66bb6a !important;
+  }
+
+  .rig-status.disconnected.enabled {
+    background: #f44336 !important; /* Red when disconnected but enabled */
+    color: #ffebee !important;
+    border: 1px solid #ef9a9a !important;
+  }
+
+  .rig-status.disconnected.enabled:hover {
+    background: #e53935 !important;
+    border: 1px solid #e57373 !important;
+  }
+
+  .rig-status.disabled {
+    background: #2e7d32 !important; /* Dark green when manually disabled */
+    color: #a5d6a7 !important;
+    border: 1px solid #4caf50 !important;
+  }
+
+  .rig-status.disabled:hover {
+    background: #1b5e20 !important;
+    border: 1px solid #388e3c !important;
   }
 
   .small-btn {

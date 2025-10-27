@@ -1024,7 +1024,6 @@
     }, 10);
   }
 
-
   async function initTable() {
     try {
       console.log("Loading loggings data...");
@@ -2424,7 +2423,7 @@
 
   .rig-status {
     padding: 6px;
-    font-size: 0.7rem;
+    font-size: 0.5rem;
     text-align: center;
     border-radius: 4px;
     margin-bottom: 6px;
@@ -2444,7 +2443,7 @@
   }
 
   .reconnection-info {
-    font-size: 0.6rem;
+    font-size: 0.4rem;
     margin-top: 2px;
     opacity: 0.8;
     font-weight: normal;
@@ -2458,7 +2457,8 @@
 
   .rig-status.connected.enabled {
     background: #4caf50 !important; /* Light green when connected and enabled */
-    color: #e8f5e9 !important;
+    font-size: 0.67rem;
+    color: #000 !important;
     border: 1px solid #81c784 !important;
   }
 

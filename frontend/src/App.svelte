@@ -19,7 +19,9 @@
     LoadFCCList,
     GetFCCDataPath,
   } from "../wailsjs/go/main/App";
+
   import { TabulatorFull as Tabulator } from "tabulator-tables";
+  // import { Dialog, DialogDescription, DialogTitle } from "../lib/dialog";
 
   let table;
   let loading = false;
@@ -160,7 +162,7 @@
     if (formData.callSign && formData.callSign.trim() !== "") {
       const callSignUpper = formData.callSign.toUpperCase().trim();
       filteredLoggings = allLoggings.filter(
-        (log) => log.callSign.toUpperCase() === callSignUpper,
+        (log) => log.callSign.toUpperCase() === callSignUpper
       );
 
       // Search FCC list when callsign is entered
@@ -198,7 +200,7 @@
     if (!fccTable || !fccTableInitialized) {
       console.log(
         "FCC table not ready yet, skipping update for frequency:",
-        frequency,
+        frequency
       );
       return;
     }
@@ -263,7 +265,7 @@
     }
 
     const tableInfoElement = document.querySelector(
-      ".fcc-container .table-info",
+      ".fcc-container .table-info"
     );
     if (tableInfoElement) {
       tableInfoElement.textContent = selectedFrequency
@@ -507,7 +509,7 @@
 
     reconnectionAttempts++;
     console.log(
-      `Attempting reconnection (${reconnectionAttempts}/${MAX_RECONNECTION_ATTEMPTS})...`,
+      `Attempting reconnection (${reconnectionAttempts}/${MAX_RECONNECTION_ATTEMPTS})...`
     );
 
     try {
@@ -521,18 +523,18 @@
         console.log(`❌ Reconnection attempt ${reconnectionAttempts} failed`);
         const backoffTime = Math.min(
           1000 * Math.pow(2, reconnectionAttempts),
-          30000,
+          30000
         );
         setTimeout(attemptReconnection, backoffTime);
       }
     } catch (err) {
       console.log(
         `❌ Reconnection attempt ${reconnectionAttempts} failed:`,
-        err,
+        err
       );
       const backoffTime = Math.min(
         1000 * Math.pow(2, reconnectionAttempts),
-        30000,
+        30000
       );
       setTimeout(attemptReconnection, backoffTime);
     }
@@ -858,7 +860,7 @@
 
     if (!/^\d{4}$/.test(formData.timeUTC)) {
       throw new Error(
-        "Time must be exactly 4 digits in HHMM format (e.g., 1430)",
+        "Time must be exactly 4 digits in HHMM format (e.g., 1430)"
       );
     }
 
@@ -878,7 +880,7 @@
 
     if (formData.state && !validateState()) {
       throw new Error(
-        "State/Province must be a valid US state or Canadian province code",
+        "State/Province must be a valid US state or Canadian province code"
       );
     }
 
@@ -892,7 +894,7 @@
       const freqElement = document.getElementById("frequency-list");
       if (!freqElement) {
         throw new Error(
-          "Frequency list element #frequency-list not found in DOM",
+          "Frequency list element #frequency-list not found in DOM"
         );
       }
 
@@ -980,7 +982,7 @@
 
       if (typeof GetAllLoggings !== "function") {
         throw new Error(
-          "GetAllLoggings is not a function. Check Wails bindings.",
+          "GetAllLoggings is not a function. Check Wails bindings."
         );
       }
 
@@ -1004,7 +1006,7 @@
       });
 
       console.log(
-        `Loaded ${allLoggings.length} loggings, showing all stations initially`,
+        `Loaded ${allLoggings.length} loggings, showing all stations initially`
       );
 
       await tick();
@@ -1153,204 +1155,204 @@
     }
   }
 
-async function initFCCTable() {
-  try {
-    await tick();
+  async function initFCCTable() {
+    try {
+      await tick();
 
-    const fccElement = document.getElementById("fcc-table");
-    if (!fccElement) {
-      throw new Error("FCC table element #fcc-table not found in DOM");
+      const fccElement = document.getElementById("fcc-table");
+      if (!fccElement) {
+        throw new Error("FCC table element #fcc-table not found in DOM");
+      }
+
+      console.log("Initializing FCC table...");
+
+      const initialData = [
+        {
+          station: "Loading FCC data...",
+          khz: "",
+          city: "",
+          state: "",
+          country: "",
+          dayPower: "",
+          nightPower: "",
+          distance: "",
+          bearing: "",
+          latitude: 0,
+          longitude: 0,
+          status: "Please wait",
+        },
+      ];
+
+      fccTable = new Tabulator("#fcc-table", {
+        data: initialData,
+        layout: "fitColumns", // Same as station table
+        responsiveLayout: "hide", // Same as station table
+        rowHeight: 35, // Same as station table
+        columnDefaults: {
+          resizable: false, // Same as station table - disable resizing
+        },
+        columns: [
+          {
+            title: "Station",
+            field: "station",
+            width: 90,
+            minWidth: 90,
+            maxWidth: 90,
+            headerHozAlign: "center",
+            hozAlign: "center",
+          },
+          {
+            title: "City",
+            field: "city",
+            width: 120,
+            minWidth: 120,
+            maxWidth: 120,
+            headerHozAlign: "center",
+            hozAlign: "left",
+          },
+          {
+            title: "State",
+            field: "state",
+            width: 70,
+            minWidth: 70,
+            maxWidth: 70,
+            headerHozAlign: "center",
+            hozAlign: "center",
+          },
+          {
+            title: "Country",
+            field: "country",
+            width: 120,
+            minWidth: 120,
+            maxWidth: 120,
+            headerHozAlign: "center",
+            hozAlign: "left",
+          },
+          {
+            title: "Day Pwr",
+            field: "dayPower",
+            width: 80,
+            minWidth: 80,
+            maxWidth: 80,
+            headerHozAlign: "center",
+            hozAlign: "center",
+          },
+          {
+            title: "Night Pwr",
+            field: "nightPower",
+            width: 80,
+            minWidth: 80,
+            maxWidth: 80,
+            headerHozAlign: "center",
+            hozAlign: "center",
+          },
+          {
+            title: "Latitude",
+            field: "latitude",
+            width: 100,
+            minWidth: 100,
+            maxWidth: 100,
+            headerHozAlign: "center",
+            hozAlign: "center",
+            formatter: function (cell) {
+              const value = cell.getValue();
+              if (value && !isNaN(value)) {
+                return value.toFixed(4);
+              }
+              return value;
+            },
+          },
+          {
+            title: "Longitude",
+            field: "longitude",
+            width: 100,
+            minWidth: 100,
+            maxWidth: 100,
+            headerHozAlign: "center",
+            hozAlign: "center",
+            formatter: function (cell) {
+              const value = cell.getValue();
+              if (value && !isNaN(value)) {
+                return value.toFixed(4);
+              }
+              return value;
+            },
+          },
+          {
+            title: "Distance",
+            field: "distance",
+            width: 90,
+            minWidth: 90,
+            maxWidth: 90,
+            headerHozAlign: "center",
+            hozAlign: "center",
+            formatter: function (cell) {
+              const value = cell.getValue();
+              if (value && value > 0) {
+                return Math.round(value) + " km";
+              }
+              return value;
+            },
+          },
+          {
+            title: "Bearing",
+            field: "bearing",
+            width: 80,
+            minWidth: 80,
+            maxWidth: 80,
+            headerHozAlign: "center",
+            hozAlign: "center",
+            formatter: function (cell) {
+              const value = cell.getValue();
+              if (value && value > 0) {
+                return Math.round(value) + "°";
+              }
+              return value;
+            },
+          },
+          {
+            title: "Status",
+            field: "status",
+            width: 100,
+            minWidth: 100,
+            maxWidth: 100,
+            headerHozAlign: "center",
+            hozAlign: "center",
+          },
+          {
+            title: "Actions",
+            field: "actions",
+            width: 70,
+            minWidth: 70,
+            maxWidth: 70,
+            headerHozAlign: "center",
+            hozAlign: "center",
+            headerSort: false,
+            formatter: function () {
+              return '<button class="log-btn">Log</button>';
+            },
+            cellClick: function (e, cell) {
+              if (e.target.classList.contains("log-btn")) {
+                const rowData = cell.getRow().getData();
+                handleLogStation(rowData);
+              }
+            },
+          },
+        ],
+      });
+
+      fccTable.on("tableBuilt", function () {
+        console.log("FCC table built successfully");
+        fccTableInitialized = true;
+        loadFCCDataAfterTableInit();
+      });
+
+      console.log("FCC table initialization started");
+    } catch (err) {
+      console.error("Error initializing FCC table:", err);
+      fccTableInitialized = false;
     }
-
-    console.log("Initializing FCC table...");
-
-    const initialData = [
-      {
-        station: "Loading FCC data...",
-        khz: "",
-        city: "",
-        state: "",
-        country: "",
-        dayPower: "",
-        nightPower: "",
-        distance: "",
-        bearing: "",
-        latitude: 0,
-        longitude: 0,
-        status: "Please wait",
-      },
-    ];
-
-    fccTable = new Tabulator("#fcc-table", {
-      data: initialData,
-      layout: "fitColumns", // Same as station table
-      responsiveLayout: "hide", // Same as station table
-      rowHeight: 35, // Same as station table
-      columnDefaults: {
-        resizable: false, // Same as station table - disable resizing
-      },
-      columns: [
-        {
-          title: "Station",
-          field: "station",
-          width: 90,
-          minWidth: 90,
-          maxWidth: 90,
-          headerHozAlign: "center",
-          hozAlign: "center",
-        },
-        {
-          title: "City",
-          field: "city",
-          width: 120,
-          minWidth: 120,
-          maxWidth: 120,
-          headerHozAlign: "center",
-          hozAlign: "left",
-        },
-        {
-          title: "State",
-          field: "state",
-          width: 70,
-          minWidth: 70,
-          maxWidth: 70,
-          headerHozAlign: "center",
-          hozAlign: "center",
-        },
-        {
-          title: "Country",
-          field: "country",
-          width: 120,
-          minWidth: 120,
-          maxWidth: 120,
-          headerHozAlign: "center",
-          hozAlign: "left",
-        },
-        {
-          title: "Day Pwr",
-          field: "dayPower",
-          width: 80,
-          minWidth: 80,
-          maxWidth: 80,
-          headerHozAlign: "center",
-          hozAlign: "center",
-        },
-        {
-          title: "Night Pwr",
-          field: "nightPower",
-          width: 80,
-          minWidth: 80,
-          maxWidth: 80,
-          headerHozAlign: "center",
-          hozAlign: "center",
-        },
-        {
-          title: "Latitude",
-          field: "latitude",
-          width: 100,
-          minWidth: 100,
-          maxWidth: 100,
-          headerHozAlign: "center",
-          hozAlign: "center",
-          formatter: function (cell) {
-            const value = cell.getValue();
-            if (value && !isNaN(value)) {
-              return value.toFixed(4);
-            }
-            return value;
-          },
-        },
-        {
-          title: "Longitude",
-          field: "longitude",
-          width: 100,
-          minWidth: 100,
-          maxWidth: 100,
-          headerHozAlign: "center",
-          hozAlign: "center",
-          formatter: function (cell) {
-            const value = cell.getValue();
-            if (value && !isNaN(value)) {
-              return value.toFixed(4);
-            }
-            return value;
-          },
-        },
-        {
-          title: "Distance",
-          field: "distance",
-          width: 90,
-          minWidth: 90,
-          maxWidth: 90,
-          headerHozAlign: "center",
-          hozAlign: "center",
-          formatter: function (cell) {
-            const value = cell.getValue();
-            if (value && value > 0) {
-              return Math.round(value) + " km";
-            }
-            return value;
-          },
-        },
-        {
-          title: "Bearing",
-          field: "bearing",
-          width: 80,
-          minWidth: 80,
-          maxWidth: 80,
-          headerHozAlign: "center",
-          hozAlign: "center",
-          formatter: function (cell) {
-            const value = cell.getValue();
-            if (value && value > 0) {
-              return Math.round(value) + "°";
-            }
-            return value;
-          },
-        },
-        {
-          title: "Status",
-          field: "status",
-          width: 100,
-          minWidth: 100,
-          maxWidth: 100,
-          headerHozAlign: "center",
-          hozAlign: "center",
-        },
-        {
-          title: "Actions",
-          field: "actions",
-          width: 70,
-          minWidth: 70,
-          maxWidth: 70,
-          headerHozAlign: "center",
-          hozAlign: "center",
-          headerSort: false,
-          formatter: function () {
-            return '<button class="log-btn">Log</button>';
-          },
-          cellClick: function (e, cell) {
-            if (e.target.classList.contains("log-btn")) {
-              const rowData = cell.getRow().getData();
-              handleLogStation(rowData);
-            }
-          },
-        },
-      ],
-    });
-
-    fccTable.on("tableBuilt", function () {
-      console.log("FCC table built successfully");
-      fccTableInitialized = true;
-      loadFCCDataAfterTableInit();
-    });
-
-    console.log("FCC table initialization started");
-  } catch (err) {
-    console.error("Error initializing FCC table:", err);
-    fccTableInitialized = false;
   }
-}
 
   // In your loadFCCDataAfterTableInit function, update the error handling:
   async function loadFCCDataAfterTableInit() {
@@ -1495,7 +1497,7 @@ async function initFCCTable() {
           submissionData.country,
           submissionData.dateHeard,
           submissionData.timeHeard,
-          submissionData.notes,
+          submissionData.notes
         );
       } else {
         result = await AddLogging(
@@ -1506,7 +1508,7 @@ async function initFCCTable() {
           submissionData.country,
           submissionData.dateHeard,
           submissionData.timeHeard,
-          submissionData.notes,
+          submissionData.notes
         );
       }
 
@@ -1592,7 +1594,7 @@ async function initFCCTable() {
       if (formData.callSign && formData.callSign.trim() !== "") {
         const callSignUpper = formData.callSign.toUpperCase().trim();
         filteredLoggings = allLoggings.filter(
-          (log) => log.callSign.toUpperCase() === callSignUpper,
+          (log) => log.callSign.toUpperCase() === callSignUpper
         );
       } else {
         filteredLoggings = [...allLoggings].sort((a, b) => {
@@ -1793,7 +1795,7 @@ async function initFCCTable() {
     // Search FCC list for matching callsign
     const matchingStation = fccList.find(
       (station) =>
-        station.station && station.station.toUpperCase() === callsignUpper,
+        station.station && station.station.toUpperCase() === callsignUpper
     );
 
     if (matchingStation) {
@@ -1818,7 +1820,7 @@ async function initFCCTable() {
       }
 
       console.log(
-        `Found FCC station: ${matchingStation.station} on ${matchingStation.khz} kHz`,
+        `Found FCC station: ${matchingStation.station} on ${matchingStation.khz} kHz`
       );
     } else {
       console.log(`No FCC station found for callsign: ${callsignUpper}`);
@@ -2358,20 +2360,6 @@ async function initFCCTable() {
     align-items: center;
   }
 
-  .rig-address-control label {
-    font-size: 0.6rem;
-    color: #00d9ff;
-    margin-bottom: 0;
-    white-space: nowrap;
-  }
-
-  .rig-address-control input {
-    flex: 1;
-    padding: 3px 4px;
-    font-size: 0.7rem;
-    height: 22px;
-  }
-
   .small-btn {
     padding: 3px 6px;
     font-size: 0.6rem;
@@ -2508,17 +2496,17 @@ async function initFCCTable() {
     min-height: 200px;
   }
 
-/* Ensure the FCC container can scroll horizontally if needed */
-.fcc-container {
-  background: #16213e;
-  border-radius: 10px;
-  overflow: auto; /* Changed from hidden to auto for horizontal scrolling */
-  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
-  border: 2px solid #00d9ff;
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 200px;
-}
+  /* Ensure the FCC container can scroll horizontally if needed */
+  .fcc-container {
+    background: #16213e;
+    border-radius: 10px;
+    overflow: auto; /* Changed from hidden to auto for horizontal scrolling */
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
+    border: 2px solid #00d9ff;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 200px;
+  }
 
   .table-header {
     padding: 10px 15px;
@@ -2574,7 +2562,7 @@ async function initFCCTable() {
     border-radius: 10px;
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
     border: 2px solid #00d9ff;
-    flex: 0 0  auto;
+    flex: 0 0 auto;
     min-width: 0;
     height: 230px;
     min-height: 230px;
@@ -2586,14 +2574,9 @@ async function initFCCTable() {
     margin-bottom: 8px;
   }
 
-/* Remove margin from the last form section */
-.form-section:last-child {
-  margin-bottom: 0;
-}
-
-  /* Alternatively, you can remove margin from notes section and add padding to button group */
-  .form-section.notes-section {
-    margin-bottom: 4px; /* Reduced from 8px */
+  /* Remove margin from the last form section */
+  .form-section:last-child {
+    margin-bottom: 0;
   }
 
   .input-group {
@@ -2904,12 +2887,12 @@ async function initFCCTable() {
     border-radius: 6px;
     height: 100%;
   }
-  
+
   :global(#fcc-table .tabulator) {
-  background: transparent;
-  border: none;
-  font-size: 14px;
-}
+    background: transparent;
+    border: none;
+    font-size: 14px;
+  }
 
   :global(.tabulator) {
     background: transparent;

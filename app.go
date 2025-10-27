@@ -47,18 +47,18 @@ type Logging struct {
 
 // CSVRow represents FCC station data
 type CSVRow struct {
-	Khz       string  `json:"khz"`
-	Country   string  `json:"country"`
-	Station   string  `json:"station"`
-	City      string  `json:"city"`
-	State     string  `json:"state"`
-	DayPower  string  `json:"dayPower"`
-	NightPower string `json:"nightPower"`
-	Latitude  float64 `json:"latitude"`
-	Longitude float64 `json:"longitude"`
-	Distance  float64 `json:"distance"`
-	Bearing   float64 `json:"bearing"`
-	Status    string  `json:"status"`
+	Khz        string  `json:"khz"`
+	Country    string  `json:"country"`
+	Station    string  `json:"station"`
+	City       string  `json:"city"`
+	State      string  `json:"state"`
+	DayPower   string  `json:"dayPower"`
+	NightPower string  `json:"nightPower"`
+	Latitude   float64 `json:"latitude"`
+	Longitude  float64 `json:"longitude"`
+	Distance   float64 `json:"distance"`
+	Bearing    float64 `json:"bearing"`
+	Status     string  `json:"status"`
 }
 
 type FCCStation struct {
@@ -295,7 +295,7 @@ func (a *App) FindClosestMWFrequency() (float64, error) {
 	if err != nil {
 		return 0, err
 	}
-	
+
 	// MW frequencies (530-1700 kHz in 10 kHz steps)
 	mwFrequencies := generateMWFrequencies()
 	closestFreq := mwFrequencies[0]
@@ -573,7 +573,7 @@ func (a *App) ImportFCCData() {
 			Title:   "Import Successful",
 			Message: fmt.Sprintf("Successfully imported %d FCC stations", len(data)),
 		})
-		
+
 		// Emit event to notify frontend about new FCC data
 		runtime.EventsEmit(a.ctx, "fccDataImported", data)
 	}
@@ -581,10 +581,10 @@ func (a *App) ImportFCCData() {
 
 // shutdown is called when the app is closing
 func (a *App) shutdown(ctx context.Context) {
-    if a.db != nil {
-        a.db.Close()
-        fmt.Println("Database connection closed")
-    }
+	if a.db != nil {
+		a.db.Close()
+		fmt.Println("Database connection closed")
+	}
 }
 
 // LoadFCCList loads FCC data from a JSON file
@@ -598,7 +598,7 @@ func (a *App) LoadFCCList() ([]FCCStation, error) {
 
 	// Look for FCC data file in the same directory as executable - CORRECTED FILENAME
 	fccDataPath := filepath.Join(exeDir, "FCCData.json")
-	
+
 	// Check if file exists
 	if _, err := os.Stat(fccDataPath); os.IsNotExist(err) {
 		log.Printf("📝 FCC data file not found: %s", fccDataPath)
@@ -621,7 +621,6 @@ func (a *App) LoadFCCList() ([]FCCStation, error) {
 	log.Printf("✅ Loaded %d FCC stations from %s", len(fccStations), fccDataPath)
 	return fccStations, nil
 }
-
 
 // SaveFCCList saves FCC data to a JSON file
 func (a *App) SaveFCCList(stations []FCCStation) error {
@@ -651,7 +650,6 @@ func (a *App) SaveFCCList(stations []FCCStation) error {
 	return nil
 }
 
-
 // GetFCCDataPath returns the path to the FCC data file
 func (a *App) GetFCCDataPath() (string, error) {
 	exePath, err := os.Executable()
@@ -661,6 +659,3 @@ func (a *App) GetFCCDataPath() (string, error) {
 	exeDir := filepath.Dir(exePath)
 	return filepath.Join(exeDir, "FCCData.json"), nil // CORRECTED FILENAME
 }
-
-
-

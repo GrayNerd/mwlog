@@ -2587,34 +2587,56 @@
               <!-- Add location information display here -->
               <div class="location-info">
                 <div class="location-row">
-                  <span class="location-label">Latitude: </span>
-                  <span class="location-value"
-                    >{selectedStationData?.latitude?.toFixed(4) || "N/A"}</span
-                  >
-                  <span class="location-label">Longitude: </span>
-                  <span class="location-value"
-                    >{selectedStationData?.longitude?.toFixed(4) || "N/A"}</span
-                  >
+                  <div class="location-pair">
+                    <span class="location-label">Latitude: </span>
+                    <span class="location-value location-number"
+                      >{selectedStationData?.latitude?.toFixed(4) ||
+                        "N/A"}</span
+                    >
+                    <span> </span>
+                  </div>
+                  <div class="location-pair">
+                    <span class="location-label">  Longitude: </span>
+                    <span class="location-value location-number"
+                      >{selectedStationData?.longitude?.toFixed(4) ||
+                        "N/A"}</span
+                    >
+                  </div>
                 </div>
                 <div class="location-row">
-                  <span class="location-label">Bearing: </span>
-                  <span class="location-value"
-                    >{selectedStationData?.bearing
-                      ? Math.round(selectedStationData.bearing) + "°"
-                      : "N/A"}</span
-                  >
-                  <span class="location-label">Distance: </span>
-                  <span class="location-value"
-                    >{selectedStationData?.distance
-                      ? Math.round(selectedStationData.distance) + " km"
-                      : "N/A"}</span
-                  >
+                  <div class="location-pair">
+                    <span class="location-label">Distance: </span>
+                    <span class="location-value location-number"
+                      >{selectedStationData?.distance
+                        ? Math.round(selectedStationData.distance) + " km"
+                        : "N/A"}</span
+                    >
+                    <span> </span>
+                  </div>
+                  <div class="location-pair">
+                    <span class="location-label">Bearing: </span>
+                    <span class="location-value location-number"
+                      >{selectedStationData?.bearing
+                        ? Math.round(selectedStationData.bearing) + "°"
+                        : "N/A"}</span
+                    >
+
+                  </div>
                 </div>
                 <div class="location-row">
-                  <span class="location-label">Sunrise: </span>
-                  <span class="location-value">{sunriseTime}</span>
-                  <span class="location-label">Sunset: </span>
-                  <span class="location-value">{sunsetTime}</span>
+                  <div class="location-pair">
+                    <span class="location-label">Sunrise: </span>
+                    <span class="location-value location-number"
+                      >{sunriseTime}</span
+                    >
+                    <span> </span>
+                  </div>
+                  <div class="location-pair">
+                    <span class="location-label">Sunset: </span>
+                    <span class="location-value location-number"
+                      >{sunsetTime}</span
+                    >
+                  </div>
                 </div>
               </div>
             </div>
@@ -3571,6 +3593,9 @@
     border: 1px solid #00d9ff;
     font-size: 0.8rem;
     min-width: 300px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
   }
 
   .location-row {
@@ -3584,17 +3609,35 @@
     margin-bottom: 0;
   }
 
-  .location-label {
-    color: #00d9ff;
-    font-weight: 300;
-    margin-right: 3px;
-    font-size: 0.7rem;
+  .location-pair {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
   }
 
-  .location-value {
-    color: #eee;
-    font-weight: 400;
-  }
+.location-label {
+  color: #00d9ff;
+  font-weight: 300;
+  font-size: 0.7rem;
+  white-space: nowrap;
+  text-align: left;
+  min-width: 60px; /* Fixed width for labels to ensure alignment */
+}
+
+.location-value {
+  color: #eee;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.location-number {
+  text-align: right;
+  min-width: 70px; /* Fixed width for values to ensure alignment */
+}
 
   /* Log button styles */
   :global(.log-btn) {

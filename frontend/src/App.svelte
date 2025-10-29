@@ -133,6 +133,12 @@
     dateUTC: "",
     timeUTC: "",
     notes: "",
+    latitude: "",
+    longitude: "",
+    distance: "",
+    bearing: "",
+    sunrise: "",
+    sunset: "",
   };
 
   let stateValid = true;
@@ -181,13 +187,13 @@
       });
     }
 
-    // Update table if it exists
-    if (table && tableInitialized) {
+    // Update table if it exists - but don't override with empty state if we have real data
+    if (table && tableInitialized && filteredLoggings.length > 0) {
       table.setData(filteredLoggings);
-
-      if (filteredLoggings.length === 0) {
-        handleEmptyTable();
-      }
+      enableActionsColumn(); // Always enable actions when we have real data
+    } else if (table && tableInitialized && filteredLoggings.length === 0) {
+      // Only show empty state if we truly have no data
+      showEmptyTableState();
     }
   }
 
@@ -768,15 +774,22 @@
       return;
     }
 
-    await loadCurrentDateTime();
-    await checkRigStatus();
-    await initFrequencyTable();
+    console.log("🚀 Starting application initialization...");
+
+    // Initialize tables first
     await initTable();
-    await loadFCCData();
+    await initFrequencyTable();
     await initFCCTable();
 
-    // Initialize frequency display
-    updateFrequencyDisplay();
+    // Load other data after a short delay to let tables initialize
+    setTimeout(async () => {
+      await loadCurrentDateTime();
+      await checkRigStatus();
+      await loadFCCData();
+
+      // Initialize frequency display
+      updateFrequencyDisplay();
+    }, 500);
 
     // Add event listener for FCC data imports
     if (typeof window !== "undefined") {
@@ -963,11 +976,12 @@
             maxWidth: 70,
             headerHozAlign: "center",
             hozAlign: "center",
+            vertAlign: "middle", // Add vertical alignment
             headerSort: false,
             formatter: function (cell) {
               const freq = cell.getData().frequency;
               const isSelected = selectedFrequency === freq;
-              return `<div class="frequency-cell ${isSelected ? "frequency-selected" : ""}">${cell.getValue()}</div>`;
+              return `<div class="frequency-cell ${isSelected ? "frequency-selected" : ""}" style="display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;">${cell.getValue()}</div>`;
             },
           },
         ],
@@ -1011,7 +1025,9 @@
       setRadioFrequency(freq);
     } else if (!connectionEnabled) {
       // Connection is manually disabled - don't show error, just update the form
-      console.log("Frequency selected but radio connection is manually disabled");
+      console.log(
+        "Frequency selected but radio connection is manually disabled"
+      );
       // No error message for manual disconnection
     } else {
       // Connection is enabled but not connected - show error and attempt reconnection
@@ -1026,48 +1042,21 @@
 
   async function initTable() {
     try {
-      console.log("Loading loggings data...");
+      console.log("Initializing main table...");
 
-      if (typeof GetAllLoggings !== "function") {
-        throw new Error(
-          "GetAllLoggings is not a function. Check Wails bindings."
-        );
-      }
-
-      const data = await GetAllLoggings();
-      console.log("Received data:", data);
-
-      if (data === undefined) {
-        throw new Error("GetAllLoggings returned undefined");
-      }
-
-      if (data === null) {
-        throw new Error("GetAllLoggings returned null");
-      }
-
-      allLoggings = Array.isArray(data) ? data : [];
-      // Apply initial filter (will show all stations since callsign is empty)
-      filteredLoggings = [...allLoggings].sort((a, b) => {
-        const dateCompare = b.dateHeard.localeCompare(a.dateHeard);
-        if (dateCompare !== 0) return dateCompare;
-        return b.timeHeard.localeCompare(a.timeHeard);
-      });
-
-      console.log(
-        `Loaded ${allLoggings.length} loggings, showing all stations initially`
-      );
-
-      await tick();
+      await tick(); // Wait for DOM
 
       const tableElement = document.getElementById("logging-table");
       if (!tableElement) {
+        console.error("Table element #logging-table not found in DOM");
         throw new Error("Table element #logging-table not found in DOM");
       }
 
       console.log("Table element found, initializing Tabulator...");
 
+      // Create table with empty data first
       table = new Tabulator("#logging-table", {
-        data: filteredLoggings,
+        data: [], // Start with empty array
         layout: "fitColumns",
         responsiveLayout: "hide",
         rowHeight: 35,
@@ -1140,6 +1129,65 @@
             hozAlign: "left",
           },
           {
+            title: "Latitude",
+            field: "latitude",
+            width: 100,
+            minWidth: 100,
+            maxWidth: 100,
+            headerHozAlign: "center",
+            hozAlign: "center",
+            visible: false,
+          },
+          {
+            title: "Longitude",
+            field: "longitude",
+            width: 100,
+            minWidth: 100,
+            maxWidth: 100,
+            headerHozAlign: "center",
+            hozAlign: "center",
+            visible: false,
+          },
+          {
+            title: "Distance",
+            field: "distance",
+            width: 90,
+            minWidth: 90,
+            maxWidth: 90,
+            headerHozAlign: "center",
+            hozAlign: "center",
+          },
+          {
+            title: "Bearing",
+            field: "bearing",
+            width: 80,
+            minWidth: 80,
+            maxWidth: 80,
+            headerHozAlign: "center",
+            hozAlign: "center",
+            visible: false,
+          },
+          {
+            title: "Sunrise",
+            field: "sunrise",
+            width: 80,
+            minWidth: 80,
+            maxWidth: 80,
+            headerHozAlign: "center",
+            hozAlign: "center",
+            visible: false,
+          },
+          {
+            title: "Sunset",
+            field: "sunset",
+            width: 80,
+            minWidth: 80,
+            maxWidth: 80,
+            headerHozAlign: "center",
+            hozAlign: "center",
+            visible: false,
+          },
+          {
             title: "Notes",
             field: "notes",
             widthGrow: 1,
@@ -1158,12 +1206,28 @@
             headerHozAlign: "center",
             hozAlign: "center",
             headerSort: false,
-            formatter: () =>
-              '<button class="edit-btn">Edit</button><button class="delete-btn">Delete</button>',
+            formatter: function (cell, formatterParams, onRendered) {
+              const data = cell.getRow().getData();
+              // Don't show action buttons for placeholder rows
+              if (
+                data.callSign === "No loggings found" ||
+                data.callSign === "No loggings yet"
+              ) {
+                return '<div style="color: #666; font-style: italic;">N/A</div>';
+              }
+              return '<button class="edit-btn">Edit</button><button class="delete-btn">Delete</button>';
+            },
             cellClick: (e, cell) => {
               const row = cell.getRow();
               const data = row.getData();
 
+              // Don't allow actions on placeholder rows
+              if (
+                data.callSign === "No loggings found" ||
+                data.callSign === "No loggings yet"
+              ) {
+                return;
+              }
               if (e.target.classList?.contains("delete-btn")) {
                 if (confirm("Delete this logging?")) {
                   handleDelete(data.id);
@@ -1176,31 +1240,45 @@
         ],
       });
 
-      tableInitialized = true;
+      // Wait for table to be fully built before marking as initialized
+      table.on("tableBuilt", function () {
+        console.log("✅ Table built successfully");
+        tableInitialized = true;
 
-      if (filteredLoggings.length === 0) {
-        handleEmptyTable();
-      }
+        // Force columns to render properly
+        setTimeout(() => {
+          table.redraw(true);
+          resetTableColumns();
+        }, 100);
 
-      console.log("Table initialized successfully");
+        // Now load the data after table is fully built
+        setTimeout(async () => {
+          console.log("Loading data into table...");
+          await refreshTable();
+        }, 100);
+      });
     } catch (err) {
-      console.error("Error loading table data:", err);
-      let errorMessage = "Error loading table data: ";
-      if (err.message.includes("not a function")) {
-        errorMessage += "Backend function not available.";
-      } else if (
-        err.message.includes("undefined") ||
-        err.message.includes("null")
-      ) {
-        errorMessage += "No data returned from backend.";
-      } else if (err.message.includes("not found in DOM")) {
-        errorMessage +=
-          "Table element not found. Please refresh the application.";
-      } else {
-        errorMessage += err.message || "Unknown error occurred";
-      }
+      console.error("❌ Error initializing table:", err);
+      error = "Error initializing table: " + (err.message || "Unknown error");
+      tableInitialized = false;
+    }
+  }
 
-      error = errorMessage;
+  function resetTableColumns() {
+    if (!table || !tableInitialized) return;
+
+    try {
+      console.log("🔄 Resetting table columns...");
+
+      // Always enable the Actions column
+      enableActionsColumn();
+
+      // Redraw the table to ensure changes are visible
+      setTimeout(() => {
+        table.redraw(true);
+      }, 50);
+    } catch (err) {
+      console.error("❌ Error resetting table columns:", err);
     }
   }
 
@@ -1484,28 +1562,145 @@
   }
 
   function handleEmptyTable() {
-    if (!table || !tableInitialized) return;
+    if (!table || !tableInitialized) {
+      console.warn("⚠️ Cannot handle empty table - table not initialized");
+      return;
+    }
 
     try {
-      table.setData([
+      console.log("📭 Handling empty table state");
+
+      const emptyData = [
         {
-          callSign: "No loggings yet",
+          callSign: "No loggings found",
           frequency: "",
           city: "",
           state: "",
           country: "",
           dateHeard: "",
           timeHeard: "",
-          notes: "Add your first logging using the form below!",
+          latitude: "",
+          longitude: "",
+          distance: "",
+          bearing: "",
+          sunrise: "",
+          sunset: "",
+          notes: formData.callSign
+            ? `No previous loggings for callsign: ${formData.callSign.toUpperCase()}`
+            : "Add your first logging using the form below!",
         },
-      ]);
+      ];
 
-      table.updateColumnDefinition("Actions", {
-        formatter: () => "",
-        cellClick: () => {},
-      });
+      table.setData(emptyData);
+
+      // Make sure Actions column is visible and functional
+      const actionsColumn = table.getColumn("actions");
+      if (actionsColumn) {
+        // Reset the column definition to show buttons
+        actionsColumn.updateDefinition({
+          formatter: () =>
+            '<button class="edit-btn" disabled>Edit</button><button class="delete-btn" disabled>Delete</button>',
+          cellClick: () => {}, // No action for disabled buttons
+        });
+      }
+
+      console.log("✅ Empty table state applied with Actions column");
     } catch (err) {
-      console.error("Error handling empty table:", err);
+      console.error("❌ Error handling empty table:", err);
+    }
+  }
+
+  function showEmptyTableState() {
+    if (!table || !tableInitialized) {
+      console.warn("⚠️ Cannot show empty table state - table not initialized");
+      return;
+    }
+
+    try {
+      console.log("📭 Showing empty table state");
+
+      const emptyData = [
+        {
+          callSign: "No loggings found",
+          frequency: "",
+          city: "",
+          state: "",
+          country: "",
+          dateHeard: "",
+          timeHeard: "",
+          latitude: "",
+          longitude: "",
+          distance: "",
+          bearing: "",
+          sunrise: "",
+          sunset: "",
+          notes: formData.callSign
+            ? `No previous loggings for callsign: ${formData.callSign.toUpperCase()}`
+            : "Add your first logging using the form below!",
+        },
+      ];
+
+      table.setData(emptyData);
+
+      // Set a special flag on the table to indicate it's in empty state
+      table.emptyState = true;
+
+      console.log("✅ Empty table state shown");
+    } catch (err) {
+      console.error("❌ Error showing empty table state:", err);
+    }
+  }
+
+  function enableActionsColumn() {
+    if (!table || !tableInitialized) return;
+
+    try {
+      console.log("🔧 Enabling Actions column...");
+
+      const actionsColumn = table.getColumn("actions");
+      if (actionsColumn) {
+        // Update to the full functional formatter
+        actionsColumn.updateDefinition({
+          formatter: function (cell, formatterParams, onRendered) {
+            const data = cell.getRow().getData();
+            // Only show disabled for actual empty state rows
+            if (
+              data.callSign === "No loggings found" ||
+              data.callSign === "No loggings yet"
+            ) {
+              return '<div style="color: #666; font-style: italic;">N/A</div>';
+            }
+            return '<button class="edit-btn">Edit</button><button class="delete-btn">Delete</button>';
+          },
+          cellClick: function (e, cell) {
+            const row = cell.getRow();
+            const data = row.getData();
+
+            // Only allow actions on real data rows
+            if (
+              data.callSign === "No loggings found" ||
+              data.callSign === "No loggings yet"
+            ) {
+              return;
+            }
+
+            if (e.target.classList?.contains("delete-btn")) {
+              if (confirm("Delete this logging?")) {
+                handleDelete(data.id);
+              }
+            } else if (e.target.classList?.contains("edit-btn")) {
+              handleEdit(data);
+            }
+          },
+        });
+
+        // Remove the empty state flag
+        table.emptyState = false;
+
+        console.log("✅ Actions column enabled");
+      }
+    } catch (err) {
+      console.error("❌ Error enabling Actions column:", err);
     }
   }
 
@@ -1529,6 +1724,12 @@
         dateHeard: formData.dateHeard,
         timeHeard: formData.timeHeard,
         notes: String(formData.notes || "").trim(),
+        latitude: String(formData.latitude || "").trim(),
+        longitude: String(formData.longitude || "").trim(),
+        distance: String(formData.distance || "").trim(),
+        bearing: String(formData.bearing || "").trim(),
+        sunrise: String(formData.sunrise || "").trim(),
+        sunset: String(formData.sunset || "").trim(),
       };
 
       console.log("Submitting data:", submissionData);
@@ -1544,7 +1745,13 @@
           submissionData.country,
           submissionData.dateHeard,
           submissionData.timeHeard,
-          submissionData.notes
+          submissionData.notes,
+          submissionData.latitude,
+          submissionData.longitude,
+          submissionData.distance,
+          submissionData.bearing,
+          submissionData.sunrise,
+          submissionData.sunset
         );
       } else {
         result = await AddLogging(
@@ -1555,16 +1762,25 @@
           submissionData.country,
           submissionData.dateHeard,
           submissionData.timeHeard,
-          submissionData.notes
+          submissionData.notes,
+          submissionData.latitude,
+          submissionData.longitude,
+          submissionData.distance,
+          submissionData.bearing,
+          submissionData.sunrise,
+          submissionData.sunset
         );
       }
 
       console.log("Save result:", result);
       await resetForm();
+
+      // Force a complete refresh of the table
       await refreshTable();
-      console.log("Successfully saved logging");
+
+      console.log("✅ Successfully saved logging and refreshed table");
     } catch (err) {
-      console.error("Error saving logging:", err);
+      console.error("❌ Error saving logging:", err);
       error = "Error saving logging: " + err.message;
     } finally {
       loading = false;
@@ -1586,6 +1802,12 @@
     formData.state = data.state || "";
     formData.country = data.country || "";
     formData.notes = data.notes || "";
+    formData.latitude = data.latitude || "";
+    formData.longitude = data.longitude || "";
+    formData.distance = data.distance || "";
+    formData.bearing = data.bearing || "";
+    formData.sunrise = data.sunrise || "";
+    formData.sunset = data.sunset || "";
     stateValid = validateState();
 
     selectedFrequency = null;
@@ -1618,6 +1840,12 @@
     formData.state = "";
     formData.country = "";
     formData.notes = "";
+    formData.latitude = "";
+    formData.longitude = "";
+    formData.distance = "";
+    formData.bearing = "";
+    formData.sunrise = "";
+    formData.sunset = "";
     stateValid = true;
     error = null;
     selectedFrequency = null;
@@ -1626,16 +1854,32 @@
 
   async function refreshTable() {
     try {
-      console.log("Refreshing table data...");
+      console.log("🔄 Refreshing table data...");
+
+      if (!tableInitialized) {
+        console.warn("⚠️ Table not initialized yet, skipping refresh");
+        return;
+      }
 
       if (typeof GetAllLoggings !== "function") {
+        console.error("❌ GetAllLoggings is not a function");
         throw new Error("GetAllLoggings is not available");
       }
 
+      console.log("📡 Calling GetAllLoggings...");
       const data = await GetAllLoggings();
-      console.log("Refresh received data:", data);
+      console.log("📦 Data received:", data);
 
-      allLoggings = Array.isArray(data) ? data : [];
+      if (!data) {
+        console.warn("⚠️ GetAllLoggings returned null or undefined");
+        allLoggings = [];
+      } else if (!Array.isArray(data)) {
+        console.warn("⚠️ GetAllLoggings returned non-array data:", typeof data);
+        allLoggings = [];
+      } else {
+        allLoggings = data;
+        console.log(`✅ Loaded ${allLoggings.length} loggings from database`);
+      }
 
       // Re-apply the current filter with new data
       if (formData.callSign && formData.callSign.trim() !== "") {
@@ -1643,26 +1887,71 @@
         filteredLoggings = allLoggings.filter(
           (log) => log.callSign.toUpperCase() === callSignUpper
         );
+        console.log(
+          `🔍 Filtered to ${filteredLoggings.length} loggings for callsign: ${callSignUpper}`
+        );
       } else {
         filteredLoggings = [...allLoggings].sort((a, b) => {
           const dateCompare = b.dateHeard.localeCompare(a.dateHeard);
           if (dateCompare !== 0) return dateCompare;
           return b.timeHeard.localeCompare(a.timeHeard);
         });
+        console.log(
+          `👁️ Showing all ${filteredLoggings.length} loggings (no filter)`
+        );
       }
 
-      if (table) {
+      if (table && tableInitialized) {
+        console.log("📊 Setting data to table...");
+
+        // Clear the table first to ensure clean state
+        table.clearData();
+
+        // Set the new data
         table.setData(filteredLoggings);
 
+        // Always reset columns to ensure Actions are enabled
+        resetTableColumns();
+
         if (filteredLoggings.length === 0) {
-          handleEmptyTable();
+          console.log("📭 No data found, showing empty state");
+          // Use the improved empty table handler
+          showEmptyTableState();
+        } else {
+          console.log(
+            `✅ Table updated with ${filteredLoggings.length} records`
+          );
+          // Ensure Actions column is fully enabled for real data
+          enableActionsColumn();
         }
 
-        console.log(`Table refreshed with ${filteredLoggings.length} items`);
+        // Force a redraw to ensure everything renders correctly
+        setTimeout(() => {
+          table.redraw(true);
+        }, 50);
+      } else {
+        console.warn("⚠️ Table not ready for data update");
       }
     } catch (err) {
-      console.error("Error refreshing table:", err);
+      console.error("❌ Error refreshing table:", err);
       error = "Error refreshing table: " + (err.message || "Unknown error");
+
+      // Try to show error in table but keep Actions enabled
+      if (table && tableInitialized) {
+        table.setData([
+          {
+            callSign: "Error loading data",
+            frequency: "",
+            city: "",
+            state: "",
+            country: "",
+            dateHeard: "",
+            timeHeard: "",
+            notes: err.message || "Unknown error occurred",
+          },
+        ]);
+        resetTableColumns();
+      }
     }
   }
 
@@ -1680,6 +1969,24 @@
     formData.city = stationData.city || "";
     formData.state = stationData.state || "";
     formData.country = stationData.country || "";
+    formData.latitude = stationData.latitude
+      ? String(stationData.latitude)
+      : "";
+    formData.longitude = stationData.longitude
+      ? String(stationData.longitude)
+      : "";
+    formData.distance = stationData.distance
+      ? String(stationData.distance)
+      : "";
+    formData.bearing = stationData.bearing ? String(stationData.bearing) : "";
+
+    // Calculate sunrise/sunset times
+    if (formData.dateUTC && stationData.latitude && stationData.longitude) {
+      const sunrise = calculateSunrise();
+      const sunset = calculateSunset();
+      formData.sunrise = sunrise !== "N/A" ? sunrise : "";
+      formData.sunset = sunset !== "N/A" ? sunset : "";
+    }
 
     // Set selected station data for location display
     selectedStationData = stationData;
@@ -1694,7 +2001,6 @@
       document.getElementById("notes")?.focus();
     }, 100);
   }
-
   // Add this variable with your other declarations
   let selectedStationData = null;
 
@@ -1864,9 +2170,26 @@
       formData.city = matchingStation.city || "";
       formData.state = matchingStation.state || "";
       formData.country = matchingStation.country || "";
+      formData.latitude = matchingStation.latitude
+        ? String(matchingStation.latitude)
+        : "";
+      formData.longitude = matchingStation.longitude
+        ? String(matchingStation.longitude)
+        : "";
+      formData.distance = matchingStation.distance
+        ? String(matchingStation.distance)
+        : "";
+      formData.bearing = matchingStation.bearing
+        ? String(matchingStation.bearing)
+        : "";
 
+      // Calculate and set sunrise/sunset
       sunriseTime = calculateSunrise() + " UTC";
       sunsetTime = calculateSunset() + " UTC";
+      formData.sunrise =
+        sunriseTime !== "N/A UTC" ? sunriseTime.replace(" UTC", "") : "";
+      formData.sunset =
+        sunsetTime !== "N/A UTC" ? sunsetTime.replace(" UTC", "") : "";
 
       // Set selected station data for location display
       selectedStationData = matchingStation;
@@ -1885,11 +2208,13 @@
       );
     } else {
       console.log(`No FCC station found for callsign: ${callsignUpper}`);
-      // Optionally clear some fields if no match found
-      // formData.frequency = '';
-      // formData.city = '';
-      // formData.state = '';
-      // formData.country = '';
+      // Clear location fields if no match found
+      formData.latitude = "";
+      formData.longitude = "";
+      formData.distance = "";
+      formData.bearing = "";
+      formData.sunrise = "";
+      formData.sunset = "";
     }
   }
 
@@ -2526,10 +2851,17 @@
     display: none !important;
   }
 
+  :global(#frequency-list .tabulator-table) {
+    width: 100% !important;
+  }
+
   :global(#frequency-list .tabulator-col) {
     border-right: none;
     background: transparent !important;
     padding: 0 !important;
+    width: 70px !important; /* Match the column width */
+    min-width: 70px !important;
+    max-width: 70px !important;
   }
 
   :global(#frequency-list .tabulator-row) {
@@ -2539,6 +2871,8 @@
     cursor: pointer;
     height: 24px !important;
     min-height: 24px !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
 
   :global(#frequency-list .tabulator-row:hover) {
@@ -2549,29 +2883,36 @@
     background: #1a2540;
   }
 
-  :global(#frequency-list .tabulator-row.frequency-selected),
-  :global(#frequency-list .frequency-cell.frequency-selected) {
+  :global(#frequency-list .tabulator-row.frequency-selected) {
     background: #0f3460 !important;
     color: #00d9ff !important;
     font-weight: bold;
     border: 1px solid #00d9ff !important;
-    padding-left: 2px !important;
+    box-shadow: 0 0 5px rgba(0, 217, 255, 0.5);
+  }
+
+  :global(#frequency-list .frequency-cell.frequency-selected) {
+    background: #0f3460 !important;
+    color: #00d9ff !important;
+    font-weight: bold;
   }
 
   :global(#frequency-list .tabulator-cell) {
     border-right: none;
-    padding: 2px 1px !important;
+    padding: 0 !important;
     text-align: center;
-    line-height: 1 !important;
+    line-height: 24px !important;
     height: 24px !important;
+    display: block !important;
+    width: 70px !important;
   }
 
   :global(#frequency-list .frequency-cell) {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 100%;
-    width: 100%;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    height: 24px !important;
+    width: 70px !important;
     border-radius: 3px;
     transition: all 0.2s ease;
   }
@@ -2629,7 +2970,7 @@
     background: #16213e;
     padding: 0px;
     border-radius: 10px;
-    overflow: hidden; /* Changed from hidden to auto for horizontal scrolling */
+    overflow: hidden;
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
     border: 2px solid #00d9ff;
     flex: 1 1 auto;
@@ -3106,6 +3447,13 @@
 
   :global(.edit-btn:hover) {
     background: #1976d2;
+  }
+
+  :global(.edit-btn:disabled),
+  :global(.delete-btn:disabled) {
+    background: #666 !important;
+    cursor: not-allowed;
+    opacity: 0.5;
   }
 
   :global(.delete-btn) {

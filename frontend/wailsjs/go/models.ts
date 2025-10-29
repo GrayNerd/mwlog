@@ -44,6 +44,12 @@ export namespace main {
 	    dateHeard: string;
 	    timeHeard: string;
 	    notes: string;
+	    latitude: string;
+	    longitude: string;
+	    distance: string;
+	    bearing: string;
+	    sunrise: string;
+	    sunset: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Logging(source);
@@ -60,6 +66,12 @@ export namespace main {
 	        this.dateHeard = source["dateHeard"];
 	        this.timeHeard = source["timeHeard"];
 	        this.notes = source["notes"];
+	        this.latitude = source["latitude"];
+	        this.longitude = source["longitude"];
+	        this.distance = source["distance"];
+	        this.bearing = source["bearing"];
+	        this.sunrise = source["sunrise"];
+	        this.sunset = source["sunset"];
 	    }
 	}
 

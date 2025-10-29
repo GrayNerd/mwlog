@@ -1215,9 +1215,17 @@
               ) {
                 return '<div style="color: #666; font-style: italic;">N/A</div>';
               }
-              return '<button class="edit-btn">Edit</button><button class="delete-btn">Delete</button>';
+              return (
+                '<button class="edit-btn" data-id="' +
+                data.id +
+                '">Edit</button><button class="delete-btn" data-id="' +
+                data.id +
+                '">Delete</button>'
+              );
             },
             cellClick: (e, cell) => {
+              e.stopPropagation();
+
               const row = cell.getRow();
               const data = row.getData();
 
@@ -1228,11 +1236,12 @@
               ) {
                 return;
               }
-              if (e.target.classList?.contains("delete-btn")) {
-                if (confirm("Delete this logging?")) {
-                  handleDelete(data.id);
-                }
-              } else if (e.target.classList?.contains("edit-btn")) {
+              if (e.target.classList.contains("delete-btn")) {
+                e.stopImmediatePropagation(); // Prevent other handlers
+                const id = parseInt(e.target.getAttribute("data-id"));
+                handleDelete(id);
+              } else if (e.target.classList.contains("edit-btn")) {
+                e.stopImmediatePropagation(); // Prevent other handlers
                 handleEdit(data);
               }
             },
@@ -1818,11 +1827,9 @@
       ?.scrollIntoView({ behavior: "smooth" });
   }
 
-  async function handleDelete(id) {
-    if (!confirm("Are you sure you want to delete this logging?")) {
-      return;
-    }
+  let deleteInProgress = false;
 
+  async function handleDelete(id) {
     try {
       await DeleteLogging(id);
       await refreshTable();
@@ -1832,8 +1839,10 @@
   }
 
   async function resetForm() {
+    console.log("🔄 Resetting form completely...");
+
     await loadCurrentDateTime();
-    formData.id = null;
+    formData.id = null; // Ensure this is always null when resetting
     formData.callSign = "";
     formData.frequency = "";
     formData.city = "";
@@ -1849,7 +1858,12 @@
     stateValid = true;
     error = null;
     selectedFrequency = null;
+    selectedStationData = null;
     clearFrequencySelection();
+    sunriseTime = "N/A";
+    sunsetTime = "N/A";
+
+    console.log("✅ Form completely reset");
   }
 
   async function refreshTable() {
@@ -1963,7 +1977,10 @@
   function handleLogStation(stationData) {
     console.log("Logging station:", stationData);
 
-    // Populate form fields with station data
+    // First reset the form completely to exit edit mode
+    resetFormToAddMode();
+
+    // Then populate form fields with station data
     formData.callSign = stationData.station || "";
     formData.frequency = stationData.khz ? stationData.khz.trim() : "";
     formData.city = stationData.city || "";
@@ -2000,7 +2017,48 @@
     setTimeout(() => {
       document.getElementById("notes")?.focus();
     }, 100);
+
+    console.log("✅ Form reset to add mode and populated with station data");
   }
+
+  function resetFormToAddMode() {
+    console.log("🔄 Resetting form to add mode...");
+
+    // Clear the ID to exit edit mode
+    formData.id = null;
+
+    // Keep the current date/time (don't reset these)
+    // formData.dateUTC and formData.timeUTC remain as they are
+
+    // Clear other fields that will be populated by station data
+    formData.callSign = "";
+    formData.frequency = "";
+    formData.city = "";
+    formData.state = "";
+    formData.country = "";
+    formData.notes = "";
+    formData.latitude = "";
+    formData.longitude = "";
+    formData.distance = "";
+    formData.bearing = "";
+    formData.sunrise = "";
+    formData.sunset = "";
+
+    // Reset validation states
+    stateValid = true;
+
+    // Clear any selection states
+    selectedFrequency = null;
+    selectedStationData = null;
+    clearFrequencySelection();
+
+    // Reset sunrise/sunset display
+    sunriseTime = "N/A";
+    sunsetTime = "N/A";
+
+    console.log("✅ Form reset to add mode");
+  }
+
   // Add this variable with your other declarations
   let selectedStationData = null;
 
@@ -2271,17 +2329,10 @@
 
   // Handle clearing the form and resetting to current UTC
   async function handleClearForm() {
-    await resetForm();
-    await loadCurrentDateTime(); // This will set current UTC date/time
+    await resetForm(); // This already resets to add mode
+    await loadCurrentDateTime();
 
-    // Additional clear actions if needed
-    selectedStationData = null;
-    selectedFrequency = null;
-    clearFrequencySelection();
-    sunriseTime = "N/A";
-    sunsetTime = "N/A";
-
-    console.log("Form cleared and reset to current UTC");
+    console.log("Form cleared and reset to current UTC in add mode");
   }
 
   // Update the location display to use these reactive variables
@@ -2596,7 +2647,7 @@
                     <span> </span>
                   </div>
                   <div class="location-pair">
-                    <span class="location-label">  Longitude: </span>
+                    <span class="location-label"> Longitude: </span>
                     <span class="location-value location-number"
                       >{selectedStationData?.longitude?.toFixed(4) ||
                         "N/A"}</span
@@ -2620,7 +2671,6 @@
                         ? Math.round(selectedStationData.bearing) + "°"
                         : "N/A"}</span
                     >
-
                   </div>
                 </div>
                 <div class="location-row">
@@ -3617,27 +3667,27 @@
     min-width: 0;
   }
 
-.location-label {
-  color: #00d9ff;
-  font-weight: 300;
-  font-size: 0.7rem;
-  white-space: nowrap;
-  text-align: left;
-  min-width: 60px; /* Fixed width for labels to ensure alignment */
-}
+  .location-label {
+    color: #00d9ff;
+    font-weight: 300;
+    font-size: 0.7rem;
+    white-space: nowrap;
+    text-align: left;
+    min-width: 60px; /* Fixed width for labels to ensure alignment */
+  }
 
-.location-value {
-  color: #eee;
-  font-weight: 400;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+  .location-value {
+    color: #eee;
+    font-weight: 400;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 
-.location-number {
-  text-align: right;
-  min-width: 70px; /* Fixed width for values to ensure alignment */
-}
+  .location-number {
+    text-align: right;
+    min-width: 70px; /* Fixed width for values to ensure alignment */
+  }
 
   /* Log button styles */
   :global(.log-btn) {

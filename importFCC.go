@@ -16,8 +16,6 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-
-
 // Your location coordinates - update these to your actual location
 const (
 	myLatitude  = 50.433234
@@ -168,7 +166,7 @@ func processFCCRecords(records [][]string) ([]CSVRow, error) {
 			// Station already exists - check if we should replace with this record based on status priority
 			currentPriority := stationPriority(existing.status)
 			newPriority := stationPriority(status)
-			
+
 			if newPriority > currentPriority {
 				// Replace with higher priority record (LIC over CP)
 				existing.status = status
@@ -214,7 +212,7 @@ func processFCCRecords(records [][]string) ([]CSVRow, error) {
 		// Get country from field 12 (index 11)
 		country := ""
 		if len(info.record) > 11 {
-			country = strings.TrimSpace(info.record[11])
+			country = getLongName(strings.TrimSpace(info.record[11]))
 		}
 
 		// Check if coordinate fields contain dashes
@@ -241,7 +239,7 @@ func processFCCRecords(records [][]string) ([]CSVRow, error) {
 		// Determine day and night power values
 		dayPower := info.dayPower
 		nightPower := info.nightPower
-		
+
 		// Handle UNL case - use the same power for both day and night
 		if info.unlPower != "" {
 			power := parsePower(info.unlPower)
@@ -256,18 +254,18 @@ func processFCCRecords(records [][]string) ([]CSVRow, error) {
 
 		// Create CSVRow
 		row := CSVRow{
-			Khz:       paddedFrequency,
-			Country:   country,
-			Station:   info.station,
-			City:      city,
-			State:     state,
-			DayPower:  dayPower,
+			Khz:        paddedFrequency,
+			Country:    country,
+			Station:    info.station,
+			City:       city,
+			State:      state,
+			DayPower:   dayPower,
 			NightPower: nightPower,
-			Latitude:  latitude,
-			Longitude: longitude,
-			Distance:  round(distance, 2),
-			Bearing:   round(bearing, 1),
-			Status:    info.status,
+			Latitude:   latitude,
+			Longitude:  longitude,
+			Distance:   round(distance, 2),
+			Bearing:    round(bearing, 1),
+			Status:     info.status,
 		}
 
 		data = append(data, row)
@@ -319,65 +317,6 @@ func getStatusField(record []string) string {
 		return ""
 	}
 	return strings.TrimSpace(record[8])
-}
-
-func formatCityName(city string) string {
-	city = strings.TrimSpace(city)
-	if city == "" {
-		return ""
-	}
-
-	// If it's already in proper case, return as is
-	if len(city) > 1 {
-		firstChar := city[0:1]
-		if strings.ToUpper(firstChar) == firstChar {
-			return city
-		}
-	}
-
-	// Common city name exceptions
-	exceptions := map[string]string{
-		"ST.":  "St.",
-		"STE.": "Ste.",
-		"FT.":  "Ft.",
-		"MT.":  "Mt.",
-		" II":  " II",
-		" III": " III",
-		" IV":  " IV",
-		"SAINT": "Saint",
-		"FORT":  "Fort",
-		"MOUNT": "Mount",
-		"US":   "US",
-	}
-
-	words := strings.Fields(city)
-	for i, word := range words {
-		lowerWord := strings.ToLower(word)
-		
-		if exception, exists := exceptions[lowerWord]; exists {
-			words[i] = exception
-		} else if strings.Contains(word, "-") {
-			hyphenParts := strings.Split(word, "-")
-			for j, part := range hyphenParts {
-				if part != "" {
-					hyphenParts[j] = strings.ToUpper(part[0:1]) + strings.ToLower(part[1:])
-				}
-			}
-			words[i] = strings.Join(hyphenParts, "-")
-		} else if strings.Contains(word, "'") {
-			apostropheParts := strings.Split(word, "'")
-			for j, part := range apostropheParts {
-				if part != "" {
-					apostropheParts[j] = strings.ToUpper(part[0:1]) + strings.ToLower(part[1:])
-				}
-			}
-			words[i] = strings.Join(apostropheParts, "'")
-		} else {
-			words[i] = strings.ToUpper(word[0:1]) + strings.ToLower(word[1:])
-		}
-	}
-
-	return strings.Join(words, " ")
 }
 
 func parseFrequency(freqField string) string {
@@ -563,7 +502,7 @@ func calculateBearing(lat1, lon1, lat2, lon2 float64) float64 {
 		math.Sin(lat1Rad)*math.Cos(lat2Rad)*math.Cos(lon2Rad-lon1Rad)
 
 	bearingRad := math.Atan2(y, x)
-	bearingDeg := (bearingRad * 180 / math.Pi + 360)
+	bearingDeg := (bearingRad*180/math.Pi + 360)
 
 	for bearingDeg >= 360 {
 		bearingDeg -= 360
@@ -579,3 +518,157 @@ func round(value float64, precision int) float64 {
 	ratio := math.Pow(10, float64(precision))
 	return math.Round(value*ratio) / ratio
 }
+
+func getLongName(code string) string {
+	countryCodes := map[string]string{
+		"US": "United States",
+		"CA": "Canada",
+		"MX": "Mexico",
+		"ES": "El Salvador",
+		"CU": "Cuba",
+		"PR": "Puerto Rico",
+		"VI": "U.S. Virgin Islands",
+		"DO": "Dominican Republic",
+		"GT": "Guatemala",
+		"HN": "Honduras",
+		"NI": "Nicaragua",
+		"CR": "Costa Rica",
+		"PA": "Panama",
+		"JM": "Jamaica",
+		"BS": "Bahamas",
+		"HT": "Haiti",
+		"BB": "Barbados",
+		"AG": "Antigua and Barbuda",
+		"DM": "Dominica",
+		"LC": "Saint Lucia",
+		"VC": "Saint Vincent and the Grenadines",
+		"GD": "Grenada",
+		"TT": "Trinidad and Tobago",
+		"KY": "Cayman Islands",
+		"BM": "Bermuda",
+		"AW": "Aruba",
+		"AN": "Netherlands Antilles",
+		"KN": "Saint Kitts and Nevis",
+		"BR": "Brazil",
+		"AR": "Argentina",
+		"CI": "Chile",
+		"CO": "Colombia",
+		"VE": "Venezuela",
+		"PE": "Peru",
+		"EC": "Ecuador",
+		"UY": "Uruguay",
+		"PY": "Paraguay",
+		"BL": "Bolivia",
+		"SR": "Suriname",
+		"GY": "Guyana",
+		"FK": "Falkland Islands",
+		"SC": "South Georgia and the South Sandwich Islands?",
+	}
+	if name, exists := countryCodes[code]; exists {
+		return name
+	}
+	return code
+}
+
+func formatCityName(city string) string {
+    if city == "" {
+        return city
+    }
+    
+    // Common city name exceptions and special cases
+    specialCases := map[string]string{
+        // Cities with "Saint" prefix
+        "SAINT LOUIS": "St. Louis",
+        "SAINT PAUL": "St. Paul",
+        "SAINT PETERSBURG": "St. Petersburg",
+        "SAINT CLOUD": "St. Cloud",
+        
+        // Cities with common prefixes/suffixes
+        "FORT LAUDERDALE": "Fort Lauderdale",
+        "FORT WORTH": "Fort Worth",
+        "FORT WAYNE": "Fort Wayne",
+        "EL PASO": "El Paso",
+        "LAS VEGAS": "Las Vegas",
+        "LOS ANGELES": "Los Angeles",
+        "SAN FRANCISCO": "San Francisco",
+        "SAN DIEGO": "San Diego",
+        "SAN ANTONIO": "San Antonio",
+        "SAN JOSE": "San Jose",
+        "SANTA FE": "Santa Fe",
+        "SANTA MONICA": "Santa Monica",
+        "SANTA BARBARA": "Santa Barbara",
+        
+        // Cities with "Mc" or "Mac" prefixes
+        "MCALLEN": "McAllen",
+        "MACON": "Macon",
+        
+        // Cities with common conjunctions
+        "PASO ROBLES": "Paso Robles",
+        "RIO DE JANEIRO": "Rio de Janeiro",
+        
+        // Well-known cities that don't follow standard rules
+        "NEW YORK": "New York",
+        "NEW ORLEANS": "New Orleans",
+        "NEW DELHI": "New Delhi",
+        "KANSAS CITY": "Kansas City",
+        "OKLAHOMA CITY": "Oklahoma City",
+        "SALT LAKE CITY": "Salt Lake City",
+        "IOWA CITY": "Iowa City",
+        "JEFFERSON CITY": "Jefferson City",
+        "CAPE TOWN": "Cape Town",
+        "QUEBEC CITY": "Quebec City",
+        
+        // Cities with hyphens
+        "WINSTON-SALEM": "Winston-Salem",
+        "COQUITLAM-LANGLEY": "Coquitlam-Langley",
+        
+        // Cities with apostrophes
+        "COEUR D'ALENE": "Coeur d'Alene",
+        "SIDI BOUZID": "Sidi Bouzid",
+    }
+    
+    // Check for special cases first
+    if formatted, exists := specialCases[city]; exists {
+        return formatted
+    }
+    
+    // Handle common patterns
+    words := strings.Fields(city)
+    for i, word := range words {
+        if len(word) == 0 {
+            continue
+        }
+        
+        // Convert to lowercase first
+        word = strings.ToLower(word)
+        
+        // Handle hyphenated words
+        if strings.Contains(word, "-") {
+            hyphenParts := strings.Split(word, "-")
+            for j, part := range hyphenParts {
+                if len(part) > 0 {
+                    hyphenParts[j] = strings.ToUpper(part[:1]) + part[1:]
+                }
+            }
+            words[i] = strings.Join(hyphenParts, "-")
+            continue
+        }
+        
+        // Capitalize the first letter
+        words[i] = strings.ToUpper(word[:1]) + word[1:]
+        
+        // Handle common prefixes and suffixes
+        switch strings.ToUpper(word) {
+        case "DE", "DU", "LA", "LE", "VAN", "VON", "DI", "DA", "DEL", "DOS", "DER", "AL":
+            if i > 0 { // Don't lowercase if it's the first word
+                words[i] = strings.ToLower(word)
+            }
+        case "AND", "OR", "THE", "OF", "IN", "ON", "AT", "BY", "FOR", "WITH", "TO", "FROM":
+            if i > 0 && i < len(words)-1 { // Don't lowercase if it's first or last word
+                words[i] = strings.ToLower(word)
+            }
+        }
+    }
+    return strings.Join(words, " ")
+}
+

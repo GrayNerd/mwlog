@@ -2130,7 +2130,7 @@
 
     // Calculate day of year
     const start = new Date(date.getFullYear(), 0, 0);
-    const diff = date - start;
+    const diff = date.getTime() - start.getTime();
     const oneDay = 1000 * 60 * 60 * 24;
     const dayOfYear = Math.floor(diff / oneDay);
 
@@ -2163,7 +2163,7 @@
   function calculateSimpleSolarTime(date, latitude, isSunrise = true) {
     // Simple calculation based on latitude and day of year
     const start = new Date(date.getFullYear(), 0, 0);
-    const diff = date - start;
+    const diff = date.getTime() - start.getTime();
     const oneDay = 1000 * 60 * 60 * 24;
     const dayOfYear = Math.floor(diff / oneDay);
 
@@ -3034,8 +3034,8 @@
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
     border: 2px solid #00d9ff;
     flex: 1 1 auto;
-    min-width: 0;
     min-height: 200px;
+    height: 200px;
   }
 
   .fcc-container {
@@ -3046,7 +3046,6 @@
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
     border: 2px solid #00d9ff;
     flex: 1 1 auto;
-    min-width: 0;
     min-height: 200px;
   }
 
@@ -3099,7 +3098,7 @@
 
   .form-container {
     background: #16213e;
-    padding: 5px;
+    padding:4px;
     padding-bottom: 0px;
     border-radius: 10px;
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
@@ -3465,8 +3464,7 @@
     color: #eee;
     border-bottom: 1px solid #0f3460;
     padding: 0 !important;
-    min-height: 35px !important;
-    height: 35px !important;
+    height: 25px !important;
   }
 
   :global(.tabulator-row:hover) {
@@ -3479,7 +3477,7 @@
 
   :global(.tabulator-cell) {
     border-right: 1px solid #0f3460;
-    padding: 6px 8px !important;
+    padding: 2px 8px !important;
     line-height: 1.2 !important;
     vertical-align: middle !important;
   }

@@ -1,0 +1,12 @@
+{
+  "myLocation": "Regina",
+  "myLatitude": 50.4452,
+  "myLongitude": -104.6189,
+  "mySunrise": "",
+  "mySunset": "",
+  "GreyLineWidth": 1,
+  "myRadio": "SDRply RSP1A",
+  "myAntenna": "LZ1AQ Loop",
+  "rigAddress": "localhost:4532",
+  "connectOnStartup": false
+}

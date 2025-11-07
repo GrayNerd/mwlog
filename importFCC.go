@@ -534,6 +534,7 @@ func getLongName(code string) string {
 		"NI": "Nicaragua",
 		"CR": "Costa Rica",
 		"PA": "Panama",
+		"PM": "Panama",
 		"JM": "Jamaica",
 		"BS": "Bahamas",
 		"HT": "Haiti",
@@ -563,6 +564,7 @@ func getLongName(code string) string {
 		"GY": "Guyana",
 		"FK": "Falkland Islands",
 		"SC": "South Georgia and the South Sandwich Islands?",
+		"NA": "Netherlands Antilles",
 	}
 	if name, exists := countryCodes[code]; exists {
 		return name

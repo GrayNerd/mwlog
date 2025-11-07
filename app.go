@@ -22,8 +22,6 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-// ... your existing imports ...
-
 // App struct
 type App struct {
 	ctx         context.Context
@@ -82,7 +80,46 @@ type FCCStation struct {
 	Status     string  `json:"status"`
 }
 
-// NewApp creates a new App application struct
+// Settings dialog and configuration
+type Settings struct {
+	RigControl struct {
+		Host string `json:"host"`
+		Port int    `json:"port"`
+	} `json:"rigControl"`
+	Location struct {
+		Latitude  string `json:"latitude"`
+		Longitude string `json:"longitude"`
+	} `json:"location"`
+	Propagation struct {
+		GreylineWidth int `json:"greylineWidth"`
+	} `json:"propagation"`
+	Equipment struct {
+		Receiver string `json:"receiver"`
+	} `json:"equipment"`
+}
+
+func (a *App) LoadSettings() (Settings, error) {
+	// Return dummy/default settings for now
+	s := Settings{}
+	s.RigControl.Host = "localhost"
+	s.RigControl.Port = 4532
+	s.Location.Latitude = ""
+	s.Location.Longitude = ""
+	s.Propagation.GreylineWidth = 1
+	s.Equipment.Receiver = "DefaultReceiver"
+	return s, nil
+}
+
+func (a *App) SaveSettings(settings Settings) error {
+	// Return nil for now, similar to LoadSettings returning dummy data
+	return nil
+}
+
+func (a *App) ShowSettingsDialog() {
+	// Emit an event to open the settings dialog in the frontend
+	runtime.EventsEmit(a.ctx, "openSettingsDialog", nil)
+}
+
 func NewApp() *App {
 	return &App{
 		rigAddress: "localhost:4532",
@@ -281,10 +318,11 @@ func (a *App) sendRigCommand(command string) (string, error) {
 		return "", fmt.Errorf("failed to read response: %v", err)
 	}
 
+	// Trim whitespace/newline and mark as connected
+	response = strings.TrimSpace(response)
 	a.mu.Lock()
 	a.isConnected = true
 	a.mu.Unlock()
-	response = strings.TrimSpace(response)
 
 	// Check for rigctl error response (starts with RPRT)
 	if strings.HasPrefix(response, "RPRT") {
@@ -352,7 +390,7 @@ func (a *App) FindClosestMWFrequency() (float64, error) {
 		return 0, err
 	}
 
-	// MW frequencies (530-1700 kHz in 10 kHz steps)
+	// MW frequencies (530-170"MHz in 10 kHz steps)
 	mwFrequencies := generateMWFrequencies()
 	closestFreq := mwFrequencies[0]
 	smallestDiff := math.Abs(currentFreq - closestFreq)
@@ -561,7 +599,8 @@ func (a *App) UpdateLogging(id int, callSign, frequency, city, state, country, d
 	}
 
 	query := `UPDATE loggings 
-	          SET call_sign=?, frequency=?, city=?, state=?, country=?, date_heard=?, time_heard=?, notes=?, latitude=?, longitude=?, distance=?, bearing=?, sunrise=?, sunset=?
+	          SET call_sign=?, frequency=?, city=?, state=?, country=?, date_heard=?,
+			      time_heard=?, notes=?, latitude=?, longitude=?, distance=?, bearing=?, sunrise=?, sunset=?
 	          WHERE id=?`
 	result, err := a.db.Exec(query, callSign, frequency, city, state, country, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, id)
 	if err != nil {
@@ -613,29 +652,6 @@ func (a *App) GetCurrentDateTime() string {
 	datePart := now.Format("2006-01-02")
 	timePart := now.Format("1504")
 	return fmt.Sprintf("%s,%s", datePart, timePart)
-}
-
-func (a *App) setupMenu() *menu.Menu {
-	appMenu := menu.NewMenu()
-
-	// File menu
-	fileMenu := appMenu.AddSubmenu("File")
-	fileMenu.AddText("Import FCC Data", keys.CmdOrCtrl("i"), func(_ *menu.CallbackData) {
-		go a.ImportFCCData()
-	})
-	fileMenu.AddSeparator()
-	fileMenu.AddText("Exit", keys.CmdOrCtrl("q"), func(_ *menu.CallbackData) {
-		a.Shutdown()
-	})
-
-	// View menu
-	viewMenu := appMenu.AddSubmenu("View")
-	viewMenu.AddText("Refresh", keys.CmdOrCtrl("r"), func(_ *menu.CallbackData) {
-		// You can add refresh functionality here
-		runtime.EventsEmit(a.ctx, "refresh")
-	})
-
-	return appMenu
 }
 
 // Shutdown gracefully shuts down the application
@@ -749,4 +765,30 @@ func (a *App) GetFCCDataPath() (string, error) {
 	}
 	exeDir := filepath.Dir(exePath)
 	return filepath.Join(exeDir, "FCCData.json"), nil // CORRECTED FILENAME
+}
+
+func (a *App) setupMenu() *menu.Menu {
+	appMenu := menu.NewMenu()
+
+	// File menu
+	fileMenu := appMenu.AddSubmenu("File")
+	fileMenu.AddText("Import FCC Data", keys.CmdOrCtrl("i"), func(_ *menu.CallbackData) {
+		go a.ImportFCCData()
+	})
+	fileMenu.AddText("Settings", keys.CmdOrCtrl("s"), func(_ *menu.CallbackData) {
+		a.ShowSettingsDialog()
+	})
+	fileMenu.AddSeparator()
+	fileMenu.AddText("Exit", keys.CmdOrCtrl("q"), func(_ *menu.CallbackData) {
+		a.Shutdown()
+	})
+
+	// View menu
+	viewMenu := appMenu.AddSubmenu("View")
+	viewMenu.AddText("Refresh", keys.CmdOrCtrl("r"), func(_ *menu.CallbackData) {
+		// You can add refresh functionality here
+		runtime.EventsEmit(a.ctx, "refresh")
+	})
+	
+	return appMenu
 }

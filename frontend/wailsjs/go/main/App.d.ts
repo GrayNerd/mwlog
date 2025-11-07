@@ -28,13 +28,19 @@ export function ImportFCCData():Promise<void>;
 
 export function LoadFCCList():Promise<Array<main.FCCStation>>;
 
+export function LoadSettings():Promise<main.Settings>;
+
 export function SaveFCCList(arg1:Array<main.FCCStation>):Promise<void>;
+
+export function SaveSettings(arg1:main.Settings):Promise<void>;
 
 export function SendCustomCommand(arg1:string):Promise<string>;
 
 export function SetFrequency(arg1:number):Promise<void>;
 
 export function SetRigAddress(arg1:string):Promise<void>;
+
+export function ShowSettingsDialog():Promise<void>;
 
 export function Shutdown():Promise<void>;
 

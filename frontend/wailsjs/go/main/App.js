@@ -54,8 +54,16 @@ export function LoadFCCList() {
   return window['go']['main']['App']['LoadFCCList']();
 }
 
+export function LoadSettings() {
+  return window['go']['main']['App']['LoadSettings']();
+}
+
 export function SaveFCCList(arg1) {
   return window['go']['main']['App']['SaveFCCList'](arg1);
+}
+
+export function SaveSettings(arg1) {
+  return window['go']['main']['App']['SaveSettings'](arg1);
 }
 
 export function SendCustomCommand(arg1) {
@@ -68,6 +76,10 @@ export function SetFrequency(arg1) {
 
 export function SetRigAddress(arg1) {
   return window['go']['main']['App']['SetRigAddress'](arg1);
+}
+
+export function ShowSettingsDialog() {
+  return window['go']['main']['App']['ShowSettingsDialog']();
 }
 
 export function Shutdown() {

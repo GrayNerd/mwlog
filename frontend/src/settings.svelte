@@ -1,8 +1,7 @@
+<script>
 // Settings dialog component
 import { onMount } from 'svelte'
 import { settings } from './settings.json'
-
-export let onMount;
 
 let config = {
     title: 'Settings',
@@ -53,3 +52,4 @@ const settingsForm = {
 };
 
 // Render the settings dialog
+</script>

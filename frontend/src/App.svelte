@@ -763,79 +763,63 @@
     }
   }
 
-onMount(async () => {
-  await tick();
+  onMount(async () => {
+    await tick();
 
-  const backendConnected = await testBackendConnection();
+    const backendConnected = await testBackendConnection();
 
-  if (!backendConnected) {
-    error =
-      "Backend connection failed. Please make sure the application is properly running.";
-    return;
-  }
-
-  console.log("🚀 Starting application initialization...");
-
-  // Initialize tables first
-  await initTable();
-  await initFrequencyTable();
-  await initFCCTable();
-
-  // Load other data after a short delay to let tables initialize
-  setTimeout(async () => {
-    // Only load current date/time if auto-update is enabled
-    if (autoUpdateEnabled) {
-      await loadCurrentDateTime();
+    if (!backendConnected) {
+      error =
+        "Backend connection failed. Please make sure the application is properly running.";
+      return;
     }
-    await checkRigStatus();
-    await loadFCCData();
 
-    // Initialize frequency display
-    updateFrequencyDisplay();
-  }, 500);
+    console.log("🚀 Starting application initialization...");
 
-  // ... rest of the onMount function remains the same
-});
+    // Initialize tables first
+    await initTable();
+    await initFrequencyTable();
+    await initFCCTable();
 
-async function loadCurrentDateTime() {
-  // Only update date/time if auto-update is enabled OR if we're manually calling it (like on form reset)
-  if (!autoUpdateEnabled) {
-    console.log("Auto-update disabled - skipping date/time update");
-    return;
-  }
-
-  try {
-    const dateTimeString = await GetCurrentDateTime();
-    console.log("Received datetime from backend:", dateTimeString);
-
-    if (dateTimeString) {
-      const [datePart, timePart] = dateTimeString.split(",");
-
-      if (datePart && timePart) {
-        formData.dateUTC = datePart;
-        formData.timeUTC = timePart;
-        updateDateTimeFields();
-        return;
+    // Load other data after a short delay to let tables initialize
+    setTimeout(async () => {
+      // Only load current date/time if auto-update is enabled
+      if (autoUpdateEnabled) {
+        await loadCurrentDateTime();
       }
+      await checkRigStatus();
+      await loadFCCData();
+
+      // Initialize frequency display
+      updateFrequencyDisplay();
+    }, 500);
+
+    // ... rest of the onMount function remains the same
+  });
+
+  async function loadCurrentDateTime() {
+    // Only update date/time if auto-update is enabled OR if we're manually calling it (like on form reset)
+    if (!autoUpdateEnabled) {
+      console.log("Auto-update disabled - skipping date/time update");
+      return;
     }
 
-    console.log("Using fallback datetime calculation");
-    const now = new Date();
-    const year = now.getUTCFullYear();
-    const month = String(now.getUTCMonth() + 1).padStart(2, "0");
-    const day = String(now.getUTCDate()).padStart(2, "0");
-    formData.dateUTC = `${year}-${month}-${day}`;
+    try {
+      const dateTimeString = await GetCurrentDateTime();
+      console.log("Received datetime from backend:", dateTimeString);
 
-    const hours = String(now.getUTCHours()).padStart(2, "0");
-    const minutes = String(now.getUTCMinutes()).padStart(2, "0");
-    formData.timeUTC = `${hours}${minutes}`;
+      if (dateTimeString) {
+        const [datePart, timePart] = dateTimeString.split(",");
 
-    updateDateTimeFields();
-  } catch (err) {
-    console.error("Error getting current datetime from backend:", err);
-    
-    // Only update with fallback if auto-update is enabled
-    if (autoUpdateEnabled) {
+        if (datePart && timePart) {
+          formData.dateUTC = datePart;
+          formData.timeUTC = timePart;
+          updateDateTimeFields();
+          return;
+        }
+      }
+
+      console.log("Using fallback datetime calculation");
       const now = new Date();
       const year = now.getUTCFullYear();
       const month = String(now.getUTCMonth() + 1).padStart(2, "0");
@@ -847,9 +831,25 @@ async function loadCurrentDateTime() {
       formData.timeUTC = `${hours}${minutes}`;
 
       updateDateTimeFields();
+    } catch (err) {
+      console.error("Error getting current datetime from backend:", err);
+
+      // Only update with fallback if auto-update is enabled
+      if (autoUpdateEnabled) {
+        const now = new Date();
+        const year = now.getUTCFullYear();
+        const month = String(now.getUTCMonth() + 1).padStart(2, "0");
+        const day = String(now.getUTCDate()).padStart(2, "0");
+        formData.dateUTC = `${year}-${month}-${day}`;
+
+        const hours = String(now.getUTCHours()).padStart(2, "0");
+        const minutes = String(now.getUTCMinutes()).padStart(2, "0");
+        formData.timeUTC = `${hours}${minutes}`;
+
+        updateDateTimeFields();
+      }
     }
   }
-}
 
   function updateDateTimeFields() {
     if (
@@ -1762,7 +1762,9 @@ async function loadCurrentDateTime() {
       }
 
       console.log("Save result:", result);
-      await resetForm();
+
+      // Reset form but preserve date/time if auto-update is disabled
+      await resetFormAfterSubmit();
 
       // Force a complete refresh of the table
       await refreshTable();
@@ -1774,6 +1776,45 @@ async function loadCurrentDateTime() {
     } finally {
       loading = false;
     }
+  }
+
+  async function resetFormAfterSubmit() {
+    console.log("🔄 Resetting form after submit...");
+
+    // Only update date/time if auto-update is enabled
+    if (autoUpdateEnabled) {
+      await loadCurrentDateTime();
+    } else {
+      // If auto-update is disabled, keep the current date/time values
+      // but reset all other fields
+      console.log("Auto-update disabled - preserving current date/time values");
+    }
+
+    formData.id = null;
+    formData.callSign = "";
+    formData.frequency = "";
+    formData.city = "";
+    formData.state = "";
+    formData.country = "";
+    formData.notes = "";
+    formData.latitude = "";
+    formData.longitude = "";
+    formData.distance = "";
+    formData.bearing = "";
+    formData.sunrise = "";
+    formData.sunset = "";
+    stateValid = true;
+    error = null;
+    selectedFrequency = null;
+    selectedStationData = null;
+    clearFrequencySelection();
+    sunriseTime = "N/A";
+    sunsetTime = "N/A";
+
+    console.log(
+      "✅ Form reset after submit" +
+        (autoUpdateEnabled ? " with current UTC" : " (date/time preserved)")
+    );
   }
 
   function handleEdit(data) {
@@ -1818,37 +1859,41 @@ async function loadCurrentDateTime() {
     }
   }
 
-async function resetForm() {
-  console.log("🔄 Resetting form completely...");
+  async function resetForm() {
+    console.log("🔄 Resetting form completely...");
 
-  // Only update date/time if auto-update is enabled
-  if (autoUpdateEnabled) {
-    await loadCurrentDateTime();
+    // Only update date/time if auto-update is enabled
+    if (autoUpdateEnabled) {
+      await loadCurrentDateTime();
+    }
+
+    formData.id = null; // Ensure this is always null when resetting
+    formData.callSign = "";
+    formData.frequency = "";
+    formData.city = "";
+    formData.state = "";
+    formData.country = "";
+    formData.notes = "";
+    formData.latitude = "";
+    formData.longitude = "";
+    formData.distance = "";
+    formData.bearing = "";
+    formData.sunrise = "";
+    formData.sunset = "";
+    stateValid = true;
+    error = null;
+    selectedFrequency = null;
+    selectedStationData = null;
+    clearFrequencySelection();
+    sunriseTime = "N/A";
+    sunsetTime = "N/A";
+
+    console.log(
+      "✅ Form completely reset" +
+        (autoUpdateEnabled ? " with current UTC" : " (date/time preserved)")
+    );
   }
   
-  formData.id = null; // Ensure this is always null when resetting
-  formData.callSign = "";
-  formData.frequency = "";
-  formData.city = "";
-  formData.state = "";
-  formData.country = "";
-  formData.notes = "";
-  formData.latitude = "";
-  formData.longitude = "";
-  formData.distance = "";
-  formData.bearing = "";
-  formData.sunrise = "";
-  formData.sunset = "";
-  stateValid = true;
-  error = null;
-  selectedFrequency = null;
-  selectedStationData = null;
-  clearFrequencySelection();
-  sunriseTime = "N/A";
-  sunsetTime = "N/A";
-
-  console.log("✅ Form completely reset" + (autoUpdateEnabled ? " with current UTC" : " (date/time preserved)"));
-}
   async function refreshTable() {
     try {
       console.log("🔄 Refreshing table data...");
@@ -2311,16 +2356,22 @@ async function resetForm() {
   }
 
   // Handle clearing the form and resetting to current UTC
-async function handleClearForm() {
-  await resetForm(); // This already resets to add mode
-  
-  // Only update date/time if auto-update is enabled
-  if (autoUpdateEnabled) {
-    await loadCurrentDateTime();
-  }
+  async function handleClearForm() {
+    await resetForm(); // This already resets to add mode
 
-  console.log("Form cleared" + (autoUpdateEnabled ? " and reset to current UTC" : " (date/time preserved)") + " in add mode");
-}
+    // Only update date/time if auto-update is enabled
+    if (autoUpdateEnabled) {
+      await loadCurrentDateTime();
+    }
+
+    console.log(
+      "Form cleared" +
+        (autoUpdateEnabled
+          ? " and reset to current UTC"
+          : " (date/time preserved)") +
+        " in add mode"
+    );
+  }
 
   // Update the location display to use these reactive variables
   $: locationDisplay = {
@@ -2863,13 +2914,13 @@ async function handleClearForm() {
   }
 
   .rig-status.disabled {
-    background: #2e7d32 !important; /* Dark green when manually disabled */
-    color: #a5d6a7 !important;
+    background: #d4bb1b !important; /* Dark green when manually disabled */
+    color: #0c0d0c !important;
     border: 1px solid #4caf50 !important;
   }
 
   .rig-status.disabled:hover {
-    background: #1b5e20 !important;
+    background: #9e8a0c !important;
     border: 1px solid #388e3c !important;
   }
 
@@ -3085,7 +3136,7 @@ async function handleClearForm() {
 
   .form-container {
     background: #16213e;
-    padding:4px;
+    padding: 4px;
     padding-bottom: 0px;
     border-radius: 10px;
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);

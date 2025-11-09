@@ -619,6 +619,7 @@ func formatCityName(city string) string {
         "JEFFERSON CITY": "Jefferson City",
         "CAPE TOWN": "Cape Town",
         "QUEBEC CITY": "Quebec City",
+		"DEKALB": "DeKalb",
         
         // Cities with hyphens
         "WINSTON-SALEM": "Winston-Salem",

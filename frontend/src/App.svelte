@@ -167,9 +167,10 @@
     );
   })();
 
-  // Filter loggings when callsign changes
+  // Filter loggings when callsign or frequency changes
   $: {
     if (formData.callSign && formData.callSign.trim() !== "") {
+      // When callsign is entered, filter by callsign
       const callSignUpper = formData.callSign.toUpperCase().trim();
       filteredLoggings = allLoggings.filter(
         (log) => log.callSign.toUpperCase() === callSignUpper
@@ -177,10 +178,24 @@
 
       // Search FCC list when callsign is entered
       handleCallsignSearch();
+    } else if (formData.frequency && formData.frequency.trim() !== "") {
+      // When frequency is entered but callsign is blank, filter by frequency
+      const freq = parseFloat(formData.frequency);
+      if (!isNaN(freq)) {
+        filteredLoggings = allLoggings.filter(
+          (log) => parseFloat(log.frequency) === freq
+        );
+      } else {
+        // Invalid frequency, show all
+        filteredLoggings = [...allLoggings].sort((a, b) => {
+          const dateCompare = b.dateHeard.localeCompare(a.dateHeard);
+          if (dateCompare !== 0) return dateCompare;
+          return b.timeHeard.localeCompare(a.timeHeard);
+        });
+      }
     } else {
-      // When no callsign, show all stations (most recent first)
+      // When no callsign and no frequency, show all stations (most recent first)
       filteredLoggings = [...allLoggings].sort((a, b) => {
-        // Sort by date and time descending (most recent first)
         const dateCompare = b.dateHeard.localeCompare(a.dateHeard);
         if (dateCompare !== 0) return dateCompare;
         return b.timeHeard.localeCompare(a.timeHeard);
@@ -196,7 +211,6 @@
       showEmptyTableState();
     }
   }
-
   // Add this with your other variable declarations
   let frequencyInputTimeout;
 
@@ -340,65 +354,64 @@
     }, 10);
   }
 
-  // Handle frequency input
-  function handleFrequencyInput(event) {
-    const value = event.target.value;
-    console.log("Frequency input:", value);
+function handleFrequencyInput(event) {
+  const value = event.target.value;
+  console.log("Frequency input:", value);
 
-    if (value === "" || (value >= 530 && value <= 1700)) {
-      formData.frequency = value;
+  if (value === "" || (value >= 530 && value <= 1700)) {
+    formData.frequency = value;
 
-      if (value && value.trim() !== "") {
-        const freq = parseFloat(value);
-        if (!isNaN(freq)) {
-          // Clear previous timeout
-          if (frequencyInputTimeout) {
-            clearTimeout(frequencyInputTimeout);
+    if (value && value.trim() !== "") {
+      const freq = parseFloat(value);
+      if (!isNaN(freq)) {
+        // Clear previous timeout
+        if (frequencyInputTimeout) {
+          clearTimeout(frequencyInputTimeout);
+        }
+
+        // Set new timeout to avoid excessive updates during typing
+        frequencyInputTimeout = setTimeout(() => {
+          console.log("Setting frequency from input:", freq);
+
+          // Clear callsign if changing frequency manually
+          if (formData.callSign) {
+            clearCallsignData();
           }
 
-          // Set new timeout to avoid excessive updates during typing
-          frequencyInputTimeout = setTimeout(() => {
-            console.log("Setting frequency from input:", freq);
+          selectedFrequency = freq;
+          updateFrequencySelection(freq);
 
-            // Clear callsign if changing frequency manually
-            if (formData.callSign) {
-              clearCallsignData();
-            }
-
-            selectedFrequency = freq;
-            updateFrequencySelection(freq);
-
-            // Update FCC table
-            if (fccTable && fccTableInitialized) {
-              updateFCCListForFrequency(freq);
-            }
-          }, 800); // Increased delay to avoid conflicts
-        }
-      } else {
-        // Clear selection when frequency is empty
-        selectedFrequency = null;
-        clearFrequencySelection();
-        // Reset FCC table
-        if (fccTable && fccTableInitialized) {
-          fccTable.setData([
-            {
-              station: "Select a frequency",
-              khz: "",
-              city: "",
-              state: "",
-              country: "",
-              dayPower: "",
-              nightPower: "",
-              distance: "",
-              bearing: "",
-              status: "Click a frequency to see stations",
-            },
-          ]);
-          updateFrequencyDisplay();
-        }
+          // Update FCC table
+          if (fccTable && fccTableInitialized) {
+            updateFCCListForFrequency(freq);
+          }
+        }, 800); // Increased delay to avoid conflicts
+      }
+    } else {
+      // Clear selection when frequency is empty
+      selectedFrequency = null;
+      clearFrequencySelection();
+      // Reset FCC table
+      if (fccTable && fccTableInitialized) {
+        fccTable.setData([
+          {
+            station: "Select a frequency",
+            khz: "",
+            city: "",
+            state: "",
+            country: "",
+            dayPower: "",
+            nightPower: "",
+            distance: "",
+            bearing: "",
+            status: "Click a frequency to see stations",
+          },
+        ]);
+        updateFrequencyDisplay();
       }
     }
   }
+}
 
   // Handle tab key on state field to skip to notes
   function handleStateKeydown(event) {
@@ -1216,11 +1229,17 @@
               ) {
                 return;
               }
-              if (e.target.classList.contains("delete-btn")) {
+              if (
+                e.target instanceof HTMLElement &&
+                e.target.classList.contains("delete-btn")
+              ) {
                 e.stopImmediatePropagation(); // Prevent other handlers
                 const id = parseInt(e.target.getAttribute("data-id"));
                 handleDelete(id);
-              } else if (e.target.classList.contains("edit-btn")) {
+              } else if (
+                e.target instanceof HTMLElement &&
+                e.target.classList.contains("edit-btn")
+              ) {
                 e.stopImmediatePropagation(); // Prevent other handlers
                 handleEdit(data);
               }
@@ -1446,7 +1465,12 @@
               return '<button class="log-btn">Log</button>';
             },
             cellClick: function (e, cell) {
-              if (e.target.classList.contains("log-btn")) {
+              // Ensure target is an HTMLElement before accessing classList
+              const target = e.target;
+              if (
+                target instanceof HTMLElement &&
+                target.classList.contains("log-btn")
+              ) {
                 const rowData = cell.getRow().getData();
                 handleLogStation(rowData);
               }
@@ -1608,6 +1632,14 @@
     try {
       console.log("📭 Showing empty table state");
 
+      let notesMessage = "Add your first logging using the form below!";
+
+      if (formData.callSign && formData.callSign.trim() !== "") {
+        notesMessage = `No previous loggings for callsign: ${formData.callSign.toUpperCase()}`;
+      } else if (formData.frequency && formData.frequency.trim() !== "") {
+        notesMessage = `No previous loggings for frequency: ${formData.frequency} kHz`;
+      }
+
       const emptyData = [
         {
           callSign: "No loggings found",
@@ -1623,9 +1655,7 @@
           bearing: "",
           sunrise: "",
           sunset: "",
-          notes: formData.callSign
-            ? `No previous loggings for callsign: ${formData.callSign.toUpperCase()}`
-            : "Add your first logging using the form below!",
+          notes: notesMessage,
         },
       ];
 
@@ -1893,7 +1923,7 @@
         (autoUpdateEnabled ? " with current UTC" : " (date/time preserved)")
     );
   }
-  
+
   async function refreshTable() {
     try {
       console.log("🔄 Refreshing table data...");
@@ -2456,11 +2486,17 @@
       <div class="table-container">
         <div class="table-header">
           <h3>
-            Recent Loggings for: <span class="callsign-filter"
-              >{formData.callSign
-                ? formData.callSign.toUpperCase()
-                : "All Stations"}</span
-            >
+            {#if formData.callSign && formData.callSign.trim() !== ""}
+              Loggings for: <span class="callsign-filter"
+                >{formData.callSign.toUpperCase()}</span
+              >
+            {:else if formData.frequency && formData.frequency.trim() !== ""}
+              Loggings for: <span class="frequency-display"
+                >{formData.frequency} kHz</span
+              >
+            {:else}
+              All Loggings
+            {/if}
           </h3>
         </div>
         <div id="logging-table" class="logging-table">
@@ -2782,14 +2818,14 @@
       <div class="fcc-container">
         <div class="table-header">
           <h3>
-            FCC Stations on: <span class="frequency-display"
+            Stations on: <span class="frequency-display"
               >{selectedFrequency
                 ? selectedFrequency + " kHz"
                 : "Select a frequency"}</span
             >
           </h3>
           <div class="table-info">
-            {#if selectedFrequency}{:else}
+            {#if !selectedFrequency}
               Click a frequency in the left panel to see FCC stations
             {/if}
           </div>
@@ -3351,6 +3387,7 @@
   }
 
   input[type="number"] {
+    appearance: textfield;
     -moz-appearance: textfield;
   }
 

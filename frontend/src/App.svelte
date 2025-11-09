@@ -211,6 +211,7 @@
       showEmptyTableState();
     }
   }
+
   // Add this with your other variable declarations
   let frequencyInputTimeout;
 
@@ -354,64 +355,64 @@
     }, 10);
   }
 
-function handleFrequencyInput(event) {
-  const value = event.target.value;
-  console.log("Frequency input:", value);
+  function handleFrequencyInput(event) {
+    const value = event.target.value;
+    console.log("Frequency input:", value);
 
-  if (value === "" || (value >= 530 && value <= 1700)) {
-    formData.frequency = value;
+    if (value === "" || (value >= 530 && value <= 1700)) {
+      formData.frequency = value;
 
-    if (value && value.trim() !== "") {
-      const freq = parseFloat(value);
-      if (!isNaN(freq)) {
-        // Clear previous timeout
-        if (frequencyInputTimeout) {
-          clearTimeout(frequencyInputTimeout);
+      if (value && value.trim() !== "") {
+        const freq = parseFloat(value);
+        if (!isNaN(freq)) {
+          // Clear previous timeout
+          if (frequencyInputTimeout) {
+            clearTimeout(frequencyInputTimeout);
+          }
+
+          // Set new timeout to avoid excessive updates during typing
+          frequencyInputTimeout = setTimeout(() => {
+            console.log("Setting frequency from input:", freq);
+
+            // Clear callsign if changing frequency manually
+            if (formData.callSign) {
+              clearCallsignData();
+            }
+
+            selectedFrequency = freq;
+            updateFrequencySelection(freq);
+
+            // Update FCC table
+            if (fccTable && fccTableInitialized) {
+              updateFCCListForFrequency(freq);
+            }
+          }, 800); // Increased delay to avoid conflicts
         }
-
-        // Set new timeout to avoid excessive updates during typing
-        frequencyInputTimeout = setTimeout(() => {
-          console.log("Setting frequency from input:", freq);
-
-          // Clear callsign if changing frequency manually
-          if (formData.callSign) {
-            clearCallsignData();
-          }
-
-          selectedFrequency = freq;
-          updateFrequencySelection(freq);
-
-          // Update FCC table
-          if (fccTable && fccTableInitialized) {
-            updateFCCListForFrequency(freq);
-          }
-        }, 800); // Increased delay to avoid conflicts
-      }
-    } else {
-      // Clear selection when frequency is empty
-      selectedFrequency = null;
-      clearFrequencySelection();
-      // Reset FCC table
-      if (fccTable && fccTableInitialized) {
-        fccTable.setData([
-          {
-            station: "Select a frequency",
-            khz: "",
-            city: "",
-            state: "",
-            country: "",
-            dayPower: "",
-            nightPower: "",
-            distance: "",
-            bearing: "",
-            status: "Click a frequency to see stations",
-          },
-        ]);
-        updateFrequencyDisplay();
+      } else {
+        // Clear selection when frequency is empty
+        selectedFrequency = null;
+        clearFrequencySelection();
+        // Reset FCC table
+        if (fccTable && fccTableInitialized) {
+          fccTable.setData([
+            {
+              station: "Select a frequency",
+              khz: "",
+              city: "",
+              state: "",
+              country: "",
+              dayPower: "",
+              nightPower: "",
+              distance: "",
+              bearing: "",
+              status: "Click a frequency to see stations",
+            },
+          ]);
+          updateFrequencyDisplay();
+        }
       }
     }
   }
-}
 
   // Handle tab key on state field to skip to notes
   function handleStateKeydown(event) {
@@ -421,28 +422,48 @@ function handleFrequencyInput(event) {
     }
   }
 
-  // Function to clear callsign and station data
   function clearCallsignData() {
     console.log("Clearing callsign data");
+
+    // Store the values we want to keep
+    const keepDateUTC = formData.dateUTC;
+    const keepTimeUTC = formData.timeUTC;
+    const keepFrequency = formData.frequency;
+
+    // Clear all form fields
     formData.callSign = "";
     formData.city = "";
     formData.state = "";
     formData.country = "";
+    formData.notes = "";
+    formData.latitude = "";
+    formData.longitude = "";
+    formData.distance = "";
+    formData.bearing = "";
+    formData.sunrise = "";
+    formData.sunset = "";
+
+    // Restore the values we want to keep
+    formData.dateUTC = keepDateUTC;
+    formData.timeUTC = keepTimeUTC;
+    formData.frequency = keepFrequency;
+
+    // Also update the heard fields to match UTC
+    formData.dateHeard = keepDateUTC;
+    formData.timeHeard = keepTimeUTC;
+
     selectedStationData = null;
+    stateValid = true;
 
-    // Also clear the filtered loggings to show all stations again
-    if (allLoggings && allLoggings.length > 0) {
-      filteredLoggings = [...allLoggings].sort((a, b) => {
-        const dateCompare = b.dateHeard.localeCompare(a.dateHeard);
-        if (dateCompare !== 0) return dateCompare;
-        return b.timeHeard.localeCompare(a.timeHeard);
-      });
+    // Reset sunrise/sunset display
+    sunriseTime = "N/A";
+    sunsetTime = "N/A";
 
-      if (table && tableInitialized) {
-        table.setData(filteredLoggings);
-      }
-    }
+    console.log(
+      "✅ Callsign and related data cleared - kept date, time, and frequency"
+    );
   }
+
   // Clear frequency selection highlighting
   function clearFrequencySelection() {
     if (freqTable) {
@@ -2362,8 +2383,11 @@ function handleFrequencyInput(event) {
 
     // Set new timeout for search (500ms delay)
     searchTimeout = setTimeout(() => {
-      // Only search if callsign is not empty and frequency hasn't just changed
-      if (formData.callSign && formData.callSign.trim() !== "") {
+      // If callsign is empty, clear all related fields
+      if (!formData.callSign || formData.callSign.trim() === "") {
+        clearCallsignData();
+      } else {
+        // Only search if callsign is not empty and frequency hasn't just changed
         handleCallsignSearch();
       }
     }, 500);

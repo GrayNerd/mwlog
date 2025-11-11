@@ -1,5 +1,5 @@
 <script>
-  import { onMount, tick } from "svelte";
+  import { onMount, onDestroy } from "svelte";
   import {
     GetAllLoggings,
     AddLogging,
@@ -21,7 +21,6 @@
   } from "../wailsjs/go/main/App";
 
   import { TabulatorFull as Tabulator } from "tabulator-tables";
-  // import { Dialog, DialogDescription, DialogTitle } from "../lib/dialog";
 
   let table;
   let loading = false;
@@ -32,7 +31,7 @@
   let freqTable;
   let selectedFrequency = null;
   let fccTable;
-  let fccList = []; // Store FCC data
+  let fccList = [];
   let fccTableInitialized = false;
 
   // Hamlib integration state
@@ -115,10 +114,7 @@
     YT: "Canada",
   };
 
-  // Get states and provinces from stateToCountry keys
   const statesAndProvinces = Object.keys(stateToCountry);
-
-  // North American MW frequencies (530-1700 kHz in 10 kHz steps)
   const mwFrequencies = Array.from({ length: 118 }, (_, i) => 530 + i * 10);
 
   let formData = {
@@ -142,8 +138,8 @@
   };
 
   let stateValid = true;
-  let allLoggings = []; // Store all loggings for filtering
-  let filteredLoggings = []; // Store filtered loggings for display
+  let allLoggings = [];
+  let filteredLoggings = [];
 
   let sunriseTime = "N/A";
   let sunsetTime = "N/A";
@@ -170,23 +166,18 @@
   // Filter loggings when callsign or frequency changes
   $: {
     if (formData.callSign && formData.callSign.trim() !== "") {
-      // When callsign is entered, filter by callsign
       const callSignUpper = formData.callSign.toUpperCase().trim();
       filteredLoggings = allLoggings.filter(
         (log) => log.callSign.toUpperCase() === callSignUpper
       );
-
-      // Search FCC list when callsign is entered
       handleCallsignSearch();
     } else if (formData.frequency && formData.frequency.trim() !== "") {
-      // When frequency is entered but callsign is blank, filter by frequency
       const freq = parseFloat(formData.frequency);
       if (!isNaN(freq)) {
         filteredLoggings = allLoggings.filter(
           (log) => parseFloat(log.frequency) === freq
         );
       } else {
-        // Invalid frequency, show all
         filteredLoggings = [...allLoggings].sort((a, b) => {
           const dateCompare = b.dateHeard.localeCompare(a.dateHeard);
           if (dateCompare !== 0) return dateCompare;
@@ -194,7 +185,6 @@
         });
       }
     } else {
-      // When no callsign and no frequency, show all stations (most recent first)
       filteredLoggings = [...allLoggings].sort((a, b) => {
         const dateCompare = b.dateHeard.localeCompare(a.dateHeard);
         if (dateCompare !== 0) return dateCompare;
@@ -202,23 +192,20 @@
       });
     }
 
-    // Update table if it exists - but don't override with empty state if we have real data
     if (table && tableInitialized && filteredLoggings.length > 0) {
       table.setData(filteredLoggings);
-      enableActionsColumn(); // Always enable actions when we have real data
+      enableActionsColumn();
     } else if (table && tableInitialized && filteredLoggings.length === 0) {
-      // Only show empty state if we truly have no data
       showEmptyTableState();
     }
   }
 
-  // Add this with your other variable declarations
   let frequencyInputTimeout;
+  let selectedStationData = null;
 
-  // Simple reactive statement to update FCC table when frequency changes
   $: if (selectedFrequency !== null && fccTable && fccTableInitialized) {
     updateFCCListForFrequency(selectedFrequency);
-    updateFrequencyDisplay(); // Add this line
+    updateFrequencyDisplay();
   }
 
   function updateFCCListForFrequency(frequency) {
@@ -229,6 +216,8 @@
       );
       return;
     }
+
+    console.log("Updating FCC list for frequency:", frequency);
 
     // Ensure we have FCC data loaded
     if (!fccList || fccList.length === 0) {
@@ -256,6 +245,8 @@
       return !isNaN(stationFreq) && stationFreq === frequency;
     });
 
+    console.log("Filtered FCC stations:", filteredFCC.length);
+
     fccTable.setData(filteredFCC);
 
     if (filteredFCC.length === 0) {
@@ -279,7 +270,14 @@
     updateFrequencyDisplay();
   }
 
-  // Update the frequency display in the FCC table header
+  // Debug reactive statement to track selectedFrequency changes
+  $: console.log(
+    "🔍 selectedFrequency changed to:",
+    selectedFrequency,
+    "stack:",
+    new Error().stack
+  );
+
   function updateFrequencyDisplay() {
     const frequencyDisplayElement = document.querySelector(
       ".fcc-container .frequency-display"
@@ -287,6 +285,8 @@
     const tableInfoElement = document.querySelector(
       ".fcc-container .table-info"
     );
+
+    console.log("Updating frequency display with:", selectedFrequency);
 
     if (frequencyDisplayElement) {
       frequencyDisplayElement.textContent = selectedFrequency
@@ -304,21 +304,18 @@
     }
   }
 
-  // Validate frequency
   function validateFrequency() {
     if (!formData.frequency) return false;
     const freq = parseFloat(formData.frequency);
     return !isNaN(freq) && freq >= 530 && freq <= 1700;
   }
 
-  // Validate state
   function validateState() {
     if (!formData.state) return false;
     const stateUpper = formData.state.toUpperCase().trim();
     return statesAndProvinces.includes(stateUpper);
   }
 
-  // Toggle auto-update clock
   function toggleAutoUpdate() {
     autoUpdateEnabled = !autoUpdateEnabled;
 
@@ -335,7 +332,6 @@
     }
   }
 
-  // Handle state input - auto-fill country
   function handleStateInput(event) {
     const value = event.target.value.toUpperCase();
     formData.state = value;
@@ -346,7 +342,6 @@
     }
   }
 
-  // Handle state selection from dropdown - auto-fill country
   function handleStateSelect(event) {
     const value = event.target.value;
     formData.state = value;
@@ -354,11 +349,17 @@
 
     if (value && stateToCountry[value]) {
       formData.country = stateToCountry[value];
-    }
 
-    setTimeout(() => {
-      document.getElementById("notes").focus();
-    }, 10);
+      // If state is selected and country is auto-filled, focus on notes
+      setTimeout(() => {
+        document.getElementById("notes").focus();
+      }, 10);
+    } else {
+      // If state is selected but no country auto-fill, focus on country field
+      setTimeout(() => {
+        document.getElementById("country").focus();
+      }, 10);
+    }
   }
 
   function handleFrequencyInput(event) {
@@ -371,16 +372,13 @@
       if (value && value.trim() !== "") {
         const freq = parseFloat(value);
         if (!isNaN(freq)) {
-          // Clear previous timeout
           if (frequencyInputTimeout) {
             clearTimeout(frequencyInputTimeout);
           }
 
-          // Set new timeout to avoid excessive updates during typing
           frequencyInputTimeout = setTimeout(() => {
             console.log("Setting frequency from input:", freq);
 
-            // Clear callsign if changing frequency manually
             if (formData.callSign) {
               clearCallsignData();
             }
@@ -388,18 +386,15 @@
             selectedFrequency = freq;
             updateFrequencySelection(freq);
 
-            // Update FCC table AND header
             if (fccTable && fccTableInitialized) {
               updateFCCListForFrequency(freq);
-              updateFrequencyDisplay(); // Add this line
+              updateFrequencyDisplay();
             }
-          }, 800); // Increased delay to avoid conflicts
+          }, 800);
         }
       } else {
-        // Clear selection when frequency is empty
         selectedFrequency = null;
         clearFrequencySelection();
-        // Reset FCC table AND header
         if (fccTable && fccTableInitialized) {
           fccTable.setData([
             {
@@ -415,29 +410,33 @@
               status: "Click a frequency to see stations",
             },
           ]);
-          updateFrequencyDisplay(); // Ensure header is updated
+          updateFrequencyDisplay();
         }
       }
     }
   }
 
-  // Handle tab key on state field to skip to notes
   function handleStateKeydown(event) {
     if (event.key === "Tab") {
       event.preventDefault();
-      document.getElementById("notes").focus();
+
+      // If state field is empty, tab to country field
+      if (!formData.state || formData.state.trim() === "") {
+        document.getElementById("country").focus();
+      } else {
+        // If state has been entered, tab to notes field as before
+        document.getElementById("notes").focus();
+      }
     }
   }
 
   function clearCallsignData() {
     console.log("Clearing callsign data");
 
-    // Store the values we want to keep
     const keepDateUTC = formData.dateUTC;
     const keepTimeUTC = formData.timeUTC;
     const keepFrequency = formData.frequency;
 
-    // Clear all form fields
     formData.callSign = "";
     formData.city = "";
     formData.state = "";
@@ -450,19 +449,16 @@
     formData.sunrise = "";
     formData.sunset = "";
 
-    // Restore the values we want to keep
     formData.dateUTC = keepDateUTC;
     formData.timeUTC = keepTimeUTC;
     formData.frequency = keepFrequency;
 
-    // Also update the heard fields to match UTC
     formData.dateHeard = keepDateUTC;
     formData.timeHeard = keepTimeUTC;
 
     selectedStationData = null;
     stateValid = true;
 
-    // Reset sunrise/sunset display
     sunriseTime = "N/A";
     sunsetTime = "N/A";
 
@@ -471,7 +467,6 @@
     );
   }
 
-  // Clear frequency selection highlighting
   function clearFrequencySelection() {
     if (freqTable) {
       const rows = freqTable.getRows();
@@ -479,11 +474,136 @@
         row.getElement().classList.remove("frequency-selected");
       });
     }
-    // Also update the FCC header when clearing selection
-    updateFrequencyDisplay();
+    selectedFrequency = null;
+
+    if (fccTable && fccTableInitialized) {
+      updateFrequencyDisplay();
+    }
   }
 
-  // Hamlib integration functions with auto-reconnection
+  async function handleClearForm() {
+    console.log("🔄 Clearing entry form only...");
+
+    // Store auto-update state
+    const wasAutoUpdateEnabled = autoUpdateEnabled;
+
+    // Temporarily disable reactive updates
+    autoUpdateEnabled = false;
+
+    // Completely reset all form data
+    formData = {
+      id: null,
+      callSign: "",
+      frequency: "",
+      city: "",
+      state: "",
+      country: "",
+      dateHeard: "",
+      timeHeard: "",
+      dateUTC: "",
+      timeUTC: "",
+      notes: "",
+      latitude: "",
+      longitude: "",
+      distance: "",
+      bearing: "",
+      sunrise: "",
+      sunset: "",
+    };
+
+    // Reset form-specific states
+    stateValid = true;
+    selectedStationData = null;
+    sunriseTime = "N/A";
+    sunsetTime = "N/A";
+    error = null;
+
+    // DO NOT clear frequency selection - keep frequency list and FCC list as they are
+    // DO NOT clear selectedFrequency - keep the current frequency selection
+    // DO NOT reset FCC table - keep the current FCC stations display
+    // DO NOT reset main table - keep the current loggings display
+
+    // Restore auto-update and load current time if needed
+    autoUpdateEnabled = wasAutoUpdateEnabled;
+    if (autoUpdateEnabled) {
+      await loadCurrentDateTime();
+    } else {
+      // If auto-update is disabled, we still need to set some default date/time
+      const now = new Date();
+      const year = now.getUTCFullYear();
+      const month = String(now.getUTCMonth() + 1).padStart(2, "0");
+      const day = String(now.getUTCDate()).padStart(2, "0");
+      formData.dateUTC = `${year}-${month}-${day}`;
+
+      const hours = String(now.getUTCHours()).padStart(2, "0");
+      const minutes = String(now.getUTCMinutes()).padStart(2, "0");
+      formData.timeUTC = `${hours}${minutes}`;
+      updateDateTimeFields();
+    }
+
+    console.log(
+      "✅ Entry form cleared (frequency list, FCC list, and table data preserved)"
+    );
+  }
+
+  async function resetForm() {
+    console.log("🔄 Resetting form (cancel edit)...");
+
+    // Store auto-update state
+    const wasAutoUpdateEnabled = autoUpdateEnabled;
+    autoUpdateEnabled = false;
+
+    // Reset form data
+    formData = {
+      id: null,
+      callSign: "",
+      frequency: "",
+      city: "",
+      state: "",
+      country: "",
+      dateHeard: "",
+      timeHeard: "",
+      dateUTC: "",
+      timeUTC: "",
+      notes: "",
+      latitude: "",
+      longitude: "",
+      distance: "",
+      bearing: "",
+      sunrise: "",
+      sunset: "",
+    };
+
+    // Reset form-specific states
+    stateValid = true;
+    selectedStationData = null;
+    sunriseTime = "N/A";
+    sunsetTime = "N/A";
+    error = null;
+
+    // DO NOT clear frequency selection - keep frequency list and FCC list as they are
+
+    // Restore auto-update and load current time
+    autoUpdateEnabled = wasAutoUpdateEnabled;
+    if (autoUpdateEnabled) {
+      await loadCurrentDateTime();
+    } else {
+      // Set default date/time even when auto-update is disabled
+      const now = new Date();
+      const year = now.getUTCFullYear();
+      const month = String(now.getUTCMonth() + 1).padStart(2, "0");
+      const day = String(now.getUTCDate()).padStart(2, "0");
+      formData.dateUTC = `${year}-${month}-${day}`;
+
+      const hours = String(now.getUTCHours()).padStart(2, "0");
+      const minutes = String(now.getUTCMinutes()).padStart(2, "0");
+      formData.timeUTC = `${hours}${minutes}`;
+      updateDateTimeFields();
+    }
+
+    console.log("✅ Form reset to add mode (frequency selections preserved)");
+  }
+
   async function readRadioFrequency() {
     if (!connectionEnabled) return;
 
@@ -599,26 +719,21 @@
     connectionEnabled = !connectionEnabled;
 
     if (!connectionEnabled) {
-      // Manually disconnect
       isRigConnected = false;
       rigStatusMessage = "Not Connected";
 
-      // Stop polling
       if (frequencyPollInterval) {
         clearInterval(frequencyPollInterval);
         frequencyPollInterval = null;
       }
 
-      // Stop reconnection attempts
-      reconnectionAttempts = 0; // Reset to 0 so no message shows
+      reconnectionAttempts = 0;
 
       console.log("📻 Manual disconnect - connection disabled");
     } else {
-      // Re-enable connection
       reconnectionAttempts = 0;
       rigStatusMessage = "Connecting...";
 
-      // Restart polling and connection attempts
       startFrequencyPolling();
       attemptReconnection();
 
@@ -626,7 +741,6 @@
     }
   }
 
-  // Modify the existing checkRigStatus function to respect the connectionEnabled flag
   async function checkRigStatus() {
     if (!connectionEnabled) {
       isRigConnected = false;
@@ -729,11 +843,9 @@
     try {
       console.log("Loading FCC data...");
 
-      // Call the backend to load FCC data from JSON file
       fccList = await LoadFCCList();
       console.log("FCC data loaded:", fccList.length, "stations");
 
-      // Get the FCC data file path for informational purposes
       try {
         const fccDataPath = await GetFCCDataPath();
         console.log("FCC data path:", fccDataPath);
@@ -741,14 +853,11 @@
         console.log("Could not get FCC data path:", pathErr);
       }
 
-      // Update FCC table with the loaded data
       if (fccTable && fccTableInitialized) {
         if (fccList.length > 0) {
-          // If we have a frequency selected, filter for that frequency
           if (selectedFrequency !== null) {
             updateFCCListForFrequency(selectedFrequency);
           } else {
-            // Otherwise show all stations with a message
             fccTable.setData([
               {
                 station: "Select a frequency",
@@ -765,7 +874,6 @@
             ]);
           }
         } else {
-          // No FCC data available
           fccTable.setData([
             {
               station: "No FCC data available",
@@ -786,7 +894,6 @@
       console.error("Error loading FCC data:", err);
       error = "Failed to load FCC data: " + err.message;
 
-      // Initialize FCC table with error message
       if (fccTable && fccTableInitialized) {
         fccTable.setData([
           {
@@ -807,8 +914,6 @@
   }
 
   onMount(async () => {
-    await tick();
-
     const backendConnected = await testBackendConnection();
 
     if (!backendConnected) {
@@ -819,29 +924,22 @@
 
     console.log("🚀 Starting application initialization...");
 
-    // Initialize tables first
     await initTable();
     await initFrequencyTable();
     await initFCCTable();
 
-    // Load other data after a short delay to let tables initialize
     setTimeout(async () => {
-      // Only load current date/time if auto-update is enabled
       if (autoUpdateEnabled) {
         await loadCurrentDateTime();
       }
       await checkRigStatus();
       await loadFCCData();
 
-      // Initialize frequency display
       updateFrequencyDisplay();
     }, 500);
-
-    // ... rest of the onMount function remains the same
   });
 
   async function loadCurrentDateTime() {
-    // Only update date/time if auto-update is enabled OR if we're manually calling it (like on form reset)
     if (!autoUpdateEnabled) {
       console.log("Auto-update disabled - skipping date/time update");
       return;
@@ -877,7 +975,6 @@
     } catch (err) {
       console.error("Error getting current datetime from backend:", err);
 
-      // Only update with fallback if auto-update is enabled
       if (autoUpdateEnabled) {
         const now = new Date();
         const year = now.getUTCFullYear();
@@ -914,9 +1011,16 @@
   }
 
   function validateForm() {
-    const callSign = formData.callSign.toUpperCase().trim();
+    const callSign = formData.callSign.trim();
     if (!callSign) {
       throw new Error("Call sign is required");
+    }
+
+    // For validation, we check the original input
+    if (!shouldUppercaseCallsign(callSign)) {
+      throw new Error(
+        "Call sign must be 6 characters or less, contain only letters and numbers, and no spaces"
+      );
     }
 
     if (!formData.frequency) {
@@ -967,8 +1071,6 @@
 
   async function initFrequencyTable() {
     try {
-      await tick();
-
       const freqElement = document.getElementById("frequency-list");
       if (!freqElement) {
         throw new Error(
@@ -999,7 +1101,7 @@
             maxWidth: 70,
             headerHozAlign: "center",
             hozAlign: "center",
-            vertAlign: "middle", // Add vertical alignment
+            vertAlign: "middle",
             headerSort: false,
             formatter: function (cell) {
               const freq = cell.getData().frequency;
@@ -1022,39 +1124,30 @@
     }
   }
 
-  // Handle frequency selection from frequency list
   function handleFrequencySelect(freq, row) {
     console.log("Frequency selected:", freq);
 
-    // Clear callsign and related fields when frequency changes
     if (formData.callSign) {
       clearCallsignData();
     }
 
-    // Update the form frequency field
     formData.frequency = freq.toString();
 
-    // Update selected frequency and visual selection
     selectedFrequency = freq;
     updateFrequencySelection(freq);
 
-    // Update FCC table AND header
     if (fccTable && fccTableInitialized) {
       updateFCCListForFrequency(freq);
-      updateFrequencyDisplay(); // Add this line to update the header
+      updateFrequencyDisplay();
     }
 
-    // Only try to set radio frequency if connection is enabled AND connected
     if (isRigConnected && connectionEnabled) {
       setRadioFrequency(freq);
     } else if (!connectionEnabled) {
-      // Connection is manually disabled - don't show error, just update the form
       console.log(
         "Frequency selected but radio connection is manually disabled"
       );
-      // No error message for manual disconnection
     } else {
-      // Connection is enabled but not connected - show error and attempt reconnection
       error = "Radio is disconnected - cannot set frequency";
       attemptReconnection();
     }
@@ -1063,11 +1156,10 @@
       document.getElementById("callSign").focus();
     }, 10);
   }
+
   async function initTable() {
     try {
       console.log("Initializing main table...");
-
-      await tick(); // Wait for DOM
 
       const tableElement = document.getElementById("logging-table");
       if (!tableElement) {
@@ -1077,9 +1169,8 @@
 
       console.log("Table element found, initializing Tabulator...");
 
-      // Create table with empty data first
       table = new Tabulator("#logging-table", {
-        data: [], // Start with empty array
+        data: [],
         layout: "fitColumns",
         responsiveLayout: "hide",
         rowHeight: 35,
@@ -1231,7 +1322,6 @@
             headerSort: false,
             formatter: function (cell, formatterParams, onRendered) {
               const data = cell.getRow().getData();
-              // Don't show action buttons for placeholder rows
               if (
                 data.callSign === "No loggings found" ||
                 data.callSign === "No loggings yet"
@@ -1252,7 +1342,6 @@
               const row = cell.getRow();
               const data = row.getData();
 
-              // Don't allow actions on placeholder rows
               if (
                 data.callSign === "No loggings found" ||
                 data.callSign === "No loggings yet"
@@ -1263,14 +1352,14 @@
                 e.target instanceof HTMLElement &&
                 e.target.classList.contains("delete-btn")
               ) {
-                e.stopImmediatePropagation(); // Prevent other handlers
+                e.stopImmediatePropagation();
                 const id = parseInt(e.target.getAttribute("data-id"));
                 handleDelete(id);
               } else if (
                 e.target instanceof HTMLElement &&
                 e.target.classList.contains("edit-btn")
               ) {
-                e.stopImmediatePropagation(); // Prevent other handlers
+                e.stopImmediatePropagation();
                 handleEdit(data);
               }
             },
@@ -1278,18 +1367,15 @@
         ],
       });
 
-      // Wait for table to be fully built before marking as initialized
       table.on("tableBuilt", function () {
         console.log("✅ Table built successfully");
         tableInitialized = true;
 
-        // Force columns to render properly
         setTimeout(() => {
           table.redraw(true);
           resetTableColumns();
         }, 100);
 
-        // Now load the data after table is fully built
         setTimeout(async () => {
           console.log("Loading data into table...");
           await refreshTable();
@@ -1308,10 +1394,8 @@
     try {
       console.log("🔄 Resetting table columns...");
 
-      // Always enable the Actions column
       enableActionsColumn();
 
-      // Redraw the table to ensure changes are visible
       setTimeout(() => {
         table.redraw(true);
       }, 50);
@@ -1322,8 +1406,6 @@
 
   async function initFCCTable() {
     try {
-      await tick();
-
       const fccElement = document.getElementById("fcc-table");
       if (!fccElement) {
         throw new Error("FCC table element #fcc-table not found in DOM");
@@ -1350,12 +1432,12 @@
 
       fccTable = new Tabulator("#fcc-table", {
         data: initialData,
-        layout: "fitColumns", // Same as station table
-        responsiveLayout: "hide", // Same as station table
-        rowHeight: 35, // Same as station table
-        height: "100%", // Same as station table
+        layout: "fitColumns",
+        responsiveLayout: "hide",
+        rowHeight: 35,
+        height: "100%",
         columnDefaults: {
-          resizable: false, // Same as station table - disable resizing
+          resizable: false,
         },
         columns: [
           {
@@ -1495,7 +1577,6 @@
               return '<button class="log-btn">Log</button>';
             },
             cellClick: function (e, cell) {
-              // Ensure target is an HTMLElement before accessing classList
               const target = e.target;
               if (
                 target instanceof HTMLElement &&
@@ -1522,16 +1603,13 @@
     }
   }
 
-  // In your loadFCCDataAfterTableInit function, update the error handling:
   async function loadFCCDataAfterTableInit() {
     try {
       console.log("Loading FCC data after table initialization...");
 
-      // Call the backend to load FCC data from JSON file
       fccList = await LoadFCCList();
       console.log("FCC data loaded:", fccList.length, "stations");
 
-      // Get the FCC data file path for informational purposes
       try {
         const fccDataPath = await GetFCCDataPath();
         console.log("FCC data path:", fccDataPath);
@@ -1539,14 +1617,11 @@
         console.log("Could not get FCC data path:", pathErr);
       }
 
-      // Update FCC table with the loaded data
       if (fccTable && fccTableInitialized) {
         if (fccList.length > 0) {
-          // If we have a frequency selected, filter for that frequency
           if (selectedFrequency !== null) {
             updateFCCListForFrequency(selectedFrequency);
           } else {
-            // Otherwise show message to select frequency
             fccTable.setData([
               {
                 station: "Select a frequency",
@@ -1563,7 +1638,6 @@
             ]);
           }
         } else {
-          // No FCC data available - update message to show correct filename
           fccTable.setData([
             {
               station: "No FCC data available",
@@ -1584,7 +1658,6 @@
       console.error("Error loading FCC data:", err);
       error = "Failed to load FCC data: " + err.message;
 
-      // Update FCC table with error message
       if (fccTable && fccTableInitialized) {
         fccTable.setData([
           {
@@ -1636,14 +1709,12 @@
 
       table.setData(emptyData);
 
-      // Make sure Actions column is visible and functional
       const actionsColumn = table.getColumn("actions");
       if (actionsColumn) {
-        // Reset the column definition to show buttons
         actionsColumn.updateDefinition({
           formatter: () =>
             '<button class="edit-btn" disabled>Edit</button><button class="delete-btn" disabled>Delete</button>',
-          cellClick: () => {}, // No action for disabled buttons
+          cellClick: () => {},
         });
       }
 
@@ -1691,7 +1762,6 @@
 
       table.setData(emptyData);
 
-      // Set a special flag on the table to indicate it's in empty state
       table.emptyState = true;
 
       console.log("✅ Empty table state shown");
@@ -1708,11 +1778,9 @@
 
       const actionsColumn = table.getColumn("actions");
       if (actionsColumn) {
-        // Update to the full functional formatter
         actionsColumn.updateDefinition({
           formatter: function (cell, formatterParams, onRendered) {
             const data = cell.getRow().getData();
-            // Only show disabled for actual empty state rows
             if (
               data.callSign === "No loggings found" ||
               data.callSign === "No loggings yet"
@@ -1725,7 +1793,6 @@
             const row = cell.getRow();
             const data = row.getData();
 
-            // Only allow actions on real data rows
             if (
               data.callSign === "No loggings found" ||
               data.callSign === "No loggings yet"
@@ -1743,7 +1810,6 @@
           },
         });
 
-        // Remove the empty state flag
         table.emptyState = false;
 
         console.log("✅ Actions column enabled");
@@ -1823,10 +1889,8 @@
 
       console.log("Save result:", result);
 
-      // Reset form but preserve date/time if auto-update is disabled
       await resetFormAfterSubmit();
 
-      // Force a complete refresh of the table
       await refreshTable();
 
       console.log("✅ Successfully saved logging and refreshed table");
@@ -1841,12 +1905,9 @@
   async function resetFormAfterSubmit() {
     console.log("🔄 Resetting form after submit...");
 
-    // Only update date/time if auto-update is enabled
     if (autoUpdateEnabled) {
       await loadCurrentDateTime();
     } else {
-      // If auto-update is disabled, keep the current date/time values
-      // but reset all other fields
       console.log("Auto-update disabled - preserving current date/time values");
     }
 
@@ -1919,41 +1980,6 @@
     }
   }
 
-  async function resetForm() {
-    console.log("🔄 Resetting form completely...");
-
-    // Only update date/time if auto-update is enabled
-    if (autoUpdateEnabled) {
-      await loadCurrentDateTime();
-    }
-
-    formData.id = null; // Ensure this is always null when resetting
-    formData.callSign = "";
-    formData.frequency = "";
-    formData.city = "";
-    formData.state = "";
-    formData.country = "";
-    formData.notes = "";
-    formData.latitude = "";
-    formData.longitude = "";
-    formData.distance = "";
-    formData.bearing = "";
-    formData.sunrise = "";
-    formData.sunset = "";
-    stateValid = true;
-    error = null;
-    selectedFrequency = null;
-    selectedStationData = null;
-    clearFrequencySelection();
-    sunriseTime = "N/A";
-    sunsetTime = "N/A";
-
-    console.log(
-      "✅ Form completely reset" +
-        (autoUpdateEnabled ? " with current UTC" : " (date/time preserved)")
-    );
-  }
-
   async function refreshTable() {
     try {
       console.log("🔄 Refreshing table data...");
@@ -1983,7 +2009,6 @@
         console.log(`✅ Loaded ${allLoggings.length} loggings from database`);
       }
 
-      // Re-apply the current filter with new data
       if (formData.callSign && formData.callSign.trim() !== "") {
         const callSignUpper = formData.callSign.toUpperCase().trim();
         filteredLoggings = allLoggings.filter(
@@ -2006,28 +2031,22 @@
       if (table && tableInitialized) {
         console.log("📊 Setting data to table...");
 
-        // Clear the table first to ensure clean state
         table.clearData();
 
-        // Set the new data
         table.setData(filteredLoggings);
 
-        // Always reset columns to ensure Actions are enabled
         resetTableColumns();
 
         if (filteredLoggings.length === 0) {
           console.log("📭 No data found, showing empty state");
-          // Use the improved empty table handler
           showEmptyTableState();
         } else {
           console.log(
             `✅ Table updated with ${filteredLoggings.length} records`
           );
-          // Ensure Actions column is fully enabled for real data
           enableActionsColumn();
         }
 
-        // Force a redraw to ensure everything renders correctly
         setTimeout(() => {
           table.redraw(true);
         }, 50);
@@ -2038,7 +2057,6 @@
       console.error("❌ Error refreshing table:", err);
       error = "Error refreshing table: " + (err.message || "Unknown error");
 
-      // Try to show error in table but keep Actions enabled
       if (table && tableInitialized) {
         table.setData([
           {
@@ -2061,14 +2079,20 @@
     error = null;
   }
 
-  // Handle Log button click from FCC table
   function handleLogStation(stationData) {
     console.log("Logging station:", stationData);
 
-    // First reset the form completely to exit edit mode
+    // Store the current frequency BEFORE anything else
+    const currentFrequency = selectedFrequency;
+    console.log("Current frequency before logging:", currentFrequency);
+
     resetFormToAddMode();
 
-    // Then populate form fields with station data
+    // IMPORTANT: Restore the frequency IMMEDIATELY after reset
+    selectedFrequency = currentFrequency;
+    console.log("Frequency restored after reset:", selectedFrequency);
+
+    // Populate form data
     formData.callSign = stationData.station || "";
     formData.frequency = stationData.khz ? stationData.khz.trim() : "";
     formData.city = stationData.city || "";
@@ -2085,7 +2109,6 @@
       : "";
     formData.bearing = stationData.bearing ? String(stationData.bearing) : "";
 
-    // Calculate sunrise/sunset times
     if (formData.dateUTC && stationData.latitude && stationData.longitude) {
       const sunrise = calculateSunrise();
       const sunset = calculateSunset();
@@ -2093,32 +2116,34 @@
       formData.sunset = sunset !== "N/A" ? sunset : "";
     }
 
-    // Set selected station data for location display
     selectedStationData = stationData;
 
-    // Scroll to form
+    // Force update the FCC table with the preserved frequency
+    if (fccTable && fccTableInitialized) {
+      console.log("Updating FCC table with frequency:", selectedFrequency);
+      if (selectedFrequency) {
+        updateFCCListForFrequency(selectedFrequency);
+      }
+      // Update display regardless
+      updateFrequencyDisplay();
+    }
+
     document
       .querySelector(".form-container")
       ?.scrollIntoView({ behavior: "smooth" });
 
-    // Focus on notes field for quick entry (since other fields are populated)
     setTimeout(() => {
       document.getElementById("notes")?.focus();
     }, 100);
 
-    console.log("✅ Form reset to add mode and populated with station data");
+    console.log("✅ Form populated - final frequency:", selectedFrequency);
   }
 
   function resetFormToAddMode() {
     console.log("🔄 Resetting form to add mode...");
 
-    // Clear the ID to exit edit mode
     formData.id = null;
 
-    // Keep the current date/time (don't reset these)
-    // formData.dateUTC and formData.timeUTC remain as they are
-
-    // Clear other fields that will be populated by station data
     formData.callSign = "";
     formData.frequency = "";
     formData.city = "";
@@ -2132,23 +2157,13 @@
     formData.sunrise = "";
     formData.sunset = "";
 
-    // Reset validation states
     stateValid = true;
-
-    // Clear any selection states
-    selectedFrequency = null;
     selectedStationData = null;
-    clearFrequencySelection();
-
-    // Reset sunrise/sunset display
     sunriseTime = "N/A";
     sunsetTime = "N/A";
 
     console.log("✅ Form reset to add mode");
   }
-
-  // Add this variable with your other declarations
-  let selectedStationData = null;
 
   function calculateSunrise() {
     console.log("=== SUNRISE CALCULATION ===");
@@ -2198,11 +2213,10 @@
     }
 
     try {
-      const date = new Date(formData.dateUTC + "T12:00:00Z"); // Use noon UTC as reference
+      const date = new Date(formData.dateUTC + "T12:00:00Z");
       const lat = selectedStationData.latitude;
       const lon = selectedStationData.longitude;
 
-      // More accurate calculation using solar position algorithms
       const sunset = calculateSolarTime(date, lat, lon, false);
       return sunset;
     } catch (error) {
@@ -2211,25 +2225,19 @@
     }
   }
 
-  // Main solar time calculation function
   function calculateSolarTime(date, latitude, longitude, isSunrise = true) {
-    // Convert to radians
     const latRad = (latitude * Math.PI) / 180;
 
-    // Calculate day of year
     const start = new Date(date.getFullYear(), 0, 0);
     const diff = date.getTime() - start.getTime();
     const oneDay = 1000 * 60 * 60 * 24;
     const dayOfYear = Math.floor(diff / oneDay);
 
-    // Calculate solar declination (simplified)
     const declination =
       0.4093 * Math.sin((2 * Math.PI * (dayOfYear - 81)) / 368);
 
-    // Calculate hour angle
     const hourAngle = Math.acos(-Math.tan(latRad) * Math.tan(declination));
 
-    // Calculate solar time (in hours)
     let solarTimeHours;
     if (isSunrise) {
       solarTimeHours = 12 - (hourAngle * 180) / Math.PI / 15 - longitude / 15;
@@ -2237,33 +2245,26 @@
       solarTimeHours = 12 + (hourAngle * 180) / Math.PI / 15 - longitude / 15;
     }
 
-    // Adjust for timezone (UTC)
     solarTimeHours = solarTimeHours % 24;
     if (solarTimeHours < 0) solarTimeHours += 24;
 
-    // Convert to hours and minutes
     const hours = Math.floor(solarTimeHours);
     const minutes = Math.floor((solarTimeHours - hours) * 60);
     return `${String(hours).padStart(2, "0")}${String(minutes).padStart(2, "0")}`;
   }
 
-  // Alternative simpler calculation that's more reliable
   function calculateSimpleSolarTime(date, latitude, isSunrise = true) {
-    // Simple calculation based on latitude and day of year
     const start = new Date(date.getFullYear(), 0, 0);
     const diff = date.getTime() - start.getTime();
     const oneDay = 1000 * 60 * 60 * 24;
     const dayOfYear = Math.floor(diff / oneDay);
 
-    // Calculate the equation of time (simplified)
     const B = (2 * Math.PI * (dayOfYear - 81)) / 365;
     const equationOfTime =
       9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
 
-    // Calculate solar noon (in hours)
     const solarNoon = 12 + equationOfTime / 60;
 
-    // Calculate day length based on latitude
     const latRad = (latitude * Math.PI) / 180;
     const declination =
       0.4093 * Math.sin((2 * Math.PI * (dayOfYear - 81)) / 368);
@@ -2277,7 +2278,6 @@
       solarTimeHours = solarNoon + dayLength / 2;
     }
 
-    // Convert to UTC and ensure valid range
     solarTimeHours = solarTimeHours % 24;
     if (solarTimeHours < 0) solarTimeHours += 24;
 
@@ -2287,22 +2287,19 @@
     return `${String(hours).padStart(2, "0")}${String(minutes).padStart(2, "0")}`;
   }
 
-  // Update calculations when date changes
   $: if (formData.dateUTC && selectedStationData) {
-    // Trigger reactive updates for sunrise/sunset
     calculateSunrise();
     calculateSunset();
   }
 
-  // Add this function to handle callsign search and auto-fill
   function handleCallsignSearch() {
     if (!formData.callSign || formData.callSign.trim() === "") {
       return;
     }
 
-    const callsignUpper = formData.callSign.toUpperCase().trim();
+    const callsignInput = formData.callSign.trim();
+    const callsignUpper = callsignInput.toUpperCase();
 
-    // Search FCC list for matching callsign
     const matchingStation = fccList.find(
       (station) =>
         station.station && station.station.toUpperCase() === callsignUpper
@@ -2329,7 +2326,6 @@
         ? String(matchingStation.bearing)
         : "";
 
-      // Calculate and set sunrise/sunset
       sunriseTime = calculateSunrise() + " UTC";
       sunsetTime = calculateSunset() + " UTC";
       formData.sunrise =
@@ -2337,14 +2333,13 @@
       formData.sunset =
         sunsetTime !== "N/A UTC" ? sunsetTime.replace(" UTC", "") : "";
 
-      // Set selected station data for location display
       selectedStationData = matchingStation;
 
-      // Update selected frequency and highlight it
       if (matchingStation.khz) {
         const freq = parseFloat(matchingStation.khz.trim());
         if (!isNaN(freq)) {
-          selectedFrequency = freq;
+          // DON'T update selectedFrequency here - we want to preserve the current selection
+          // selectedFrequency = freq; // REMOVE THIS LINE
           updateFrequencySelection(freq);
         }
       }
@@ -2353,8 +2348,7 @@
         `Found FCC station: ${matchingStation.station} on ${matchingStation.khz} kHz`
       );
     } else {
-      console.log(`No FCC station found for callsign: ${callsignUpper}`);
-      // Clear location fields if no match found
+      console.log(`No FCC station found for callsign: ${callsignInput}`);
       formData.latitude = "";
       formData.longitude = "";
       formData.distance = "";
@@ -2364,12 +2358,13 @@
     }
   }
 
-  // Helper function to update frequency selection
   function updateFrequencySelection(freq) {
     console.log("Updating frequency selection:", freq);
 
     if (freqTable) {
-      clearFrequencySelection();
+      // DON'T clear frequency selection first - we want to keep the current selection
+      // clearFrequencySelection(); // REMOVE THIS LINE
+
       const rows = freqTable.getRows();
       const targetRow = rows.find((row) => row.getData().frequency === freq);
       if (targetRow) {
@@ -2381,34 +2376,40 @@
     }
   }
 
-  // Add debounced search for better performance
   let searchTimeout;
 
-  function handleCallsignInput() {
-    // Don't clear timeout if we're just typing frequency
+  function handleCallsignInput(event) {
+    const value = event.target.value;
+    formData.callSign = value; // Keep original case during typing
+
     if (searchTimeout) {
       clearTimeout(searchTimeout);
     }
 
-    // Set new timeout for search (500ms delay)
     searchTimeout = setTimeout(() => {
-      // If callsign is empty, clear all related fields
       if (!formData.callSign || formData.callSign.trim() === "") {
         clearCallsignData();
       } else {
-        // Only search if callsign is not empty and frequency hasn't just changed
         handleCallsignSearch();
       }
     }, 500);
   }
 
-  // Handle manual frequency change (when user wants to override callsign data)
+  // Add blur handler to uppercase when field loses focus (if conditions met)
+  function handleCallsignBlur(event) {
+    const value = formData.callSign;
+
+    if (shouldUppercaseCallsign(value)) {
+      formData.callSign = value.toUpperCase();
+    }
+    // If conditions aren't met, leave it as-is (mixed case or multi-word)
+  }
+
   function handleManualFrequencyChange() {
     if (formData.callSign) {
       clearCallsignData();
     }
 
-    // Trigger frequency update
     if (formData.frequency && formData.frequency.trim() !== "") {
       const freq = parseFloat(formData.frequency);
       if (!isNaN(freq)) {
@@ -2418,25 +2419,6 @@
     }
   }
 
-  // Handle clearing the form and resetting to current UTC
-  async function handleClearForm() {
-    await resetForm(); // This already resets to add mode
-
-    // Only update date/time if auto-update is enabled
-    if (autoUpdateEnabled) {
-      await loadCurrentDateTime();
-    }
-
-    console.log(
-      "Form cleared" +
-        (autoUpdateEnabled
-          ? " and reset to current UTC"
-          : " (date/time preserved)") +
-        " in add mode"
-    );
-  }
-
-  // Update the location display to use these reactive variables
   $: locationDisplay = {
     latitude: selectedStationData?.latitude?.toFixed(4) || "N/A",
     longitude: selectedStationData?.longitude?.toFixed(4) || "N/A",
@@ -2450,9 +2432,7 @@
     sunset: sunsetTime,
   };
 
-  // Add this function
   function updateSunTimes() {
-    // This forces Svelte to recognize the dependency
     if (selectedStationData && formData.dateUTC) {
       const sunrise = calculateSunrise();
       const sunset = calculateSunset();
@@ -2461,8 +2441,26 @@
     return { sunrise: "N/A", sunset: "N/A" };
   }
 
-  // Use it in a reactive statement
   $: sunTimes = updateSunTimes();
+
+  function shouldUppercaseCallsign(callsign) {
+    if (!callsign || callsign.trim() === "") return false;
+
+    const trimmed = callsign.trim();
+
+    // Check if it's a single word (no spaces)
+    if (trimmed.includes(" ")) return false;
+
+    // Check length (6 or less characters)
+    if (trimmed.length > 6) return false;
+
+    // Check pattern: letters only, possibly followed by numbers
+    // Pattern: ^[A-Za-z]+[0-9]*$ - starts with letters, ends with optional numbers
+    const validPattern = /^[A-Za-z]+[0-9]*$/;
+    if (!validPattern.test(trimmed)) return false;
+
+    return true;
+  }
 </script>
 
 <div class="app">
@@ -2683,8 +2681,8 @@
                   type="text"
                   bind:value={formData.callSign}
                   on:input={handleCallsignInput}
+                  on:blur={handleCallsignBlur}
                   required
-                  style="text-transform: uppercase;"
                   class:field-valid={formData.callSign}
                   class:field-empty={!formData.callSign}
                 />
@@ -2960,7 +2958,7 @@
   }
 
   .rig-status.connected.enabled {
-    background: #4caf50 !important; /* Light green when connected and enabled */
+    background: #4caf50 !important;
     font-size: 0.67rem;
     color: #000 !important;
     border: 1px solid #81c784 !important;
@@ -2972,7 +2970,7 @@
   }
 
   .rig-status.disconnected.enabled {
-    background: #f44336 !important; /* Red when disconnected but enabled */
+    background: #f44336 !important;
     color: #ffebee !important;
     border: 1px solid #ef9a9a !important;
   }
@@ -2983,7 +2981,7 @@
   }
 
   .rig-status.disabled {
-    background: #d4bb1b !important; /* Dark green when manually disabled */
+    background: #d4bb1b !important;
     color: #0c0d0c !important;
     border: 1px solid #4caf50 !important;
   }
@@ -3038,7 +3036,7 @@
     border-right: none;
     background: transparent !important;
     padding: 0 !important;
-    width: 70px !important; /* Match the column width */
+    width: 70px !important;
     min-width: 70px !important;
     max-width: 70px !important;
   }
@@ -3222,7 +3220,6 @@
     margin-bottom: 8px;
   }
 
-  /* Remove margin from the last form section */
   .form-section:last-child {
     margin-bottom: 0;
   }
@@ -3779,7 +3776,7 @@
     font-size: 0.7rem;
     white-space: nowrap;
     text-align: left;
-    min-width: 60px; /* Fixed width for labels to ensure alignment */
+    min-width: 60px;
   }
 
   .location-value {
@@ -3792,7 +3789,7 @@
 
   .location-number {
     text-align: right;
-    min-width: 70px; /* Fixed width for values to ensure alignment */
+    min-width: 70px;
   }
 
   /* Log button styles */

@@ -143,7 +143,7 @@
 
   let sunriseTime = "N/A";
   let sunsetTime = "N/A";
-  let connectionEnabled = true;
+  let connectionEnabled = false;
 
   // Computed property for time validation
   $: isTimeValid = (() => {
@@ -1106,7 +1106,8 @@
             formatter: function (cell) {
               const freq = cell.getData().frequency;
               const isSelected = selectedFrequency === freq;
-              return `<div class="frequency-cell ${isSelected ? "frequency-selected" : ""}" style="display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;">${cell.getValue()}</div>`;
+              return `<div class="frequency-cell ${isSelected ? "frequency-selected" : ""}" 
+              style="display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;">${cell.getValue()}</div>`;
             },
           },
         ],
@@ -3839,5 +3840,9 @@
 
   .form-container {
     height: 100px;
+  }
+
+  .frequency-italics {
+    font-style: italic !important;
   }
 </style>

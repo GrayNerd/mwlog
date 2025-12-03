@@ -29,6 +29,24 @@ type App struct {
 	rigAddress  string
 	isConnected bool
 	mu          sync.RWMutex
+	config      Config // Embedding the Config struct
+}
+
+type Config struct {
+	RigControl struct {
+		Host string `json:"host"`
+		Port int    `json:"port"`
+	} `json:"rigControl"`
+	Location struct {
+		Latitude  string `json:"latitude"`
+		Longitude string `json:"longitude"`
+	} `json:"location"`
+	Propagation struct {
+		GreylineWidth int `json:"greylineWidth"`
+	} `json:"propagation"`
+	Equipment struct {
+		Receiver string `json:"receiver"`
+	} `json:"equipment"`
 }
 
 type Logging struct {
@@ -164,8 +182,8 @@ func (a *App) startup(ctx context.Context) {
 		panic(fmt.Sprintf("Failed to connect to database: %v", err))
 	}
 
-// Create table if it doesn't exist
-createTableSQL := `
+	// Create table if it doesn't exist
+	createTableSQL := `
 CREATE TABLE IF NOT EXISTS loggings (
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
 	call_sign TEXT NOT NULL,
@@ -190,12 +208,12 @@ CREATE TABLE IF NOT EXISTS loggings (
 	}
 
 	// Update database schema to ensure new columns exist
-err = a.updateDatabaseSchema()
-if err != nil {
-	log.Printf("⚠️  Warning: Failed to update database schema: %v", err)
-} else {
-	log.Printf("✅ Database schema updated successfully")
-}
+	err = a.updateDatabaseSchema()
+	if err != nil {
+		log.Printf("⚠️  Warning: Failed to update database schema: %v", err)
+	} else {
+		log.Printf("✅ Database schema updated successfully")
+	}
 
 	// Test rigctld connection (non-blocking)
 	go a.testInitialConnection()
@@ -235,6 +253,7 @@ if err != nil {
 		fmt.Printf("✅ Table 'loggings' created successfully\n")
 	}
 }
+
 // updateDatabaseSchema updates the database schema to add new columns if they don't exist
 func (a *App) updateDatabaseSchema() error {
 	// List of columns to add if they don't exist
@@ -495,74 +514,74 @@ func (a *App) tableExists() (bool, error) {
 }
 
 func (a *App) GetAllLoggings() ([]Logging, error) {
-    tableExists, err := a.tableExists()
-    if err != nil {
-        return nil, fmt.Errorf("failed to check table existence: %v", err)
-    }
+	tableExists, err := a.tableExists()
+	if err != nil {
+		return nil, fmt.Errorf("failed to check table existence: %v", err)
+	}
 
-    if !tableExists {
-        return []Logging{}, nil
-    }
+	if !tableExists {
+		return []Logging{}, nil
+	}
 
-    query := `SELECT id, call_sign, frequency, city, state, country, date_heard, time_heard, notes, latitude, longitude, distance, bearing, sunrise, sunset
+	query := `SELECT id, call_sign, frequency, city, state, country, date_heard, time_heard, notes, latitude, longitude, distance, bearing, sunrise, sunset
               FROM loggings 
               ORDER BY date_heard DESC, time_heard DESC`
-    rows, err := a.db.Query(query)
-    if err != nil {
-        return nil, fmt.Errorf("failed to query loggings: %v", err)
-    }
-    defer rows.Close()
+	rows, err := a.db.Query(query)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query loggings: %v", err)
+	}
+	defer rows.Close()
 
-    var loggings []Logging
-    for rows.Next() {
-        var l Logging
-        // Use sql.NullString for fields that might be NULL
-        var (
-            city, state, country, notes sql.NullString
-            latitude, longitude, distance, bearing, sunrise, sunset sql.NullString
-        )
-        
-        err := rows.Scan(
-            &l.ID, 
-            &l.CallSign, 
-            &l.Frequency, 
-            &city, 
-            &state, 
-            &country, 
-            &l.DateHeard, 
-            &l.TimeHeard, 
-            &notes,
-            &latitude,
-            &longitude,
-            &distance,
-            &bearing,
-            &sunrise,
-            &sunset,
-        )
-        if err != nil {
-            return nil, fmt.Errorf("failed to scan logging row: %v", err)
-        }
-        
-        // Convert NullString to regular string
-        l.City = city.String
-        l.State = state.String
-        l.Country = country.String
-        l.Notes = notes.String
-        l.Latitude = latitude.String
-        l.Longitude = longitude.String
-        l.Distance = distance.String
-        l.Bearing = bearing.String
-        l.Sunrise = sunrise.String
-        l.Sunset = sunset.String
-        
-        loggings = append(loggings, l)
-    }
+	var loggings []Logging
+	for rows.Next() {
+		var l Logging
+		// Use sql.NullString for fields that might be NULL
+		var (
+			city, state, country, notes                             sql.NullString
+			latitude, longitude, distance, bearing, sunrise, sunset sql.NullString
+		)
 
-    if err = rows.Err(); err != nil {
-        return nil, fmt.Errorf("error iterating rows: %v", err)
-    }
+		err := rows.Scan(
+			&l.ID,
+			&l.CallSign,
+			&l.Frequency,
+			&city,
+			&state,
+			&country,
+			&l.DateHeard,
+			&l.TimeHeard,
+			&notes,
+			&latitude,
+			&longitude,
+			&distance,
+			&bearing,
+			&sunrise,
+			&sunset,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan logging row: %v", err)
+		}
 
-    return loggings, nil
+		// Convert NullString to regular string
+		l.City = city.String
+		l.State = state.String
+		l.Country = country.String
+		l.Notes = notes.String
+		l.Latitude = latitude.String
+		l.Longitude = longitude.String
+		l.Distance = distance.String
+		l.Bearing = bearing.String
+		l.Sunrise = sunrise.String
+		l.Sunset = sunset.String
+
+		loggings = append(loggings, l)
+	}
+
+	if err = rows.Err(); err != nil {
+		return nil, fmt.Errorf("error iterating rows: %v", err)
+	}
+
+	return loggings, nil
 }
 
 func (a *App) AddLogging(callSign, frequency, city, state, country, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset string) error {
@@ -789,6 +808,8 @@ func (a *App) setupMenu() *menu.Menu {
 		// You can add refresh functionality here
 		runtime.EventsEmit(a.ctx, "refresh")
 	})
-	
+
 	return appMenu
 }
+
+

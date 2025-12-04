@@ -1,6 +1,7 @@
 <script>
   import { createEventDispatcher } from "svelte";
   import { GetConfig, SaveSettings } from "../../wailsjs/go/main/App.js";
+  import { main } from "../../wailsjs/go/models";
 
   const dispatch = createEventDispatcher();
 
@@ -9,6 +10,9 @@
     rigControl: {
       host: "localhost",
       port: 4532,
+      pollingInterval: 2000,
+      reconnectionAttempts: 5,
+      reconnectionInterval: 5000,
     },
     location: {
       description: "",
@@ -51,7 +55,9 @@
 
   async function saveSettings() {
     try {
-      await SaveSettings(settings);
+      // Convert the settings object to a Config instance to satisfy TypeScript requirements
+      const configInstance = new main.Config(settings);
+      await SaveSettings(configInstance);
       dispatch("closeSettings");
       if (onCloseSettings) {
         onCloseSettings();
@@ -177,15 +183,18 @@
               min="1"
               max="65535"
               on:input={(e) => {
-                let value = parseInt(e.target.value);
-                if (value < 1) {
-                  settings.rigControl.port = 1;
-                } else if (value > 65535) {
-                  settings.rigControl.port = 65535;
-                } else if (!isNaN(value)) {
-                  settings.rigControl.port = value;
-                } else if (e.target.value === "") {
-                  settings.rigControl.port = 1;
+                const target = e.target;
+                if (target instanceof HTMLInputElement) {
+                  let value = parseInt(target.value);
+                  if (value < 1) {
+                    settings.rigControl.port = 1;
+                  } else if (value > 65535) {
+                    settings.rigControl.port = 65535;
+                  } else if (!isNaN(value)) {
+                    settings.rigControl.port = value;
+                  } else if (target.value === "") {
+                    settings.rigControl.port = 1;
+                  }
                 }
               }}
               style="flex: 1; padding: 8px; box-sizing: border-box; appearance: textfield; -moz-appearance: textfield; font-size: 12pt;"

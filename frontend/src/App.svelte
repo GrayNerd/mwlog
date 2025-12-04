@@ -18,9 +18,11 @@
     AttemptReconnection,
     LoadFCCList,
     GetFCCDataPath,
-  } from "../wailsjs/go/main/App";
+ } from "../wailsjs/go/main/App";
+  import SettingsDialog from "./components/SettingsDialog.svelte";
 
   import { TabulatorFull as Tabulator } from "tabulator-tables";
+  import * as runtime from "../wailsjs/runtime/runtime.js";
 
   let table;
   let loading = false;
@@ -39,11 +41,16 @@
   let closestMWFrequency = 0;
   let isRigConnected = false;
   let rigStatusMessage = "Disconnected";
-  let rigAddress = "localhost:4532";
+ let rigAddress = "localhost:4532";
   let radioMode = "";
   let frequencyPollInterval;
   let reconnectionAttempts = 0;
-  const MAX_RECONNECTION_ATTEMPTS = 5;
+  let maxReconnectionAttempts = 5;
+  let pollingInterval = 2000;
+  let reconnectionInterval = 5000;
+
+  // Settings dialog state
+  let showSettings = false;
 
   // Country mapping for states/provinces
   const stateToCountry = {
@@ -817,7 +824,7 @@
       } else if (connectionEnabled && reconnectionAttempts === 0) {
         attemptReconnection();
       }
-    }, 2000);
+    }, pollingInterval);
   }
 
   async function testBackendConnection() {
@@ -924,9 +931,26 @@
 
     console.log("🚀 Starting application initialization...");
 
+    // Load settings first to get polling and reconnection intervals
+    try {
+      const config = await GetConfig();
+      if (config && config.rigControl) {
+        pollingInterval = config.rigControl.pollingInterval || 2000;
+        reconnectionInterval = config.rigControl.reconnectionInterval || 5000;
+        maxReconnectionAttempts = config.rigControl.reconnectionAttempts || 5;
+      }
+    } catch (err) {
+      console.error("Failed to load settings, using defaults:", err);
+    }
+
     await initTable();
     await initFrequencyTable();
     await initFCCTable();
+
+    // Listen for the showSettingsDialog event
+    runtime.EventsOn("showSettingsDialog", () => {
+      showSettings = true;
+    });
 
     setTimeout(async () => {
       if (autoUpdateEnabled) {
@@ -2493,7 +2517,7 @@
             {isRigConnected ? "📻 " : "❌ "}{rigStatusMessage}
             {#if !isRigConnected && reconnectionAttempts > 0}
               <div class="reconnection-info">
-                Reconnecting... ({reconnectionAttempts}/{MAX_RECONNECTION_ATTEMPTS})
+                Reconnecting... ({reconnectionAttempts}/{maxReconnectionAttempts})
               </div>
             {/if}
           {:else}
@@ -3845,4 +3869,37 @@
   .frequency-italics {
     font-style: italic !important;
   }
+  
+  /* Settings dialog styles */
+ .settings-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.7);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+  }
+  
+  .settings-dialog-container {
+    background: #16213e;
+    border: 2px solid #00d9ff;
+    border-radius: 10px;
+    padding: 20px;
+    min-width: 400px;
+    max-width: 600px;
+    max-height: 80vh;
+    overflow-y: auto;
+  }
 </style>
+
+{#if showSettings}
+  <div class="settings-overlay" on:click={() => showSettings = false}>
+    <div class="settings-dialog-container" on:click={e => e.stopPropagation()}>
+      <SettingsDialog onCloseSettings={() => showSettings = false} on:closeSettings={() => showSettings = false}/>
+    </div>
+  </div>
+{/if}

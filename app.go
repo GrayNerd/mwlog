@@ -34,18 +34,23 @@ type App struct {
 
 type Config struct {
 	RigControl struct {
-		Host string `json:"host"`
-		Port int    `json:"port"`
+		Host                 string `json:"host"`
+		Port                 int    `json:"port"`
+		PollingInterval      int    `json:"pollingInterval"`
+		ReconnectionAttempts int    `json:"reconnectionAttempts"`
+		ReconnectionInterval int    `json:"reconnectionInterval"`
 	} `json:"rigControl"`
 	Location struct {
-		Latitude  string `json:"latitude"`
-		Longitude string `json:"longitude"`
+		Description string `json:"description"`
+		Latitude    string `json:"latitude"`
+		Longitude   string `json:"longitude"`
 	} `json:"location"`
 	Propagation struct {
 		GreylineWidth int `json:"greylineWidth"`
 	} `json:"propagation"`
 	Equipment struct {
 		Receiver string `json:"receiver"`
+		Antenna  string `json:"antenna"`
 	} `json:"equipment"`
 }
 
@@ -98,49 +103,104 @@ type FCCStation struct {
 	Status     string  `json:"status"`
 }
 
-// Settings dialog and configuration
-type Settings struct {
-	RigControl struct {
-		Host string `json:"host"`
-		Port int    `json:"port"`
-	} `json:"rigControl"`
-	Location struct {
-		Latitude  string `json:"latitude"`
-		Longitude string `json:"longitude"`
-	} `json:"location"`
-	Propagation struct {
-		GreylineWidth int `json:"greylineWidth"`
-	} `json:"propagation"`
-	Equipment struct {
-		Receiver string `json:"receiver"`
-	} `json:"equipment"`
+func (a *App) LoadSettings() (Config, error) {
+	// Get the executable directory
+	exePath, err := os.Executable()
+	if err != nil {
+		return Config{}, fmt.Errorf("failed to get executable path: %v", err)
+	}
+	exeDir := filepath.Dir(exePath)
+
+	// Settings file path in the same directory as executable
+	settingsPath := filepath.Join(exeDir, "settings.json")
+
+	// Check if settings file exists
+	if _, err := os.Stat(settingsPath); os.IsNotExist(err) {
+		// Return default settings if file doesn't exist
+		s := Config{}
+		s.RigControl.Host = "localhost"
+		s.RigControl.Port = 4532
+		s.RigControl.PollingInterval = 2000
+		s.RigControl.ReconnectionAttempts = 5
+		s.RigControl.ReconnectionInterval = 5000
+		s.Location.Latitude = ""
+		s.Location.Longitude = ""
+		s.Location.Description = ""
+		s.Propagation.GreylineWidth = 1
+		s.Equipment.Receiver = "DefaultReceiver"
+		s.Equipment.Antenna = ""
+		return s, nil
+	}
+
+	// Read the settings file
+	data, err := os.ReadFile(settingsPath)
+	if err != nil {
+		return Config{}, fmt.Errorf("failed to read settings file: %v", err)
+	}
+
+	// Parse JSON data
+	var config Config
+	err = json.Unmarshal(data, &config)
+	if err != nil {
+		return Config{}, fmt.Errorf("failed to parse settings JSON: %v", err)
+	}
+
+	// Update the app config with loaded settings
+	a.config = config
+
+	return config, nil
 }
 
-func (a *App) LoadSettings() (Settings, error) {
-	// Return dummy/default settings for now
-	s := Settings{}
-	s.RigControl.Host = "localhost"
-	s.RigControl.Port = 4532
-	s.Location.Latitude = ""
-	s.Location.Longitude = ""
-	s.Propagation.GreylineWidth = 1
-	s.Equipment.Receiver = "DefaultReceiver"
-	return s, nil
-}
+func (a *App) SaveSettings(config Config) error {
+	// Get the executable directory
+	exePath, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("failed to get executable path: %v", err)
+	}
+	exeDir := filepath.Dir(exePath)
 
-func (a *App) SaveSettings(settings Settings) error {
-	// Return nil for now, similar to LoadSettings returning dummy data
+	// Settings file path in the same directory as executable
+	settingsPath := filepath.Join(exeDir, "settings.json")
+
+	// Convert to JSON
+	data, err := json.MarshalIndent(config, "", "  ")
+	if err != nil {
+		return fmt.Errorf("failed to marshal settings: %v", err)
+	}
+
+	// Write to file
+	err = os.WriteFile(settingsPath, data, 0644)
+	if err != nil {
+		return fmt.Errorf("failed to write settings file: %v", err)
+	}
+
+	// Update the app config with saved settings
+	a.config = config
+
+	// If rig address changed, update and test connection
+	newRigAddress := fmt.Sprintf("%s:%d", config.RigControl.Host, config.RigControl.Port)
+	if a.rigAddress != newRigAddress {
+		a.rigAddress = newRigAddress
+		// Test the new connection
+		go a.testInitialConnection()
+	}
+
 	return nil
+}
+
+func (a *App) GetConfig() Config {
+	// Return a copy of the current config
+	return a.config
 }
 
 func (a *App) ShowSettingsDialog() {
 	// Emit an event to open the settings dialog in the frontend
-	runtime.EventsEmit(a.ctx, "openSettingsDialog", nil)
+	runtime.EventsEmit(a.ctx, "showSettingsDialog", nil)
 }
 
 func NewApp() *App {
 	return &App{
-		rigAddress: "localhost:4532",
+		config: Config{}, // Initialize with empty config, will be populated on startup
 	}
 }
 
@@ -154,6 +214,29 @@ func (a *App) startup(ctx context.Context) {
 		panic(fmt.Sprintf("Failed to get executable path: %v", err))
 	}
 	exeDir := filepath.Dir(exePath)
+
+	// Load settings first - this will update a.config directly
+	_, err = a.LoadSettings()
+	if err != nil {
+		log.Printf("⚠️  Warning: Failed to load settings: %v", err)
+		// Use default settings if loading fails - these will be in a.config
+		a.config.RigControl.Host = "localhost"
+		a.config.RigControl.Port = 4532
+		a.config.RigControl.PollingInterval = 2000
+		a.config.RigControl.ReconnectionAttempts = 5
+		a.config.RigControl.ReconnectionInterval = 5000
+		a.config.Location.Latitude = ""
+		a.config.Location.Longitude = ""
+		a.config.Location.Description = ""
+		a.config.Propagation.GreylineWidth = 1
+		a.config.Equipment.Receiver = "DefaultReceiver"
+		a.config.Equipment.Antenna = ""
+	} else {
+		log.Printf("✅ Settings loaded successfully")
+	}
+
+	// Set the rig address from loaded settings
+	a.rigAddress = fmt.Sprintf("%s:%d", a.config.RigControl.Host, a.config.RigControl.Port)
 
 	// Database file path in the same directory as executable
 	dbPath := filepath.Join(exeDir, "radio_log.db")
@@ -210,7 +293,7 @@ CREATE TABLE IF NOT EXISTS loggings (
 	// Update database schema to ensure new columns exist
 	err = a.updateDatabaseSchema()
 	if err != nil {
-		log.Printf("⚠️  Warning: Failed to update database schema: %v", err)
+		log.Printf("⚠️ Warning: Failed to update database schema: %v", err)
 	} else {
 		log.Printf("✅ Database schema updated successfully")
 	}
@@ -225,13 +308,13 @@ CREATE TABLE IF NOT EXISTS loggings (
 		var tableExists bool
 		err = db.QueryRow(`
 			SELECT EXISTS (
-				SELECT 1 FROM sqlite_master 
+				SELECT 1 FROM sqlite_master
 				WHERE type='table' AND name='loggings'
 			)
 		`).Scan(&tableExists)
 
 		if err != nil {
-			fmt.Printf("⚠️  Warning: Could not verify table existence: %v\n", err)
+			fmt.Printf("⚠️ Warning: Could not verify table existence: %v\n", err)
 		} else if tableExists {
 			var count int
 			err = db.QueryRow("SELECT COUNT(*) FROM loggings").Scan(&count)
@@ -811,5 +894,3 @@ func (a *App) setupMenu() *menu.Menu {
 
 	return appMenu
 }
-
-

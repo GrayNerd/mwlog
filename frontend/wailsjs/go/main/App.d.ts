@@ -12,6 +12,8 @@ export function FindClosestMWFrequency():Promise<number>;
 
 export function GetAllLoggings():Promise<Array<main.Logging>>;
 
+export function GetConfig():Promise<main.Config>;
+
 export function GetCurrentDateTime():Promise<string>;
 
 export function GetCurrentFrequency():Promise<number>;
@@ -28,11 +30,11 @@ export function ImportFCCData():Promise<void>;
 
 export function LoadFCCList():Promise<Array<main.FCCStation>>;
 
-export function LoadSettings():Promise<main.Settings>;
+export function LoadSettings():Promise<main.Config>;
 
 export function SaveFCCList(arg1:Array<main.FCCStation>):Promise<void>;
 
-export function SaveSettings(arg1:main.Settings):Promise<void>;
+export function SaveSettings(arg1:main.Config):Promise<void>;
 
 export function SendCustomCommand(arg1:string):Promise<string>;
 

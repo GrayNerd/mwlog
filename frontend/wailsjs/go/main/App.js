@@ -22,6 +22,10 @@ export function GetAllLoggings() {
   return window['go']['main']['App']['GetAllLoggings']();
 }
 
+export function GetConfig() {
+  return window['go']['main']['App']['GetConfig']();
+}
+
 export function GetCurrentDateTime() {
   return window['go']['main']['App']['GetCurrentDateTime']();
 }

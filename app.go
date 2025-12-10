@@ -32,26 +32,34 @@ type App struct {
 	config      Config // Embedding the Config struct
 }
 
+type RigControlConfig struct {
+	Host                 string `json:"host"`
+	Port                 int    `json:"port"`
+	PollingInterval      int    `json:"pollingInterval"`
+	ReconnectionAttempts int    `json:"reconnectionAttempts"`
+	ReconnectionInterval int    `json:"reconnectionInterval"`
+}
+
+type LocationConfig struct {
+	Description string `json:"description"`
+	Latitude    string `json:"latitude"`
+	Longitude   string `json:"longitude"`
+}
+
+type PropagationConfig struct {
+	GreylineWidth int `json:"greylineWidth"`
+}
+
+type EquipmentConfig struct {
+	Receiver string `json:"receiver"`
+	Antenna  string `json:"antenna"`
+}
+
 type Config struct {
-	RigControl struct {
-		Host                 string `json:"host"`
-		Port                 int    `json:"port"`
-		PollingInterval      int    `json:"pollingInterval"`
-		ReconnectionAttempts int    `json:"reconnectionAttempts"`
-		ReconnectionInterval int    `json:"reconnectionInterval"`
-	} `json:"rigControl"`
-	Location struct {
-		Description string `json:"description"`
-		Latitude    string `json:"latitude"`
-		Longitude   string `json:"longitude"`
-	} `json:"location"`
-	Propagation struct {
-		GreylineWidth int `json:"greylineWidth"`
-	} `json:"propagation"`
-	Equipment struct {
-		Receiver string `json:"receiver"`
-		Antenna  string `json:"antenna"`
-	} `json:"equipment"`
+	RigControl  RigControlConfig  `json:"rigControl"`
+	Location    LocationConfig    `json:"location"`
+	Propagation PropagationConfig `json:"propagation"`
+	Equipment   EquipmentConfig   `json:"equipment"`
 }
 
 type Logging struct {

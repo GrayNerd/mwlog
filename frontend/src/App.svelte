@@ -6,21 +6,10 @@
     UpdateLogging,
     DeleteLogging,
     GetCurrentDateTime,
-    GetCurrentFrequency,
-    SetFrequency,
-    FindClosestMWFrequency,
-    GetRigStatus,
-    GetRigAddress,
-    SetRigAddress,
-    TestRigConnection,
-    GetMode,
-    SendCustomCommand,
-    AttemptReconnection,
-    LoadFCCList,
-    GetFCCDataPath,
-    GetConfig,
  } from "../wailsjs/go/main/App";
   import SettingsDialog from "./components/SettingsDialog.svelte";
+  import FCCList from "./components/FCCList.svelte";
+  import FreqList from "./components/FreqList.svelte";
 
   import { TabulatorFull as Tabulator } from "tabulator-tables";
   import * as runtime from "../wailsjs/runtime/runtime.js";
@@ -31,24 +20,10 @@
   let tableInitialized = false;
   let autoUpdateEnabled = true;
   let updateInterval;
-  let freqTable;
-  let selectedFrequency = null;
   let fccTable;
   let fccList = [];
   let fccTableInitialized = false;
-
-  // Hamlib integration state
-  let currentRadioFrequency = 0;
-  let closestMWFrequency = 0;
-  let isRigConnected = false;
-  let rigStatusMessage = "Disconnected";
- let rigAddress = "localhost:4532";
-  let radioMode = "";
-  let frequencyPollInterval;
-  let reconnectionAttempts = 0;
-  let maxReconnectionAttempts = 5;
-  let pollingInterval = 2000;
-  let reconnectionInterval = 5000;
+  let selectedFrequency = null;
 
   // Settings dialog state
   let showSettings = false;
@@ -151,7 +126,6 @@
 
   let sunriseTime = "N/A";
   let sunsetTime = "N/A";
-  let connectionEnabled = false;
 
   // Computed property for time validation
   $: isTimeValid = (() => {
@@ -211,72 +185,7 @@
   let frequencyInputTimeout;
   let selectedStationData = null;
 
-  $: if (selectedFrequency !== null && fccTable && fccTableInitialized) {
-    updateFCCListForFrequency(selectedFrequency);
-    updateFrequencyDisplay();
-  }
-
-  function updateFCCListForFrequency(frequency) {
-    if (!fccTable || !fccTableInitialized) {
-      console.log(
-        "FCC table not ready yet, skipping update for frequency:",
-        frequency
-      );
-      return;
-    }
-
-    console.log("Updating FCC list for frequency:", frequency);
-
-    // Ensure we have FCC data loaded
-    if (!fccList || fccList.length === 0) {
-      fccTable.setData([
-        {
-          station: "No FCC data available",
-          khz: "",
-          city: "",
-          state: "",
-          country: "",
-          dayPower: "",
-          nightPower: "",
-          distance: "",
-          bearing: "",
-          status: "Import FCC data first",
-        },
-      ]);
-      return;
-    }
-
-    const filteredFCC = fccList.filter((station) => {
-      if (!station.khz) return false;
-      // Parse the frequency string (remove leading spaces and convert to number)
-      const stationFreq = parseFloat(station.khz.trim());
-      return !isNaN(stationFreq) && stationFreq === frequency;
-    });
-
-    console.log("Filtered FCC stations:", filteredFCC.length);
-
-    fccTable.setData(filteredFCC);
-
-    if (filteredFCC.length === 0) {
-      fccTable.setData([
-        {
-          station: "No FCC stations found",
-          khz: frequency.toString(),
-          city: "",
-          state: "",
-          country: "",
-          dayPower: "",
-          nightPower: "",
-          distance: "",
-          bearing: "",
-          status: "No stations on this frequency",
-        },
-      ]);
-    }
-
-    // Update the frequency display in the FCC table header
-    updateFrequencyDisplay();
-  }
+  // Reactive statement for FCC list updates has been moved to FCCList component
 
   // Debug reactive statement to track selectedFrequency changes
   $: console.log(
@@ -287,29 +196,10 @@
   );
 
   function updateFrequencyDisplay() {
-    const frequencyDisplayElement = document.querySelector(
-      ".fcc-container .frequency-display"
-    );
-    const tableInfoElement = document.querySelector(
-      ".fcc-container .table-info"
-    );
-
-    console.log("Updating frequency display with:", selectedFrequency);
-
-    if (frequencyDisplayElement) {
-      frequencyDisplayElement.textContent = selectedFrequency
-        ? selectedFrequency + " kHz"
-        : "Select a frequency";
-    }
-
-    if (tableInfoElement) {
-      if (selectedFrequency) {
-        tableInfoElement.textContent = "";
-      } else {
-        tableInfoElement.textContent =
-          "Click a frequency in the left panel to see FCC stations";
-      }
-    }
+    // This function updates the FCC list display by triggering the reactive statement
+    // in the FCCList component when selectedFrequency changes
+    console.log("App: updateFrequencyDisplay called with selectedFrequency:", selectedFrequency);
+    // The FCCList component will automatically update when selectedFrequency prop changes
   }
 
   function validateFrequency() {
@@ -370,59 +260,7 @@
     }
   }
 
-  function handleFrequencyInput(event) {
-    const value = event.target.value;
-    console.log("Frequency input:", value);
 
-    if (value === "" || (value >= 530 && value <= 1700)) {
-      formData.frequency = value;
-
-      if (value && value.trim() !== "") {
-        const freq = parseFloat(value);
-        if (!isNaN(freq)) {
-          if (frequencyInputTimeout) {
-            clearTimeout(frequencyInputTimeout);
-          }
-
-          frequencyInputTimeout = setTimeout(() => {
-            console.log("Setting frequency from input:", freq);
-
-            if (formData.callSign) {
-              clearCallsignData();
-            }
-
-            selectedFrequency = freq;
-            updateFrequencySelection(freq);
-
-            if (fccTable && fccTableInitialized) {
-              updateFCCListForFrequency(freq);
-              updateFrequencyDisplay();
-            }
-          }, 800);
-        }
-      } else {
-        selectedFrequency = null;
-        clearFrequencySelection();
-        if (fccTable && fccTableInitialized) {
-          fccTable.setData([
-            {
-              station: "Select a frequency",
-              khz: "",
-              city: "",
-              state: "",
-              country: "",
-              dayPower: "",
-              nightPower: "",
-              distance: "",
-              bearing: "",
-              status: "Click a frequency to see stations",
-            },
-          ]);
-          updateFrequencyDisplay();
-        }
-      }
-    }
-  }
 
   function handleStateKeydown(event) {
     if (event.key === "Tab") {
@@ -475,19 +313,6 @@
     );
   }
 
-  function clearFrequencySelection() {
-    if (freqTable) {
-      const rows = freqTable.getRows();
-      rows.forEach((row) => {
-        row.getElement().classList.remove("frequency-selected");
-      });
-    }
-    selectedFrequency = null;
-
-    if (fccTable && fccTableInitialized) {
-      updateFrequencyDisplay();
-    }
-  }
 
   async function handleClearForm() {
     console.log("🔄 Clearing entry form only...");
@@ -612,221 +437,6 @@
     console.log("✅ Form reset to add mode (frequency selections preserved)");
   }
 
-  async function readRadioFrequency() {
-    if (!connectionEnabled) return;
-
-    try {
-      const freq = await GetCurrentFrequency();
-      currentRadioFrequency = Math.round(freq);
-      await findClosestFrequency();
-
-      try {
-        radioMode = await GetMode();
-      } catch (modeErr) {
-        radioMode = "Unknown";
-      }
-
-      if (!isRigConnected) {
-        console.log("✅ Radio reconnected successfully");
-        reconnectionAttempts = 0;
-      }
-      isRigConnected = true;
-      rigStatusMessage = `Connected ${currentRadioFrequency} kHz`;
-    } catch (error) {
-      console.error("Failed to read radio frequency:", error);
-      handleRadioDisconnection(error);
-    }
-  }
-
-  async function findClosestFrequency() {
-    try {
-      const freq = await FindClosestMWFrequency();
-      closestMWFrequency = freq;
-
-      if (freqTable) {
-        const rows = freqTable.getRows();
-        rows.forEach((row) => {
-          const rowFreq = row.getData().frequency;
-          if (rowFreq === closestMWFrequency) {
-            row.getElement().classList.add("frequency-selected");
-            selectedFrequency = rowFreq;
-          } else {
-            row.getElement().classList.remove("frequency-selected");
-          }
-        });
-      }
-    } catch (error) {
-      console.error("Failed to find closest frequency:", error);
-    }
-  }
-
-  async function setRadioFrequency(freq) {
-    try {
-      await SetFrequency(freq);
-      await readRadioFrequency();
-    } catch (error) {
-      console.error("Failed to set frequency:", error);
-      handleRadioDisconnection(error);
-    }
-  }
-
-  function handleRadioDisconnection(error) {
-    if (isRigConnected) {
-      console.log("📻 Radio disconnected:", error.message);
-      isRigConnected = false;
-      rigStatusMessage = `Disconnected - ${error.message}`;
-      radioMode = "";
-
-      attemptReconnection();
-    } else {
-      rigStatusMessage = `Disconnected - ${error.message}`;
-    }
-  }
-
-  async function attemptReconnection() {
-    if (reconnectionAttempts >= maxReconnectionAttempts) {
-      console.log("Max reconnection attempts reached, giving up");
-      rigStatusMessage = "Disconnected - Max reconnection attempts reached";
-      return;
-    }
-
-    reconnectionAttempts++;
-    console.log(
-      `Attempting reconnection (${reconnectionAttempts}/${maxReconnectionAttempts})...`
-    );
-
-    try {
-      const reconnected = await AttemptReconnection();
-      if (reconnected) {
-        console.log("✅ Successfully reconnected to radio");
-        isRigConnected = true;
-        reconnectionAttempts = 0;
-        await readRadioFrequency();
-      } else {
-        console.log(`❌ Reconnection attempt ${reconnectionAttempts} failed`);
-        const backoffTime = Math.min(
-          1000 * Math.pow(2, reconnectionAttempts),
-          30000
-        );
-        setTimeout(attemptReconnection, backoffTime);
-      }
-    } catch (err) {
-      console.log(
-        `❌ Reconnection attempt ${reconnectionAttempts} failed:`,
-        err
-      );
-      const backoffTime = Math.min(
-        1000 * Math.pow(2, reconnectionAttempts),
-        30000
-      );
-      setTimeout(attemptReconnection, backoffTime);
-    }
-  }
-
-  function toggleRigConnection() {
-    connectionEnabled = !connectionEnabled;
-
-    if (!connectionEnabled) {
-      isRigConnected = false;
-      rigStatusMessage = "Not Connected";
-
-      if (frequencyPollInterval) {
-        clearInterval(frequencyPollInterval);
-        frequencyPollInterval = null;
-      }
-
-      reconnectionAttempts = 0;
-
-      console.log("📻 Manual disconnect - connection disabled");
-    } else {
-      reconnectionAttempts = 0;
-      rigStatusMessage = "Connecting...";
-
-      startFrequencyPolling();
-      attemptReconnection();
-
-      console.log("📻 Manual connect - connection enabled");
-    }
-  }
-
-  async function checkRigStatus() {
-    if (!connectionEnabled) {
-      isRigConnected = false;
-      rigStatusMessage = "Not Connected";
-      return;
-    }
-
-    try {
-      const status = await GetRigStatus();
-      const address = await GetRigAddress();
-      rigAddress = address;
-
-      if (status) {
-        isRigConnected = true;
-        reconnectionAttempts = 0;
-        await readRadioFrequency();
-      } else {
-        isRigConnected = false;
-        rigStatusMessage = "Disconnected - rigctld not available";
-        attemptReconnection();
-      }
-    } catch (error) {
-      console.error("Failed to check rig status:", error);
-      isRigConnected = false;
-      rigStatusMessage = "Disconnected - rigctld not available";
-      attemptReconnection();
-    }
-  }
-
-  async function updateRigAddress() {
-    try {
-      await SetRigAddress(rigAddress);
-      reconnectionAttempts = 0;
-      await checkRigStatus();
-      error = null;
-    } catch (err) {
-      error = "Failed to connect to rigctld: " + err.message;
-      console.error("Failed to update rig address:", err);
-      handleRadioDisconnection(err);
-    }
-  }
-
-  async function testRigConnection() {
-    try {
-      const connected = await TestRigConnection();
-      if (connected) {
-        reconnectionAttempts = 0;
-        await checkRigStatus();
-        error = null;
-      } else {
-        error = "Failed to connect to rigctld";
-        handleRadioDisconnection(new Error("Test connection failed"));
-      }
-    } catch (err) {
-      error = "Failed to connect to rigctld: " + err.message;
-      handleRadioDisconnection(err);
-    }
-  }
-
-  async function manualReconnect() {
-    console.log("Manual reconnection requested");
-    reconnectionAttempts = 0;
-    await attemptReconnection();
-  }
-
-  function startFrequencyPolling() {
-    if (frequencyPollInterval) {
-      clearInterval(frequencyPollInterval);
-    }
-
-    frequencyPollInterval = setInterval(async () => {
-      if (isRigConnected && connectionEnabled) {
-        await readRadioFrequency();
-      } else if (connectionEnabled && reconnectionAttempts === 0) {
-        attemptReconnection();
-      }
-    }, pollingInterval);
-  }
 
   async function testBackendConnection() {
     try {
@@ -847,79 +457,7 @@
     }
   }
 
-  async function loadFCCData() {
-    try {
-      console.log("Loading FCC data...");
-
-      fccList = await LoadFCCList();
-      console.log("FCC data loaded:", fccList.length, "stations");
-
-      try {
-        const fccDataPath = await GetFCCDataPath();
-        console.log("FCC data path:", fccDataPath);
-      } catch (pathErr) {
-        console.log("Could not get FCC data path:", pathErr);
-      }
-
-      if (fccTable && fccTableInitialized) {
-        if (fccList.length > 0) {
-          if (selectedFrequency !== null) {
-            updateFCCListForFrequency(selectedFrequency);
-          } else {
-            fccTable.setData([
-              {
-                station: "Select a frequency",
-                khz: "",
-                city: "",
-                state: "",
-                country: "",
-                dayPower: "",
-                nightPower: "",
-                distance: "",
-                bearing: "",
-                status: "Click a frequency to see stations",
-              },
-            ]);
-          }
-        } else {
-          fccTable.setData([
-            {
-              station: "No FCC data available",
-              khz: "",
-              city: "",
-              state: "",
-              country: "",
-              dayPower: "",
-              nightPower: "",
-              distance: "",
-              bearing: "",
-              status: "Import FCC data from File menu",
-            },
-          ]);
-        }
-      }
-    } catch (err) {
-      console.error("Error loading FCC data:", err);
-      error = "Failed to load FCC data: " + err.message;
-
-      if (fccTable && fccTableInitialized) {
-        fccTable.setData([
-          {
-            station: "Error loading FCC data",
-            khz: "",
-            city: "",
-            state: "",
-            country: "",
-            dayPower: "",
-            nightPower: "",
-            distance: "",
-            bearing: "",
-            status: "Check console for details",
-          },
-        ]);
-      }
-    }
-  }
+  // loadFCCData() has been moved to FCCList component
 
   onMount(async () => {
     const backendConnected = await testBackendConnection();
@@ -932,21 +470,8 @@
 
     console.log("🚀 Starting application initialization...");
 
-    // Load settings first to get polling and reconnection intervals
-    try {
-      const config = await GetConfig();
-      if (config && config.rigControl) {
-        pollingInterval = config.rigControl.pollingInterval || 2000;
-        reconnectionInterval = config.rigControl.reconnectionInterval || 5000;
-        maxReconnectionAttempts = config.rigControl.reconnectionAttempts || 5;
-      }
-    } catch (err) {
-      console.error("Failed to load settings, using defaults:", err);
-    }
-
     await initTable();
-    await initFrequencyTable();
-    await initFCCTable();
+    // initFCCTable() has been moved to FCCList component
 
     // Listen for the showSettingsDialog event
     runtime.EventsOn("showSettingsDialog", () => {
@@ -957,8 +482,7 @@
       if (autoUpdateEnabled) {
         await loadCurrentDateTime();
       }
-      await checkRigStatus();
-      await loadFCCData();
+      // loadFCCData() is now handled by FCCList component
 
       updateFrequencyDisplay();
     }, 500);
@@ -1094,94 +618,7 @@
     updateDateTimeFields();
   }
 
-  async function initFrequencyTable() {
-    try {
-      const freqElement = document.getElementById("frequency-list");
-      if (!freqElement) {
-        throw new Error(
-          "Frequency list element #frequency-list not found in DOM"
-        );
-      }
 
-      console.log("Initializing frequency table...");
-
-      const freqData = mwFrequencies.map((freq) => ({
-        frequency: freq,
-        display: `${freq}`,
-      }));
-
-      freqTable = new Tabulator("#frequency-list", {
-        data: freqData,
-        layout: "fitColumns",
-        responsiveLayout: "hide",
-        rowHeight: 24,
-        height: "100%",
-        headerVisible: false,
-        columns: [
-          {
-            title: "",
-            field: "display",
-            width: 70,
-            minWidth: 70,
-            maxWidth: 70,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            vertAlign: "middle",
-            headerSort: false,
-            formatter: function (cell) {
-              const freq = cell.getData().frequency;
-              const isSelected = selectedFrequency === freq;
-              return `<div class="frequency-cell ${isSelected ? "frequency-selected" : ""}" 
-              style="display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;">${cell.getValue()}</div>`;
-            },
-          },
-        ],
-      });
-
-      freqTable.on("rowClick", function (e, row) {
-        console.log("Frequency table row clicked:", row.getData());
-        const freq = row.getData().frequency;
-        handleFrequencySelect(freq, row);
-      });
-
-      console.log("Frequency table initialized successfully");
-    } catch (err) {
-      console.error("Error initializing frequency table:", err);
-    }
-  }
-
-  function handleFrequencySelect(freq, row) {
-    console.log("Frequency selected:", freq);
-
-    if (formData.callSign) {
-      clearCallsignData();
-    }
-
-    formData.frequency = freq.toString();
-
-    selectedFrequency = freq;
-    updateFrequencySelection(freq);
-
-    if (fccTable && fccTableInitialized) {
-      updateFCCListForFrequency(freq);
-      updateFrequencyDisplay();
-    }
-
-    if (isRigConnected && connectionEnabled) {
-      setRadioFrequency(freq);
-    } else if (!connectionEnabled) {
-      console.log(
-        "Frequency selected but radio connection is manually disabled"
-      );
-    } else {
-      error = "Radio is disconnected - cannot set frequency";
-      attemptReconnection();
-    }
-
-    setTimeout(() => {
-      document.getElementById("callSign").focus();
-    }, 10);
-  }
 
   async function initTable() {
     try {
@@ -1430,278 +867,7 @@
     }
   }
 
-  async function initFCCTable() {
-    try {
-      const fccElement = document.getElementById("fcc-table");
-      if (!fccElement) {
-        throw new Error("FCC table element #fcc-table not found in DOM");
-      }
-
-      console.log("Initializing FCC table...");
-
-      const initialData = [
-        {
-          station: "Loading FCC data...",
-          khz: "",
-          city: "",
-          state: "",
-          country: "",
-          dayPower: "",
-          nightPower: "",
-          distance: "",
-          bearing: "",
-          latitude: 0,
-          longitude: 0,
-          status: "Please wait",
-        },
-      ];
-
-      fccTable = new Tabulator("#fcc-table", {
-        data: initialData,
-        layout: "fitColumns",
-        responsiveLayout: "hide",
-        rowHeight: 35,
-        height: "100%",
-        columnDefaults: {
-          resizable: false,
-        },
-        columns: [
-          {
-            title: "Station",
-            field: "station",
-            width: 90,
-            minWidth: 90,
-            maxWidth: 90,
-            headerHozAlign: "center",
-            hozAlign: "center",
-          },
-          {
-            title: "City",
-            field: "city",
-            widthGrow: 2,
-            minWidth: 140,
-            headerHozAlign: "center",
-            hozAlign: "left",
-          },
-          {
-            title: "State",
-            field: "state",
-            width: 70,
-            minWidth: 70,
-            maxWidth: 70,
-            headerHozAlign: "center",
-            hozAlign: "center",
-          },
-          {
-            title: "Country",
-            field: "country",
-            width: 120,
-            minWidth: 120,
-            maxWidth: 120,
-            headerHozAlign: "center",
-            hozAlign: "left",
-          },
-          {
-            title: "Day Pwr",
-            field: "dayPower",
-            width: 80,
-            minWidth: 80,
-            maxWidth: 80,
-            headerHozAlign: "center",
-            hozAlign: "center",
-          },
-          {
-            title: "Night Pwr",
-            field: "nightPower",
-            width: 80,
-            minWidth: 80,
-            maxWidth: 80,
-            headerHozAlign: "center",
-            hozAlign: "center",
-          },
-          {
-            title: "Latitude",
-            field: "latitude",
-            widthGrow: 1,
-            minWidth: 50,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            formatter: function (cell) {
-              const value = cell.getValue();
-              if (value && !isNaN(value)) {
-                return value.toFixed(4);
-              }
-              return value;
-            },
-          },
-          {
-            title: "Longitude",
-            field: "longitude",
-            widthGrow: 1,
-            minWidth: 50,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            formatter: function (cell) {
-              const value = cell.getValue();
-              if (value && !isNaN(value)) {
-                return value.toFixed(4);
-              }
-              return value;
-            },
-          },
-          {
-            title: "Distance",
-            field: "distance",
-            width: 90,
-            minWidth: 90,
-            maxWidth: 90,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            formatter: function (cell) {
-              const value = cell.getValue();
-              if (value && value > 0) {
-                return Math.round(value) + " km";
-              }
-              return value;
-            },
-          },
-          {
-            title: "Bearing",
-            field: "bearing",
-            width: 80,
-            minWidth: 80,
-            maxWidth: 80,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            formatter: function (cell) {
-              const value = cell.getValue();
-              if (value && value > 0) {
-                return Math.round(value) + "°";
-              }
-              return value;
-            },
-          },
-          {
-            title: "Status",
-            field: "status",
-            width: 100,
-            minWidth: 100,
-            maxWidth: 100,
-            headerHozAlign: "center",
-            hozAlign: "center",
-          },
-          {
-            title: "Actions",
-            field: "actions",
-            width: 70,
-            minWidth: 70,
-            maxWidth: 70,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            headerSort: false,
-            formatter: function () {
-              return '<button class="log-btn">Log</button>';
-            },
-            cellClick: function (e, cell) {
-              const target = e.target;
-              if (
-                target instanceof HTMLElement &&
-                target.classList.contains("log-btn")
-              ) {
-                const rowData = cell.getRow().getData();
-                handleLogStation(rowData);
-              }
-            },
-          },
-        ],
-      });
-
-      fccTable.on("tableBuilt", function () {
-        console.log("FCC table built successfully");
-        fccTableInitialized = true;
-        loadFCCDataAfterTableInit();
-      });
-
-      console.log("FCC table initialization started");
-    } catch (err) {
-      console.error("Error initializing FCC table:", err);
-      fccTableInitialized = false;
-    }
-  }
-
-  async function loadFCCDataAfterTableInit() {
-    try {
-      console.log("Loading FCC data after table initialization...");
-
-      fccList = await LoadFCCList();
-      console.log("FCC data loaded:", fccList.length, "stations");
-
-      try {
-        const fccDataPath = await GetFCCDataPath();
-        console.log("FCC data path:", fccDataPath);
-      } catch (pathErr) {
-        console.log("Could not get FCC data path:", pathErr);
-      }
-
-      if (fccTable && fccTableInitialized) {
-        if (fccList.length > 0) {
-          if (selectedFrequency !== null) {
-            updateFCCListForFrequency(selectedFrequency);
-          } else {
-            fccTable.setData([
-              {
-                station: "Select a frequency",
-                khz: "",
-                city: "",
-                state: "",
-                country: "",
-                dayPower: "",
-                nightPower: "",
-                distance: "",
-                bearing: "",
-                status: "Click a frequency to see stations",
-              },
-            ]);
-          }
-        } else {
-          fccTable.setData([
-            {
-              station: "No FCC data available",
-              khz: "",
-              city: "",
-              state: "",
-              country: "",
-              dayPower: "",
-              nightPower: "",
-              distance: "",
-              bearing: "",
-              status: "Import FCC data or place FCCData.json in app directory",
-            },
-          ]);
-        }
-      }
-    } catch (err) {
-      console.error("Error loading FCC data:", err);
-      error = "Failed to load FCC data: " + err.message;
-
-      if (fccTable && fccTableInitialized) {
-        fccTable.setData([
-          {
-            station: "Error loading FCC data",
-            khz: "",
-            city: "",
-            state: "",
-            country: "",
-            dayPower: "",
-            nightPower: "",
-            distance: "",
-            bearing: "",
-            status: "Check console for details",
-          },
-        ]);
-      }
-    }
-  }
+  // FCC table initialization has been moved to FCCList component
 
   function handleEmptyTable() {
     if (!table || !tableInitialized) {
@@ -2147,9 +1313,6 @@
     // Force update the FCC table with the preserved frequency
     if (fccTable && fccTableInitialized) {
       console.log("Updating FCC table with frequency:", selectedFrequency);
-      if (selectedFrequency) {
-        updateFCCListForFrequency(selectedFrequency);
-      }
       // Update display regardless
       updateFrequencyDisplay();
     }
@@ -2385,22 +1548,17 @@
   }
 
   function updateFrequencySelection(freq) {
-    console.log("Updating frequency selection:", freq);
-
-    if (freqTable) {
-      // DON'T clear frequency selection first - we want to keep the current selection
-      // clearFrequencySelection(); // REMOVE THIS LINE
-
-      const rows = freqTable.getRows();
-      const targetRow = rows.find((row) => row.getData().frequency === freq);
-      if (targetRow) {
-        targetRow.getElement().classList.add("frequency-selected");
-        console.log("Found and highlighted frequency row");
-      } else {
-        console.log("Frequency row not found for:", freq);
-      }
-    }
+    console.log("Updating frequency selection to:", freq);
+    selectedFrequency = freq;
+    // Additional logic if needed to update the frequency selection in other components
   }
+
+  function clearFrequencySelection() {
+    console.log("Clearing frequency selection");
+    selectedFrequency = null;
+    // Additional logic if needed to clear the frequency selection in other components
+  }
+
 
   let searchTimeout;
 
@@ -2442,6 +1600,28 @@
         selectedFrequency = freq;
         updateFrequencySelection(freq);
       }
+    }
+  }
+
+  function handleFrequencyInput(event) {
+    const value = event.target.value;
+    formData.frequency = value; // Store the value as entered
+    
+    // If the frequency field is not empty, update selectedFrequency
+    if (value && value.trim() !== "") {
+      const freq = parseFloat(value);
+      if (!isNaN(freq)) {
+        selectedFrequency = freq;
+        updateFrequencyDisplay();
+      }
+    } else {
+      // If the field is empty, clear the selection
+      selectedFrequency = null;
+    }
+    
+    // Clear callsign data when frequency is manually changed (to avoid conflicts)
+    if (formData.callSign) {
+      clearCallsignData();
     }
   }
 
@@ -2502,40 +1682,14 @@
   {/if}
 
   <div class="main-container">
-    <div class="frequency-panel">
-      <div class="rig-controls">
-        <div
-          class="rig-status {isRigConnected && connectionEnabled
-            ? 'connected'
-            : 'disconnected'}
-        {connectionEnabled ? 'enabled' : 'disabled'}"
-          on:click={toggleRigConnection}
-          on:keydown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleRigConnection()}
-          style="cursor: pointer;"
-          title={connectionEnabled ? "Click to disconnect" : "Click to connect"}
-        >
-          {#if connectionEnabled}
-            {isRigConnected ? "📻 " : "❌ "}{rigStatusMessage}
-            {#if !isRigConnected && reconnectionAttempts > 0}
-              <div class="reconnection-info">
-                Reconnecting... ({reconnectionAttempts}/{maxReconnectionAttempts})
-              </div>
-            {/if}
-          {:else}
-            ⚫ Not Connected
-          {/if}
-        </div>
-
-        <div class="rig-address-control">
-          {#if !isRigConnected && connectionEnabled && reconnectionAttempts === 0}
-            <button on:click={manualReconnect} class="small-btn reconnect-btn"
-              >Reconnect</button
-            >
-          {/if}
-        </div>
-      </div>
-      <div id="frequency-list" class="frequency-list"></div>
-    </div>
+    <FreqList
+      selectedFrequency={selectedFrequency}
+      on:frequencySelected={(e) => {
+        selectedFrequency = e.detail.frequency;
+        formData.frequency = e.detail.frequency.toString();
+        updateFrequencyDisplay();
+      }}
+    />
 
     <!-- Main Content Area - Right Side -->
     <div class="content-area">
@@ -2872,30 +2026,11 @@
       </div>
 
       <!-- FCC LIST CONTAINER - Below the form -->
-      <div class="fcc-container">
-        <div class="table-header">
-          <h3>
-            Stations on: <span class="frequency-display"
-              >{selectedFrequency
-                ? selectedFrequency + " kHz"
-                : "Select a frequency"}</span
-            >
-          </h3>
-          <div class="table-info">
-            {#if !selectedFrequency}
-              Click a frequency in the left panel to see FCC stations
-            {/if}
-          </div>
-        </div>
-        <div id="fcc-table" class="fcc-table">
-          {#if !fccTableInitialized}
-            <div class="loading">
-              <div>Loading FCC data...</div>
-              <div class="loading-details">Initializing FCC table</div>
-            </div>
-          {/if}
-        </div>
-      </div>
+      <FCCList
+        selectedFrequency={selectedFrequency}
+        fccList={fccList}
+        on:logStation={(e) => handleLogStation(e.detail)}
+      />
     </div>
   </div>
 </div>
@@ -2929,195 +2064,6 @@
     display: flex;
     gap: 10px;
     height: calc(100vh - 20px);
-  }
-
-  /* Frequency Panel */
-  .frequency-panel {
-    width: 90px;
-    min-width: 80px;
-    background: #16213e;
-    border-radius: 10px;
-    border: 2px solid #00d9ff;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-
-  .rig-controls {
-    padding: 8px;
-    background: #0f3460;
-    border-bottom: 1px solid #00d9ff;
-  }
-
-  .rig-status {
-    padding: 6px;
-    font-size: 0.5rem;
-    text-align: center;
-    border-radius: 4px;
-    margin-bottom: 6px;
-    font-weight: bold;
-  }
-
-  .rig-status.connected {
-    background: #1b5e20;
-    color: #a5d6a7;
-    border: 1px solid #4caf50;
-  }
-
-  .rig-status.disconnected {
-    background: #b71c1c;
-    color: #ffcdd2;
-    border: 1px solid #f44336;
-  }
-
-  .reconnection-info {
-    font-size: 0.4rem;
-    margin-top: 2px;
-    opacity: 0.8;
-    font-weight: normal;
-  }
-
-  .rig-address-control {
-    display: flex;
-    gap: 4px;
-    align-items: center;
-  }
-
-  .rig-status.connected.enabled {
-    background: #4caf50 !important;
-    font-size: 0.67rem;
-    color: #000 !important;
-    border: 1px solid #81c784 !important;
-  }
-
-  .rig-status.connected.enabled:hover {
-    background: #45a049 !important;
-    border: 1px solid #66bb6a !important;
-  }
-
-  .rig-status.disconnected.enabled {
-    background: #f44336 !important;
-    color: #ffebee !important;
-    border: 1px solid #ef9a9a !important;
-  }
-
-  .rig-status.disconnected.enabled:hover {
-    background: #e53935 !important;
-    border: 1px solid #e57373 !important;
-  }
-
-  .rig-status.disabled {
-    background: #d4bb1b !important;
-    color: #0c0d0c !important;
-    border: 1px solid #4caf50 !important;
-  }
-
-  .rig-status.disabled:hover {
-    background: #9e8a0c !important;
-    border: 1px solid #388e3c !important;
-  }
-
-  .small-btn {
-    padding: 3px 6px;
-    font-size: 0.6rem;
-    height: 22px;
-    white-space: nowrap;
-  }
-
-  .reconnect-btn {
-    background: #ff9800;
-    color: #1a1a2e;
-  }
-
-  .reconnect-btn:hover {
-    background: #f57c00;
-  }
-
-  .frequency-list {
-    flex: 1;
-    overflow: hidden;
-  }
-
-  /* Frequency Tabulator Styling */
-  :global(#frequency-list) {
-    background: transparent;
-    border: none;
-  }
-
-  :global(#frequency-list .tabulator) {
-    background: transparent;
-    border: none;
-    font-size: 11px;
-  }
-
-  :global(#frequency-list .tabulator-header) {
-    display: none !important;
-  }
-
-  :global(#frequency-list .tabulator-table) {
-    width: 100% !important;
-  }
-
-  :global(#frequency-list .tabulator-col) {
-    border-right: none;
-    background: transparent !important;
-    padding: 0 !important;
-    width: 70px !important;
-    min-width: 70px !important;
-    max-width: 70px !important;
-  }
-
-  :global(#frequency-list .tabulator-row) {
-    background: #16213e;
-    color: #eee;
-    border-bottom: 1px solid #0f3460;
-    cursor: pointer;
-    height: 24px !important;
-    min-height: 24px !important;
-    margin: 0 !important;
-    padding: 0 !important;
-  }
-
-  :global(#frequency-list .tabulator-row:hover) {
-    background: #1f2d4a !important;
-  }
-
-  :global(#frequency-list .tabulator-row.tabulator-row-even) {
-    background: #1a2540;
-  }
-
-  :global(#frequency-list .tabulator-row.frequency-selected) {
-    background: #0f3460 !important;
-    color: #00d9ff !important;
-    font-weight: bold;
-    border: 1px solid #00d9ff !important;
-    box-shadow: 0 0 5px rgba(0, 217, 255, 0.5);
-  }
-
-  :global(#frequency-list .frequency-cell.frequency-selected) {
-    background: #0f3460 !important;
-    color: #00d9ff !important;
-    font-weight: bold;
-  }
-
-  :global(#frequency-list .tabulator-cell) {
-    border-right: none;
-    padding: 0 !important;
-    text-align: center;
-    line-height: 24px !important;
-    height: 24px !important;
-    display: block !important;
-    width: 70px !important;
-  }
-
-  :global(#frequency-list .frequency-cell) {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    height: 24px !important;
-    width: 70px !important;
-    border-radius: 3px;
-    transition: all 0.2s ease;
   }
 
   /* Content Area */
@@ -3169,24 +2115,7 @@
     height: 200px;
   }
 
-  .fcc-container {
-    background: #16213e;
-    padding: 0px;
-    border-radius: 10px;
-    overflow: hidden;
-    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
-    border: 2px solid #00d9ff;
-    flex: 1 1 auto;
-    min-height: 200px;
-  }
-
-  .table-header {
-    padding: 10px 15px;
-    background: #0f3460;
-    border-bottom: 1px solid #00d9ff;
-  }
-
-  .fcc-container .table-header {
+    .table-header {
     padding: 10px 15px;
     background: #0f3460;
     border-bottom: 1px solid #00d9ff;
@@ -3214,12 +2143,6 @@
   .frequency-display {
     color: #4caf50;
     font-weight: bold;
-  }
-
-  .table-info {
-    font-size: 0.8rem;
-    color: #a0a0a0;
-    margin-top: 2px;
   }
 
   .logging-table {

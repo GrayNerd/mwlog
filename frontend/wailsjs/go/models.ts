@@ -1,14 +1,72 @@
 export namespace main {
 	
+	export class EquipmentConfig {
+	    receiver: string;
+	    antenna: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new EquipmentConfig(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.receiver = source["receiver"];
+	        this.antenna = source["antenna"];
+	    }
+	}
+	export class PropagationConfig {
+	    greylineWidth: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new PropagationConfig(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.greylineWidth = source["greylineWidth"];
+	    }
+	}
+	export class LocationConfig {
+	    description: string;
+	    latitude: string;
+	    longitude: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new LocationConfig(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.description = source["description"];
+	        this.latitude = source["latitude"];
+	        this.longitude = source["longitude"];
+	    }
+	}
+	export class RigControlConfig {
+	    host: string;
+	    port: number;
+	    pollingInterval: number;
+	    reconnectionAttempts: number;
+	    reconnectionInterval: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new RigControlConfig(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.host = source["host"];
+	        this.port = source["port"];
+	        this.pollingInterval = source["pollingInterval"];
+	        this.reconnectionAttempts = source["reconnectionAttempts"];
+	        this.reconnectionInterval = source["reconnectionInterval"];
+	    }
+	}
 	export class Config {
-	    // Go type: struct { Host string "json:\"host\""; Port int "json:\"port\""; PollingInterval int "json:\"pollingInterval\""; ReconnectionAttempts int "json:\"reconnectionAttempts\""; ReconnectionInterval int "json:\"reconnectionInterval\"" }
-	    rigControl: any;
-	    // Go type: struct { Description string "json:\"description\""; Latitude string "json:\"latitude\""; Longitude string "json:\"longitude\"" }
-	    location: any;
-	    // Go type: struct { GreylineWidth int "json:\"greylineWidth\"" }
-	    propagation: any;
-	    // Go type: struct { Receiver string "json:\"receiver\""; Antenna string "json:\"antenna\"" }
-	    equipment: any;
+	    rigControl: RigControlConfig;
+	    location: LocationConfig;
+	    propagation: PropagationConfig;
+	    equipment: EquipmentConfig;
 	
 	    static createFrom(source: any = {}) {
 	        return new Config(source);
@@ -16,10 +74,10 @@ export namespace main {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.rigControl = this.convertValues(source["rigControl"], Object);
-	        this.location = this.convertValues(source["location"], Object);
-	        this.propagation = this.convertValues(source["propagation"], Object);
-	        this.equipment = this.convertValues(source["equipment"], Object);
+	        this.rigControl = this.convertValues(source["rigControl"], RigControlConfig);
+	        this.location = this.convertValues(source["location"], LocationConfig);
+	        this.propagation = this.convertValues(source["propagation"], PropagationConfig);
+	        this.equipment = this.convertValues(source["equipment"], EquipmentConfig);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -40,6 +98,7 @@ export namespace main {
 		    return a;
 		}
 	}
+	
 	export class FCCStation {
 	    khz: string;
 	    country: string;
@@ -74,6 +133,7 @@ export namespace main {
 	        this.status = source["status"];
 	    }
 	}
+	
 	export class Logging {
 	    id: number;
 	    callSign: string;
@@ -114,6 +174,7 @@ export namespace main {
 	        this.sunset = source["sunset"];
 	    }
 	}
+	
 
 }
 

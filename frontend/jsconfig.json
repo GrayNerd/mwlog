@@ -17,9 +17,15 @@
      */
     "sourceMap": true,
     "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"],
+      "../wailsjs/*": ["./wailsjs/*"],
+      "wailsjs/*": ["./wailsjs/*"]
+    },
     /**
      * Typecheck JS in `.svelte` and `.js` files by default.
      * Disable this if you'd like to use dynamic types.
@@ -33,6 +39,8 @@
   "include": [
     "src/**/*.d.ts",
     "src/**/*.js",
-    "src/**/*.svelte"
+    "src/**/*.svelte",
+    "wailsjs/**/*.d.ts",
+    "wailsjs/**/*.js"
   ]
 }

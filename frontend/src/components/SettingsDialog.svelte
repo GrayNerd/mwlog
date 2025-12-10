@@ -73,110 +73,60 @@
   }
 </script>
 
-<div class="settings-dialog">
+<div class="settings-dialog" role="document">
   {#if loading}
     <div>Loading settings...</div>
-  {:else}
-    <div
-      style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;"
-    >
-      <h2>Settings</h2>
+ {:else}
+    <div class="settings-header">
+      <h2 id="settings-dialog-title">Settings</h2>
     </div>
 
     <!-- Tab Navigation -->
-    <div
-      class="tab-navigation"
-      style="display: flex; border-bottom: 1px solid #ddd; margin-bottom: 15px;"
-    >
+    <div class="tab-navigation">
       <button
         class="tab-button {activeTab === 'rigControl' ? 'active' : ''}"
         on:click={() => changeTab("rigControl")}
-        style="
-          padding: 10px 15px;
-          border: none;
-          background: {activeTab === 'rigControl' ? '#888' : '#f5f5f5'};
-          cursor: pointer;
-          border-radius: 4px 4px 0 0;
-          margin-right: 2px;
-          font-weight: bold;
-          font-size: 12pt;
-          color: black;
-        "
       >
         Rig Control
       </button>
       <button
         class="tab-button {activeTab === 'location' ? 'active' : ''}"
         on:click={() => changeTab("location")}
-        style="
-          padding: 10px 15px;
-          border: none;
-          background: {activeTab === 'location' ? '#888' : '#f5f5f5'};
-          cursor: pointer;
-          border-radius: 4px 4px 0 0;
-          margin-right: 2px;
-          font-weight: bold;
-          font-size: 12pt;
-          color: black;
-        "
       >
         Location
       </button>
       <button
         class="tab-button {activeTab === 'equipment' ? 'active' : ''}"
         on:click={() => changeTab("equipment")}
-        style="
-          padding: 10px 15px; 
-          border: none; 
-          background: {activeTab === 'equipment' ? '#888' : '#f5f5f5'}; 
-          cursor: pointer; 
-          border-radius: 4px 4px 0 0;
-          margin-right: 2px;
-          font-weight: bold;
-          font-size: 12pt;
-          color: black;
-        "
       >
         Equipment
       </button>
       <button
         class="tab-button {activeTab === 'propagation' ? 'active' : ''}"
         on:click={() => changeTab("propagation")}
-        style="
-          padding: 10px 15px;
-          border: none;
-          background: {activeTab === 'propagation' ? '#888' : '#f5f5f5'};
-          cursor: pointer;
-          border-radius: 4px 4px 0 0;
-          margin-right: 2px;
-          font-weight: bold;
-          font-size: 12pt;
-          color: black;
-        "
       >
         Propagation
       </button>
     </div>
 
-    <form
-      on:submit|preventDefault={saveSettings}
-      style="display: flex; flex-direction: column; gap: 15px;"
-    >
+    <form class="settings-form" on:submit|preventDefault={saveSettings}>
       <!-- Rig Control Tab -->
       {#if activeTab === "rigControl"}
-        <div style="display: flex; flex-direction: column; gap: 8px; min-height: 200px;">
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <label style="min-width: 80px;">Host:</label>
+        <div class="tab-content">
+          <div class="input-group">
+            <label for="host" class="input-label">Host:</label>
             <input
+              id="host"
               type="text"
               bind:value={settings.rigControl.host}
               placeholder="e.g., localhost"
-              style="flex: 1; padding: 8px; box-sizing: border-box; font-size: 12pt;"
+              class="input-field"
             />
           </div>
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <label style="min-width: 80px;">Port:</label>
+          <div class="input-group">
+            <label for="port" class="input-label">Port:</label>
             <input
+              id="port"
               type="number"
               bind:value={settings.rigControl.port}
               placeholder="e.g., 4532"
@@ -197,41 +147,44 @@
                   }
                 }
               }}
-              style="flex: 1; padding: 8px; box-sizing: border-box; appearance: textfield; -moz-appearance: textfield; font-size: 12pt;"
+              class="input-field appearance-textfield"
             />
           </div>
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <label style="min-width: 80px;">Polling Interval:</label>
+          <div class="input-group">
+            <label for="pollingInterval" class="input-label">Polling Interval:</label>
             <input
+              id="pollingInterval"
               type="number"
               bind:value={settings.rigControl.pollingInterval}
               placeholder="e.g., 2000"
               min="100"
               max="10000"
-              style="flex: 1; padding: 8px; box-sizing: border-box; font-size: 12pt;"
+              class="input-field appearance-textfield"
             />
             <span>ms</span>
           </div>
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <label style="min-width: 80px;">Reconnection Attempts:</label>
+          <div class="input-group">
+            <label for="reconnectionAttempts" class="input-label">Reconnection Attempts:</label>
             <input
+              id="reconnectionAttempts"
               type="number"
               bind:value={settings.rigControl.reconnectionAttempts}
               placeholder="e.g., 5"
               min="1"
               max="20"
-              style="flex: 1; padding: 8px; box-sizing: border-box; font-size: 12pt;"
+              class="input-field"
             />
           </div>
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <label style="min-width: 80px;">Reconnection Interval:</label>
+          <div class="input-group">
+            <label for="reconnectionInterval" class="input-label">Reconnection Interval:</label>
             <input
+              id="reconnectionInterval"
               type="number"
               bind:value={settings.rigControl.reconnectionInterval}
               placeholder="e.g., 5000"
               min="1000"
               max="60000"
-              style="flex: 1; padding: 8px; box-sizing: border-box; font-size: 12pt;"
+              class="input-field"
             />
             <span>ms</span>
           </div>
@@ -240,32 +193,35 @@
 
       <!-- Location Tab -->
       {#if activeTab === "location"}
-        <div style="display: flex; flex-direction: column; gap: 8px; min-height: 200px;">
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <label style="min-width: 80px;">Description:</label>
+        <div class="tab-content">
+          <div class="input-group">
+            <label for="description" class="input-label">Description:</label>
             <input
+              id="description"
               type="text"
               bind:value={settings.location.description}
               placeholder="e.g., Home station location"
-              style="flex: 1; padding: 8px; box-sizing: border-box; font-size: 12pt;"
+              class="input-field"
             />
           </div>
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <label style="min-width: 80px;">Latitude:</label>
+          <div class="input-group">
+            <label for="latitude" class="input-label">Latitude:</label>
             <input
+              id="latitude"
               type="text"
               bind:value={settings.location.latitude}
               placeholder="e.g., 45.4215"
-              style="flex: 1; padding: 8px; box-sizing: border-box; font-size: 12pt;"
+              class="input-field"
             />
           </div>
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <label style="min-width: 80px;">Longitude:</label>
+          <div class="input-group">
+            <label for="longitude" class="input-label">Longitude:</label>
             <input
+              id="longitude"
               type="text"
               bind:value={settings.location.longitude}
               placeholder="e.g., -75.6972"
-              style="flex: 1; padding: 8px; box-sizing: border-box; font-size: 12pt;"
+              class="input-field"
             />
           </div>
         </div>
@@ -273,23 +229,25 @@
 
       <!-- Equipment Tab -->
       {#if activeTab === "equipment"}
-        <div style="display: flex; flex-direction: column; gap: 8px; min-height: 200px;">
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <label style="min-width: 80px;">Receiver:</label>
+        <div class="tab-content">
+          <div class="input-group">
+            <label for="receiver" class="input-label">Receiver:</label>
             <input
+              id="receiver"
               type="text"
               bind:value={settings.equipment.receiver}
               placeholder="e.g., SDR Receiver"
-              style="flex: 1; padding: 8px; box-sizing: border-box; font-size: 12pt;"
+              class="input-field"
             />
           </div>
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <label style="min-width: 80px;">Antenna:</label>
+          <div class="input-group">
+            <label for="antenna" class="input-label">Antenna:</label>
             <input
+              id="antenna"
               type="text"
               bind:value={settings.equipment.antenna}
               placeholder="e.g., Dipole, Vertical, etc."
-              style="flex: 1; padding: 8px; box-sizing: border-box; font-size: 12pt;"
+              class="input-field"
             />
           </div>
         </div>
@@ -297,38 +255,111 @@
 
       <!-- Propagation Tab -->
       {#if activeTab === "propagation"}
-        <div style="display: flex; flex-direction: column; gap: 8px; min-height: 200px;">
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <label style="min-width: 80px;">Greyline Width:</label>
+        <div class="tab-content">
+          <div class="input-group">
+            <label for="greylineWidth" class="input-label">Greyline Width:</label>
             <input
+              id="greylineWidth"
               type="number"
               bind:value={settings.propagation.greylineWidth}
               min="1"
               max="10"
-              style="flex: 1; padding: 8px; box-sizing: border-box; font-size: 12pt;"
+              class="input-field"
             />
           </div>
         </div>
       {/if}
 
-      <div style="display: flex; gap: 10px; margin-top: 15px;">
-        <button
-          type="submit"
-          style="background: #4caf50; padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer;"
-          >Save Settings</button
-        >
-        <button
-          type="button"
-          on:click={closeSettings}
-          style="background: #f4436; padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer;"
-          >Cancel</button
-        >
+      <div class="button-group">
+        <button type="submit" class="save-button">Save Settings</button>
+        <button type="button" on:click={closeSettings} class="cancel-button">Cancel</button>
       </div>
     </form>
   {/if}
 </div>
 
 <style>
+  .settings-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+  }
+
+  .tab-navigation {
+    display: flex;
+    border-bottom: 1px solid #ddd;
+    margin-bottom: 15px;
+  }
+
+  .tab-button {
+    padding: 10px 15px;
+    border: none;
+    background: #f5f5f5;
+    cursor: pointer;
+    border-radius: 4px 4px 0 0;
+    margin-right: 2px;
+    font-weight: bold;
+    font-size: 12pt;
+    color: black;
+ }
+
+  .tab-button.active {
+    background: #888;
+  }
+
+  .settings-form {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+  }
+
+  .tab-content {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 200px;
+  }
+
+  .input-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .input-label {
+    min-width: 80px;
+  }
+
+  .input-field {
+    flex: 1;
+    padding: 8px;
+    box-sizing: border-box;
+    font-size: 12pt;
+  }
+
+  .button-group {
+    display: flex;
+    gap: 10px;
+    margin-top: 15px;
+  }
+
+  .save-button {
+    background: #4caf50;
+    padding: 8px 16px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+
+  .cancel-button {
+    background: #f44336;
+    padding: 8px 16px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+
   input[type="number"]::-webkit-outer-spin-button,
   input[type="number"]::-webkit-inner-spin-button {
     -webkit-appearance: none;
@@ -338,5 +369,10 @@
   input[type="number"] {
     -moz-appearance: textfield;
     appearance: textfield;
+  }
+
+  .input-field.appearance-textfield {
+    appearance: textfield;
+    -moz-appearance: textfield;
   }
 </style>

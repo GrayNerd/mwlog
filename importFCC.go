@@ -94,9 +94,7 @@ func parseFCCFile(filePath string) ([]CSVRow, error) {
 			continue
 		}
 		// Remove the first pipe character if it exists at the start of the line
-		if strings.HasPrefix(line, "|") {
-			line = line[1:]
-		}
+		line = strings.TrimPrefix(line, "|")
 		processedLines = append(processedLines, line)
 	}
 

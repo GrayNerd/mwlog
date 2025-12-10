@@ -18,6 +18,7 @@
     AttemptReconnection,
     LoadFCCList,
     GetFCCDataPath,
+    GetConfig,
  } from "../wailsjs/go/main/App";
   import SettingsDialog from "./components/SettingsDialog.svelte";
 
@@ -683,7 +684,7 @@
   }
 
   async function attemptReconnection() {
-    if (reconnectionAttempts >= MAX_RECONNECTION_ATTEMPTS) {
+    if (reconnectionAttempts >= maxReconnectionAttempts) {
       console.log("Max reconnection attempts reached, giving up");
       rigStatusMessage = "Disconnected - Max reconnection attempts reached";
       return;
@@ -691,7 +692,7 @@
 
     reconnectionAttempts++;
     console.log(
-      `Attempting reconnection (${reconnectionAttempts}/${MAX_RECONNECTION_ATTEMPTS})...`
+      `Attempting reconnection (${reconnectionAttempts}/${maxReconnectionAttempts})...`
     );
 
     try {
@@ -2509,7 +2510,7 @@
             : 'disconnected'}
         {connectionEnabled ? 'enabled' : 'disabled'}"
           on:click={toggleRigConnection}
-          on:keydown={toggleRigConnection}
+          on:keydown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleRigConnection()}
           style="cursor: pointer;"
           title={connectionEnabled ? "Click to disconnect" : "Click to connect"}
         >
@@ -3866,10 +3867,7 @@
     height: 100px;
   }
 
-  .frequency-italics {
-    font-style: italic !important;
-  }
-  
+
   /* Settings dialog styles */
  .settings-overlay {
     position: fixed;
@@ -3897,8 +3895,13 @@
 </style>
 
 {#if showSettings}
-  <div class="settings-overlay" on:click={() => showSettings = false}>
-    <div class="settings-dialog-container" on:click={e => e.stopPropagation()}>
+  <div class="settings-overlay" on:click={() => showSettings = false} on:keydown={(e) => e.key === 'Escape' && (showSettings = false)}>
+    <div class="settings-dialog-container" on:click={e => e.stopPropagation()} on:keydown={(e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        showSettings = false;
+      }
+    }} role="dialog" aria-modal="true" aria-labelledby="settings-dialog-title">
       <SettingsDialog onCloseSettings={() => showSettings = false} on:closeSettings={() => showSettings = false}/>
     </div>
   </div>

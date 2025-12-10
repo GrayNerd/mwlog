@@ -17,7 +17,7 @@ func main() {
 
 	// Create application with options
 	err := wails.Run(&options.App{
-		Title:  "AM Radio DX Logger",
+		Title:  "MW Log",
 		Width:  1200,
 		Height: 800,
 		Menu: app.setupMenu(),

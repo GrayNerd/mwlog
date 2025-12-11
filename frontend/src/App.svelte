@@ -10,13 +10,14 @@
   import SettingsDialog from "./components/SettingsDialog.svelte";
   import FCCList from "./components/FCCList.svelte";
   import FreqList from "./components/FreqList.svelte";
+  import LoggingList from "./components/LoggingList.svelte";
 
-  import { TabulatorFull as Tabulator } from "tabulator-tables";
+  // import { TabulatorFull as Tabulator } from "tabulator-tables";
   import * as runtime from "../wailsjs/runtime/runtime.js";
 
-  let table;
   let loading = false;
   let error = null;
+  let table;
   let tableInitialized = false;
   let autoUpdateEnabled = true;
   let updateInterval;
@@ -24,6 +25,9 @@
   let fccList = [];
   let fccTableInitialized = false;
   let selectedFrequency = null;
+
+  // Reference to LoggingList component instance
+  let loggingListRef = null;
 
   // Settings dialog state
   let showSettings = false;
@@ -128,7 +132,7 @@
   let sunsetTime = "N/A";
 
   // Computed property for time validation
-  $: isTimeValid = (() => {
+ $: isTimeValid = (() => {
     if (!formData.timeUTC) return false;
     if (!/^\d{4}$/.test(formData.timeUTC)) return false;
 
@@ -145,44 +149,33 @@
     );
   })();
 
-  // Filter loggings when callsign or frequency changes
-  $: {
-    if (formData.callSign && formData.callSign.trim() !== "") {
-      const callSignUpper = formData.callSign.toUpperCase().trim();
-      filteredLoggings = allLoggings.filter(
-        (log) => log.callSign.toUpperCase() === callSignUpper
-      );
-      handleCallsignSearch();
-    } else if (formData.frequency && formData.frequency.trim() !== "") {
-      const freq = parseFloat(formData.frequency);
-      if (!isNaN(freq)) {
-        filteredLoggings = allLoggings.filter(
-          (log) => parseFloat(log.frequency) === freq
-        );
-      } else {
-        filteredLoggings = [...allLoggings].sort((a, b) => {
-          const dateCompare = b.dateHeard.localeCompare(a.dateHeard);
-          if (dateCompare !== 0) return dateCompare;
-          return b.timeHeard.localeCompare(a.timeHeard);
-        });
-      }
-    } else {
-      filteredLoggings = [...allLoggings].sort((a, b) => {
-        const dateCompare = b.dateHeard.localeCompare(a.dateHeard);
-        if (dateCompare !== 0) return dateCompare;
-        return b.timeHeard.localeCompare(a.timeHeard);
-      });
-    }
+ // Update the table when filteredLoggings changes
+$: {
+   if (formData.callSign && formData.callSign.trim() !== "") {
+     // Refresh the logging list with all loggings, allowing it to filter by callsign
+     if (loggingListRef && typeof loggingListRef.refreshTable === 'function') {
+       GetAllLoggings().then(allLoggings => {
+         loggingListRef.refreshTable(allLoggings);
+       });
+     }
+   } else if (selectedFrequency || (formData.frequency && formData.frequency.trim() !== "")) {
+     // Refresh the logging list with all loggings, allowing it to filter by frequency
+     if (loggingListRef && typeof loggingListRef.refreshTable === 'function') {
+       GetAllLoggings().then(allLoggings => {
+         loggingListRef.refreshTable(allLoggings);
+       });
+     }
+   } else {
+     // Refresh the logging list with all loggings, showing all data
+     if (loggingListRef && typeof loggingListRef.refreshTable === 'function') {
+       GetAllLoggings().then(allLoggings => {
+         loggingListRef.refreshTable(allLoggings);
+       });
+     }
+   }
+ }
 
-    if (table && tableInitialized && filteredLoggings.length > 0) {
-      table.setData(filteredLoggings);
-      enableActionsColumn();
-    } else if (table && tableInitialized && filteredLoggings.length === 0) {
-      showEmptyTableState();
-    }
-  }
 
-  let frequencyInputTimeout;
   let selectedStationData = null;
 
   // Reactive statement for FCC list updates has been moved to FCCList component
@@ -260,8 +253,6 @@
     }
   }
 
-
-
   function handleStateKeydown(event) {
     if (event.key === "Tab") {
       event.preventDefault();
@@ -312,7 +303,6 @@
       "✅ Callsign and related data cleared - kept date, time, and frequency"
     );
   }
-
 
   async function handleClearForm() {
     console.log("🔄 Clearing entry form only...");
@@ -372,6 +362,12 @@
       const minutes = String(now.getUTCMinutes()).padStart(2, "0");
       formData.timeUTC = `${hours}${minutes}`;
       updateDateTimeFields();
+    }
+
+    // After clearing the form, refresh the logging list to filter by the selected frequency
+    if (loggingListRef && typeof loggingListRef.refreshTable === 'function') {
+      const allLoggings = await GetAllLoggings();
+      await loggingListRef.refreshTable(allLoggings);
     }
 
     console.log(
@@ -437,7 +433,6 @@
     console.log("✅ Form reset to add mode (frequency selections preserved)");
   }
 
-
   async function testBackendConnection() {
     try {
       console.log("Testing backend connection...");
@@ -457,8 +452,6 @@
     }
   }
 
-  // loadFCCData() has been moved to FCCList component
-
   onMount(async () => {
     const backendConnected = await testBackendConnection();
 
@@ -469,10 +462,7 @@
     }
 
     console.log("🚀 Starting application initialization...");
-
-    await initTable();
-    // initFCCTable() has been moved to FCCList component
-
+    
     // Listen for the showSettingsDialog event
     runtime.EventsOn("showSettingsDialog", () => {
       showSettings = true;
@@ -482,8 +472,6 @@
       if (autoUpdateEnabled) {
         await loadCurrentDateTime();
       }
-      // loadFCCData() is now handled by FCCList component
-
       updateFrequencyDisplay();
     }, 500);
   });
@@ -618,304 +606,6 @@
     updateDateTimeFields();
   }
 
-
-
-  async function initTable() {
-    try {
-      console.log("Initializing main table...");
-
-      const tableElement = document.getElementById("logging-table");
-      if (!tableElement) {
-        console.error("Table element #logging-table not found in DOM");
-        throw new Error("Table element #logging-table not found in DOM");
-      }
-
-      console.log("Table element found, initializing Tabulator...");
-
-      table = new Tabulator("#logging-table", {
-        data: [],
-        layout: "fitColumns",
-        responsiveLayout: "hide",
-        rowHeight: 35,
-        height: "100%",
-        columnDefaults: {
-          resizable: false,
-        },
-        columns: [
-          {
-            title: "Date",
-            field: "dateHeard",
-            width: 100,
-            minWidth: 100,
-            maxWidth: 100,
-            headerHozAlign: "center",
-            hozAlign: "center",
-          },
-          {
-            title: "Time",
-            field: "timeHeard",
-            width: 80,
-            minWidth: 80,
-            maxWidth: 80,
-            headerHozAlign: "center",
-            hozAlign: "center",
-          },
-          {
-            title: "Freq",
-            field: "frequency",
-            width: 80,
-            minWidth: 80,
-            maxWidth: 80,
-            headerHozAlign: "center",
-            hozAlign: "center",
-          },
-          {
-            title: "Callsign",
-            field: "callSign",
-            width: 90,
-            minWidth: 90,
-            maxWidth: 90,
-            headerHozAlign: "center",
-            hozAlign: "center",
-          },
-          {
-            title: "City",
-            field: "city",
-            width: 120,
-            minWidth: 120,
-            maxWidth: 120,
-            headerHozAlign: "center",
-            hozAlign: "left",
-          },
-          {
-            title: "State",
-            field: "state",
-            width: 70,
-            minWidth: 70,
-            maxWidth: 70,
-            headerHozAlign: "center",
-            hozAlign: "center",
-          },
-          {
-            title: "Country",
-            field: "country",
-            width: 120,
-            minWidth: 120,
-            maxWidth: 120,
-            headerHozAlign: "center",
-            hozAlign: "left",
-          },
-          {
-            title: "Latitude",
-            field: "latitude",
-            width: 100,
-            minWidth: 100,
-            maxWidth: 100,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            visible: false,
-          },
-          {
-            title: "Longitude",
-            field: "longitude",
-            width: 100,
-            minWidth: 100,
-            maxWidth: 100,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            visible: false,
-          },
-          {
-            title: "Distance",
-            field: "distance",
-            width: 90,
-            minWidth: 90,
-            maxWidth: 90,
-            headerHozAlign: "center",
-            hozAlign: "center",
-          },
-          {
-            title: "Bearing",
-            field: "bearing",
-            width: 80,
-            minWidth: 80,
-            maxWidth: 80,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            visible: false,
-          },
-          {
-            title: "Sunrise",
-            field: "sunrise",
-            width: 80,
-            minWidth: 80,
-            maxWidth: 80,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            visible: false,
-          },
-          {
-            title: "Sunset",
-            field: "sunset",
-            width: 80,
-            minWidth: 80,
-            maxWidth: 80,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            visible: false,
-          },
-          {
-            title: "Notes",
-            field: "notes",
-            widthGrow: 1,
-            minWidth: 100,
-            headerHozAlign: "center",
-            hozAlign: "left",
-            headerSort: false,
-          },
-          {
-            title: "Actions",
-            field: "actions",
-            width: 120,
-            minWidth: 120,
-            maxWidth: 120,
-            resizable: false,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            headerSort: false,
-            formatter: function (cell, formatterParams, onRendered) {
-              const data = cell.getRow().getData();
-              if (
-                data.callSign === "No loggings found" ||
-                data.callSign === "No loggings yet"
-              ) {
-                return '<div style="color: #666; font-style: italic;">N/A</div>';
-              }
-              return (
-                '<button class="edit-btn" data-id="' +
-                data.id +
-                '">Edit</button><button class="delete-btn" data-id="' +
-                data.id +
-                '">Delete</button>'
-              );
-            },
-            cellClick: (e, cell) => {
-              e.stopPropagation();
-
-              const row = cell.getRow();
-              const data = row.getData();
-
-              if (
-                data.callSign === "No loggings found" ||
-                data.callSign === "No loggings yet"
-              ) {
-                return;
-              }
-              if (
-                e.target instanceof HTMLElement &&
-                e.target.classList.contains("delete-btn")
-              ) {
-                e.stopImmediatePropagation();
-                const id = parseInt(e.target.getAttribute("data-id"));
-                handleDelete(id);
-              } else if (
-                e.target instanceof HTMLElement &&
-                e.target.classList.contains("edit-btn")
-              ) {
-                e.stopImmediatePropagation();
-                handleEdit(data);
-              }
-            },
-          },
-        ],
-      });
-
-      table.on("tableBuilt", function () {
-        console.log("✅ Table built successfully");
-        tableInitialized = true;
-
-        setTimeout(() => {
-          table.redraw(true);
-          resetTableColumns();
-        }, 100);
-
-        setTimeout(async () => {
-          console.log("Loading data into table...");
-          await refreshTable();
-        }, 100);
-      });
-    } catch (err) {
-      console.error("❌ Error initializing table:", err);
-      error = "Error initializing table: " + (err.message || "Unknown error");
-      tableInitialized = false;
-    }
-  }
-
-  function resetTableColumns() {
-    if (!table || !tableInitialized) return;
-
-    try {
-      console.log("🔄 Resetting table columns...");
-
-      enableActionsColumn();
-
-      setTimeout(() => {
-        table.redraw(true);
-      }, 50);
-    } catch (err) {
-      console.error("❌ Error resetting table columns:", err);
-    }
-  }
-
-  // FCC table initialization has been moved to FCCList component
-
-  function handleEmptyTable() {
-    if (!table || !tableInitialized) {
-      console.warn("⚠️ Cannot handle empty table - table not initialized");
-      return;
-    }
-
-    try {
-      console.log("📭 Handling empty table state");
-
-      const emptyData = [
-        {
-          callSign: "No loggings found",
-          frequency: "",
-          city: "",
-          state: "",
-          country: "",
-          dateHeard: "",
-          timeHeard: "",
-          latitude: "",
-          longitude: "",
-          distance: "",
-          bearing: "",
-          sunrise: "",
-          sunset: "",
-          notes: formData.callSign
-            ? `No previous loggings for callsign: ${formData.callSign.toUpperCase()}`
-            : "Add your first logging using the form below!",
-        },
-      ];
-
-      table.setData(emptyData);
-
-      const actionsColumn = table.getColumn("actions");
-      if (actionsColumn) {
-        actionsColumn.updateDefinition({
-          formatter: () =>
-            '<button class="edit-btn" disabled>Edit</button><button class="delete-btn" disabled>Delete</button>',
-          cellClick: () => {},
-        });
-      }
-
-      console.log("✅ Empty table state applied with Actions column");
-    } catch (err) {
-      console.error("❌ Error handling empty table:", err);
-    }
-  }
-
   function showEmptyTableState() {
     if (!table || !tableInitialized) {
       console.warn("⚠️ Cannot show empty table state - table not initialized");
@@ -959,55 +649,6 @@
       console.log("✅ Empty table state shown");
     } catch (err) {
       console.error("❌ Error showing empty table state:", err);
-    }
-  }
-
-  function enableActionsColumn() {
-    if (!table || !tableInitialized) return;
-
-    try {
-      console.log("🔧 Enabling Actions column...");
-
-      const actionsColumn = table.getColumn("actions");
-      if (actionsColumn) {
-        actionsColumn.updateDefinition({
-          formatter: function (cell, formatterParams, onRendered) {
-            const data = cell.getRow().getData();
-            if (
-              data.callSign === "No loggings found" ||
-              data.callSign === "No loggings yet"
-            ) {
-              return '<div style="color: #666; font-style: italic;">N/A</div>';
-            }
-            return '<button class="edit-btn">Edit</button><button class="delete-btn">Delete</button>';
-          },
-          cellClick: function (e, cell) {
-            const row = cell.getRow();
-            const data = row.getData();
-
-            if (
-              data.callSign === "No loggings found" ||
-              data.callSign === "No loggings yet"
-            ) {
-              return;
-            }
-
-            if (e.target.classList?.contains("delete-btn")) {
-              if (confirm("Delete this logging?")) {
-                handleDelete(data.id);
-              }
-            } else if (e.target.classList?.contains("edit-btn")) {
-              handleEdit(data);
-            }
-          },
-        });
-
-        table.emptyState = false;
-
-        console.log("✅ Actions column enabled");
-      }
-    } catch (err) {
-      console.error("❌ Error enabling Actions column:", err);
     }
   }
 
@@ -1082,8 +723,12 @@
       console.log("Save result:", result);
 
       await resetFormAfterSubmit();
-
-      await refreshTable();
+      
+      // Call refreshTable on the LoggingList component instance
+      if (loggingListRef && typeof loggingListRef.refreshTable === 'function') {
+        const allLoggings = await GetAllLoggings();
+        await loggingListRef.refreshTable(allLoggings);
+      }
 
       console.log("✅ Successfully saved logging and refreshed table");
     } catch (err) {
@@ -1166,104 +811,12 @@
   async function handleDelete(id) {
     try {
       await DeleteLogging(id);
-      await refreshTable();
+      if (loggingListRef && typeof loggingListRef.refreshTable === 'function') {
+        const allLoggings = await GetAllLoggings();
+        await loggingListRef.refreshTable(allLoggings);
+      }
     } catch (err) {
       error = "Error deleting logging: " + err.message;
-    }
-  }
-
-  async function refreshTable() {
-    try {
-      console.log("🔄 Refreshing table data...");
-
-      if (!tableInitialized) {
-        console.warn("⚠️ Table not initialized yet, skipping refresh");
-        return;
-      }
-
-      if (typeof GetAllLoggings !== "function") {
-        console.error("❌ GetAllLoggings is not a function");
-        throw new Error("GetAllLoggings is not available");
-      }
-
-      console.log("📡 Calling GetAllLoggings...");
-      const data = await GetAllLoggings();
-      console.log("📦 Data received:", data);
-
-      if (!data) {
-        console.warn("⚠️ GetAllLoggings returned null or undefined");
-        allLoggings = [];
-      } else if (!Array.isArray(data)) {
-        console.warn("⚠️ GetAllLoggings returned non-array data:", typeof data);
-        allLoggings = [];
-      } else {
-        allLoggings = data;
-        console.log(`✅ Loaded ${allLoggings.length} loggings from database`);
-      }
-
-      if (formData.callSign && formData.callSign.trim() !== "") {
-        const callSignUpper = formData.callSign.toUpperCase().trim();
-        filteredLoggings = allLoggings.filter(
-          (log) => log.callSign.toUpperCase() === callSignUpper
-        );
-        console.log(
-          `🔍 Filtered to ${filteredLoggings.length} loggings for callsign: ${callSignUpper}`
-        );
-      } else {
-        filteredLoggings = [...allLoggings].sort((a, b) => {
-          const dateCompare = b.dateHeard.localeCompare(a.dateHeard);
-          if (dateCompare !== 0) return dateCompare;
-          return b.timeHeard.localeCompare(a.timeHeard);
-        });
-        console.log(
-          `👁️ Showing all ${filteredLoggings.length} loggings (no filter)`
-        );
-      }
-
-      if (table && tableInitialized) {
-        console.log("📊 Setting data to table...");
-
-        table.clearData();
-
-        table.setData(filteredLoggings);
-
-        resetTableColumns();
-
-        if (filteredLoggings.length === 0) {
-          console.log("📭 No data found, showing empty state");
-          showEmptyTableState();
-        } else {
-          console.log(
-            `✅ Table updated with ${filteredLoggings.length} records`
-          );
-          enableActionsColumn();
-        }
-
-        setTimeout(() => {
-          table.redraw(true);
-        }, 50);
-      } else {
-        console.warn("⚠️ Table not ready for data update");
-      }
-    } catch (err) {
-      console.error("❌ Error refreshing table:", err);
-      error = "Error refreshing table: " + (err.message || "Unknown error");
-
-      if (table && tableInitialized) {
-        table.setData([
-          {
-            callSign: "Error loading data",
-            frequency: "",
-            city: "",
-            state: "",
-            country: "",
-            dateHeard: "",
-            timeHeard: "",
-            notes: err.message || "Unknown error occurred",
-          },
-        ]);
-        resetTableColumns();
-      }
     }
   }
 
@@ -1442,40 +995,6 @@
     return `${String(hours).padStart(2, "0")}${String(minutes).padStart(2, "0")}`;
   }
 
-  function calculateSimpleSolarTime(date, latitude, isSunrise = true) {
-    const start = new Date(date.getFullYear(), 0, 0);
-    const diff = date.getTime() - start.getTime();
-    const oneDay = 1000 * 60 * 60 * 24;
-    const dayOfYear = Math.floor(diff / oneDay);
-
-    const B = (2 * Math.PI * (dayOfYear - 81)) / 365;
-    const equationOfTime =
-      9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
-
-    const solarNoon = 12 + equationOfTime / 60;
-
-    const latRad = (latitude * Math.PI) / 180;
-    const declination =
-      0.4093 * Math.sin((2 * Math.PI * (dayOfYear - 81)) / 368);
-    const hourAngle = Math.acos(-Math.tan(latRad) * Math.tan(declination));
-    const dayLength = (24 * hourAngle) / Math.PI;
-
-    let solarTimeHours;
-    if (isSunrise) {
-      solarTimeHours = solarNoon - dayLength / 2;
-    } else {
-      solarTimeHours = solarNoon + dayLength / 2;
-    }
-
-    solarTimeHours = solarTimeHours % 24;
-    if (solarTimeHours < 0) solarTimeHours += 24;
-
-    const hours = Math.floor(solarTimeHours);
-    const minutes = Math.floor((solarTimeHours - hours) * 60);
-
-    return `${String(hours).padStart(2, "0")}${String(minutes).padStart(2, "0")}`;
-  }
-
   $: if (formData.dateUTC && selectedStationData) {
     calculateSunrise();
     calculateSunset();
@@ -1528,7 +1047,6 @@
         const freq = parseFloat(matchingStation.khz.trim());
         if (!isNaN(freq)) {
           // DON'T update selectedFrequency here - we want to preserve the current selection
-          // selectedFrequency = freq; // REMOVE THIS LINE
           updateFrequencySelection(freq);
         }
       }
@@ -1558,7 +1076,6 @@
     selectedFrequency = null;
     // Additional logic if needed to clear the frequency selection in other components
   }
-
 
   let searchTimeout;
 
@@ -1693,32 +1210,22 @@
 
     <!-- Main Content Area - Right Side -->
     <div class="content-area">
-      <!-- TABLE CONTAINER - Now above the form -->
-      <div class="table-container">
-        <div class="table-header">
-          <h3>
-            {#if formData.callSign && formData.callSign.trim() !== ""}
-              Loggings for: <span class="callsign-filter"
-                >{formData.callSign.toUpperCase()}</span
-              >
-            {:else if formData.frequency && formData.frequency.trim() !== ""}
-              Loggings for: <span class="frequency-display"
-                >{formData.frequency} kHz</span
-              >
-            {:else}
-              All Loggings
-            {/if}
-          </h3>
-        </div>
-        <div id="logging-table" class="logging-table">
-          {#if !tableInitialized}
-            <div class="loading">
-              <div>Loading logging data...</div>
-              <div class="loading-details">Initializing table</div>
-            </div>
-          {/if}
-        </div>
-      </div>
+      <!-- LOGGING LIST - Now above the form -->
+      <LoggingList
+        {formData}
+        {selectedFrequency}
+        bind:this={loggingListRef}
+        on:tableInitialized={(e) => {
+          // Don't set the global table variable since it's managed in LoggingList
+          tableInitialized = e.detail.tableInitialized;
+        }}
+        on:tableRef={(e) => {
+          // Receive the table reference from LoggingList component
+          table = e.detail.tableRef;
+        }}
+        on:editLogging={(e) => handleEdit(e.detail)}
+        on:deleteLogging={(e) => handleDelete(e.detail.id)}
+      />
 
       <!-- FORM CONTAINER - Now below the table -->
       <div class="form-container">
@@ -2076,23 +1583,6 @@
     height: 100%;
   }
 
-  .error-message {
-    background: #f44336;
-    color: white;
-    padding: 12px 15px;
-    border-radius: 6px;
-    margin-bottom: 20px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    cursor: pointer;
-    transition: background 0.3s;
-    border: none;
-    width: 100%;
-    text-align: left;
-    font-family: inherit;
-    font-size: inherit;
-  }
 
   .error-message:hover {
     background: #da190b;
@@ -2101,53 +1591,6 @@
   .close-btn {
     font-size: 1.2rem;
     font-weight: bold;
-  }
-
-  /* Table Container */
-  .table-container {
-    background: #16213e;
-    border-radius: 10px;
-    overflow: hidden;
-    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
-    border: 2px solid #00d9ff;
-    flex: 1 1 auto;
-    min-height: 200px;
-    height: 200px;
-  }
-
-    .table-header {
-    padding: 10px 15px;
-    background: #0f3460;
-    border-bottom: 1px solid #00d9ff;
-  }
-
-  .table-header h3 {
-    color: #00d9ff;
-    font-size: 1rem;
-    margin: 0;
-    font-weight: 600;
-  }
-
-  .fcc-container .table-header h3 {
-    color: #00d9ff;
-    font-size: 1rem;
-    margin: 0;
-    font-weight: 600;
-  }
-
-  .callsign-filter {
-    color: #4caf50;
-    font-weight: bold;
-  }
-
-  .frequency-display {
-    color: #4caf50;
-    font-weight: bold;
-  }
-
-  .logging-table {
-    padding: 0;
-    height: 100%;
   }
 
   .form-container {
@@ -2455,18 +1898,6 @@
     background: #da190b;
   }
 
-  .loading {
-    padding: 40px;
-    text-align: center;
-    color: #00d9ff;
-    font-size: 1.1rem;
-  }
-
-  .loading-details {
-    font-size: 0.9rem;
-    color: #a0a0a0;
-    margin-top: 5px;
-  }
 
   /* Tabulator styling */
   :global(#logging-table) {
@@ -2665,10 +2096,6 @@
 
     button {
       width: 100%;
-    }
-
-    .logging-table {
-      padding: 0;
     }
 
     :global(.tabulator) {

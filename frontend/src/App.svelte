@@ -12,7 +12,6 @@
   import FreqList from "./components/FreqList.svelte";
   import LoggingList from "./components/LoggingList.svelte";
 
-  // import { TabulatorFull as Tabulator } from "tabulator-tables";
   import * as runtime from "../wailsjs/runtime/runtime.js";
 
   let loading = false;
@@ -125,8 +124,6 @@
   };
 
   let stateValid = true;
-  let allLoggings = [];
-  let filteredLoggings = [];
 
   let sunriseTime = "N/A";
   let sunsetTime = "N/A";
@@ -175,10 +172,7 @@ $: {
    }
  }
 
-
   let selectedStationData = null;
-
-  // Reactive statement for FCC list updates has been moved to FCCList component
 
   // Debug reactive statement to track selectedFrequency changes
   $: console.log(
@@ -1583,7 +1577,6 @@ $: {
     height: 100%;
   }
 
-
   .error-message:hover {
     background: #da190b;
   }
@@ -1849,7 +1842,6 @@ $: {
     margin-top: 2px;
   }
 
-  /* Tighter button spacing */
   .button-group {
     display: flex;
     gap: 6px;
@@ -1897,7 +1889,6 @@ $: {
   .cancel-btn:hover:not(:disabled) {
     background: #da190b;
   }
-
 
   /* Tabulator styling */
   :global(#logging-table) {
@@ -2216,7 +2207,6 @@ $: {
   .form-container {
     height: 100px;
   }
-
 
   /* Settings dialog styles */
  .settings-overlay {

@@ -1,200 +1,257 @@
 <script>
   import { onMount, onDestroy } from "svelte";
-  import {
-    LoadFCCList,
-    GetFCCDataPath,
-  } from "../../wailsjs/go/main/App.js";
+  import { createEventDispatcher } from "svelte";
+
+  import { LoadFCCList, GetFCCDataPath } from "../../wailsjs/go/main/App.js";
   import { TabulatorFull as Tabulator } from "tabulator-tables";
 
-   export let selectedFrequency = null;
-   export let fccList = [];
- 
-   let fccTable;
-   let fccTableInitialized = false;
-   let selectedStationData = null;
-   let error = null;
- 
-   // Reactive statement to handle selectedFrequency changes
-   $: if (selectedFrequency !== null && fccTableInitialized) {
-     updateFCCListForFrequency(selectedFrequency);
-   }
- 
-   // Function to update FCC list for a given frequency
-   export function updateFCCListForFrequency(frequency) {
-    if (!fccTable || !fccTableInitialized) {
-      console.log(
-        "FCC table not ready yet, skipping update for frequency:",
-        frequency
-      );
-      return;
+  export let selectedFrequency = null;
+  export let fccList = [];
+
+  let fccTable;
+  let fccTableInitialized = false;
+  let selectedStationData = null;
+  let error = null;
+  let frequencyUpdateTimeout = null;
+  
+  // Reactive statement to handle selectedFrequency changes
+  $: if (selectedFrequency !== null && fccTableInitialized) {
+    if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
+      console.log(`🔍 FCCList.svelte: selectedFrequency changed to: ${selectedFrequency} kHz`);
     }
-
-    console.log("Updating FCC list for frequency:", frequency);
-
-    // Ensure we have FCC data loaded
-    if (!fccList || fccList.length === 0) {
-      fccTable.setData([
-        {
-          station: "No FCC data available",
-          khz: "",
-          city: "",
-          state: "",
-          country: "",
-          dayPower: "",
-          nightPower: "",
-          distance: "",
-          bearing: "",
-          status: "Import FCC data first",
-        },
-      ]);
-      return;
+  
+    if (frequencyUpdateTimeout) {
+      clearTimeout(frequencyUpdateTimeout);
     }
-
-    const filteredFCC = fccList.filter((station) => {
-      if (!station.khz) return false;
-      // Parse the frequency string (remove leading spaces and convert to number)
-      const stationFreq = parseFloat(station.khz.trim());
-      return !isNaN(stationFreq) && stationFreq === frequency;
-    });
-
-    console.log("Filtered FCC stations:", filteredFCC.length);
-
-    fccTable.setData(filteredFCC);
-
-    if (filteredFCC.length === 0) {
-      fccTable.setData([
-        {
-          station: "No FCC stations found",
-          khz: frequency.toString(),
-          city: "",
-          state: "",
-          country: "",
-          dayPower: "",
-          nightPower: "",
-          distance: "",
-          bearing: "",
-          status: "No stations on this frequency",
-        },
-      ]);
-    }
-
-    // Update the frequency display in the FCC table header
-    updateFrequencyDisplay();
+    
+    frequencyUpdateTimeout = setTimeout(() => {
+      updateFCCListForFrequency(selectedFrequency);
+    }, 100); // 100ms debounce delay
   }
 
-  // Function to update the frequency display
- export function updateFrequencyDisplay() {
-    const frequencyDisplayElement = document.querySelector(
-      ".fcc-container .frequency-display"
-    );
-    const tableInfoElement = document.querySelector(
-      ".fcc-container .table-info"
-    );
-
-    console.log("Updating frequency display with:", selectedFrequency);
-
-    if (frequencyDisplayElement) {
-      frequencyDisplayElement.textContent = selectedFrequency
-        ? selectedFrequency + " kHz"
-        : "Select a frequency";
-    }
-
-    if (tableInfoElement) {
-      if (selectedFrequency) {
-        tableInfoElement.textContent = "";
-      } else {
-        tableInfoElement.textContent =
-          "Click a frequency in the left panel to see FCC stations";
+  // update FCC list for a given frequency
+  export function updateFCCListForFrequency(frequency) {
+    try {
+      if (!fccTable || !fccTableInitialized) {
+        if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
+          console.log("FCC table not ready yet, skipping update for frequency:", frequency);
+        }
+        return;
       }
+
+      if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
+        console.log("Updating FCC list for frequency:", frequency);
+      }
+
+      // Validate frequency input
+      if (frequency === undefined || frequency === null || isNaN(Number(frequency))) {
+        console.warn('Invalid frequency provided:', frequency);
+        fccTable.setData([
+          {
+            station: "",
+            khz: String(frequency),
+            city: "",
+            state: "",
+            country: "",
+            dayPower: "",
+            nightPower: "",
+            distance: "",
+            bearing: "",
+            status: "",
+          },
+        ]);
+        return;
+      }
+
+      // Ensure we have FCC data loaded
+      if (!fccList || fccList.length === 0) {
+        fccTable.setData([
+          {
+            station: "",
+            khz: "",
+            city: "",
+            state: "",
+            country: "",
+            dayPower: "",
+            nightPower: "",
+            distance: "",
+            bearing: "",
+            status: "t",
+          },
+        ]);
+        return;
+      }
+
+      // Filter FCC stations by frequency with optimized comparison
+      const targetFrequency = Number(frequency);
+      const filteredFCC = fccList.filter((station) => {
+        if (!station.khz) return false;
+        
+        // Parse the frequency string (remove leading spaces and convert to number)
+        const stationFreq = parseFloat(station.khz.toString().trim());
+        return !isNaN(stationFreq) && Math.abs(stationFreq - targetFrequency) < 0.001; // Account for floating point precision
+      });
+
+      if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
+        console.log("Filtered FCC stations:", filteredFCC.length);
+      }
+
+      if (filteredFCC.length === 0) {
+        fccTable.setData([
+          {
+            station: "No FCC stations found",
+            khz: frequency.toString(),
+            city: "",
+            state: "",
+            country: "",
+            dayPower: "",
+            nightPower: "",
+            distance: "",
+            bearing: "",
+            status: "No stations on this frequency",
+          },
+        ]);
+      } else {
+        fccTable.setData(filteredFCC);
+      }
+
+      // Update the frequency display in the FCC table header
+      updateFrequencyDisplay();
+    } catch (error) {
+      console.error('Error updating FCC list for frequency:', frequency, error);
+      
+      // Show error in table
+      fccTable.setData([
+        {
+          station: "Error processing data",
+          khz: String(frequency),
+          city: "",
+          state: "",
+          country: "",
+          dayPower: "",
+          nightPower: "",
+          distance: "",
+          bearing: "",
+          status: "An error occurred while filtering stations",
+        },
+      ]);
+    }
+  }
+
+  // update the frequency display
+  export function updateFrequencyDisplay() {
+    try {
+      const frequencyDisplayElement = document.querySelector(
+        ".fcc-container .frequency-display"
+      );
+      const tableInfoElement = document.querySelector(
+        ".fcc-container .table-info"
+      );
+
+      // Log in development mode only
+      if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
+        console.log("Updating frequency display with:", selectedFrequency);
+      }
+
+      if (frequencyDisplayElement) {
+        frequencyDisplayElement.textContent = selectedFrequency
+          ? selectedFrequency + " kHz"
+          : "Select a frequency";
+      }
+
+      if (tableInfoElement) {
+        if (selectedFrequency) {
+          tableInfoElement.textContent = "";
+        } else {
+          tableInfoElement.textContent =
+            "Click a frequency in the left panel to see FCC stations";
+        }
+      }
+    } catch (error) {
+      console.error('Error updating frequency display:', error);
     }
   }
 
   async function loadFCCData(initialLoad = false) {
-       try {
-         console.log("Loading FCC data...");
-  
-         fccList = await LoadFCCList();
-         console.log("FCC data loaded:", fccList.length, "stations");
-  
-         try {
-           const fccDataPath = await GetFCCDataPath();
-           console.log("FCC data path:", fccDataPath);
-         } catch (pathErr) {
-           console.log("Could not get FCC data path:", pathErr);
-         }
-  
-         if (fccTable && fccTableInitialized) {
-           if (fccList.length > 0) {
-             if (selectedFrequency !== null) {
-               updateFCCListForFrequency(selectedFrequency);
-             } else {
-               fccTable.setData([
-                 {
-                   station: "Select a frequency",
-                   khz: "",
-                   city: "",
-                   state: "",
-                   country: "",
-                   dayPower: "",
-                   nightPower: "",
-                   distance: "",
-                   bearing: "",
-                   status: "Click a frequency to see stations",
-                 },
-               ]);
-             }
-           } else {
-             fccTable.setData([
-               {
-                 station: "No FCC data available",
-                 khz: "",
-                 city: "",
-                 state: "",
-                 country: "",
-                 dayPower: "",
-                 nightPower: "",
-                 distance: "",
-                 bearing: "",
-                 status: "Import FCC data or place FCCData.json in app directory",
-               },
-             ]);
-           }
-         }
-       } catch (err) {
-         console.error("Error loading FCC data:", err);
-         error = "Failed to load FCC data: " + err.message;
-  
-         if (fccTable && fccTableInitialized) {
-           fccTable.setData([
-             {
-               station: "Error loading FCC data",
-               khz: "",
-               city: "",
-               state: "",
-               country: "",
-               dayPower: "",
-               nightPower: "",
-               distance: "",
-               bearing: "",
-               status: "Check console for details",
-             },
-           ]);
-         }
-       }
-     }
-  
-     async function initFCCTable() {
+    try {
+      fccList = await LoadFCCList();
+
+      try {
+        const fccDataPath = await GetFCCDataPath();
+      } catch (pathErr) {
+        console.error("Could not get FCC data path:", pathErr);
+      }
+
+      if (fccTable && fccTableInitialized) {
+        if (fccList.length > 0) {
+          if (selectedFrequency !== null) {
+            updateFCCListForFrequency(selectedFrequency);
+          } else {
+            fccTable.setData([
+              {
+                station: "",
+                khz: "",
+                city: "",
+                state: "",
+                country: "",
+                dayPower: "",
+                nightPower: "",
+                distance: "",
+                bearing: "",
+                status: "",
+              },
+            ]);
+          }
+        } else {
+          fccTable.setData([
+            {
+              station: "",
+              khz: "",
+              city: "",
+              state: "",
+              country: "",
+              dayPower: "",
+              nightPower: "",
+              distance: "",
+              bearing: "",
+              status: "",
+            },
+          ]);
+        }
+      }
+    } catch (err) {
+      console.error("Error loading FCC data:", err);
+      error = "Failed to load FCC data: " + err.message;
+
+      if (fccTable && fccTableInitialized) {
+        fccTable.setData([
+          {
+            station: "",
+            khz: "",
+            city: "",
+            state: "",
+            country: "",
+            dayPower: "",
+            nightPower: "",
+            distance: "",
+            bearing: "",
+            status: "",
+          },
+        ]);
+      }
+    }
+  }
+
+  async function initFCCTable() {
     try {
       const fccElement = document.getElementById("fcc-table");
       if (!fccElement) {
         throw new Error("FCC table element #fcc-table not found in DOM");
       }
 
-      console.log("Initializing FCC table...");
-
       const initialData = [
         {
-          station: "Loading FCC data...",
+          station: "",
           khz: "",
           city: "",
           state: "",
@@ -205,7 +262,7 @@
           bearing: "",
           latitude: 0,
           longitude: 0,
-          status: "Please wait",
+          status: "",
         },
       ];
 
@@ -370,39 +427,37 @@
       });
 
       fccTable.on("tableBuilt", function () {
-        console.log("FCC table built successfully");
         fccTableInitialized = true;
-        loadFCCDataAfterTableInit();
+        // loadFCCDataAfterTableInit();
+        loadFCCData(true);
       });
-
-      console.log("FCC table initialization started");
     } catch (err) {
       console.error("Error initializing FCC table:", err);
       fccTableInitialized = false;
     }
   }
 
-     async function loadFCCDataAfterTableInit() {
-    await loadFCCData(true);
-  }
-
-  import { createEventDispatcher } from "svelte";
-
   const dispatch = createEventDispatcher();
-
+  
   function handleLogStation(stationData) {
     console.log("Logging station:", stationData);
     selectedStationData = stationData;
-
+    
     // Dispatch event to parent component
     dispatch("logStation", stationData);
- }
+  }
 
   onMount(async () => {
     await initFCCTable();
   });
 
- onDestroy(() => {
+  onDestroy(() => {
+    // Clear any pending timeouts
+    if (frequencyUpdateTimeout) {
+      clearTimeout(frequencyUpdateTimeout);
+      frequencyUpdateTimeout = null;
+    }
+    
     if (fccTable) {
       fccTable.destroy();
     }
@@ -431,7 +486,7 @@
         <div class="loading-details">Initializing FCC table</div>
       </div>
     {/if}
- </div>
+  </div>
 </div>
 
 <style>
@@ -495,7 +550,7 @@
     font-size: 14px;
   }
 
- :global(.log-btn) {
+  :global(.log-btn) {
     background: #4caf50 !important;
     color: white !important;
     border: none !important;

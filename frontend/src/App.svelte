@@ -6,7 +6,7 @@
     UpdateLogging,
     DeleteLogging,
     GetCurrentDateTime,
- } from "../wailsjs/go/main/App";
+  } from "../wailsjs/go/main/App";
   import SettingsDialog from "./components/SettingsDialog.svelte";
   import FCCList from "./components/FCCList.svelte";
   import FreqList from "./components/FreqList.svelte";
@@ -129,7 +129,7 @@
   let sunsetTime = "N/A";
 
   // Computed property for time validation
- $: isTimeValid = (() => {
+  $: isTimeValid = (() => {
     if (!formData.timeUTC) return false;
     if (!/^\d{4}$/.test(formData.timeUTC)) return false;
 
@@ -146,37 +146,40 @@
     );
   })();
 
- // Update the table when filteredLoggings changes
-$: {
-   if (formData.callSign && formData.callSign.trim() !== "") {
-     // Refresh the logging list with all loggings, allowing it to filter by callsign
-     if (loggingListRef && typeof loggingListRef.refreshTable === 'function') {
-       GetAllLoggings().then(allLoggings => {
-         loggingListRef.refreshTable(allLoggings);
-       });
-     }
-   } else if (selectedFrequency || (formData.frequency && formData.frequency.trim() !== "")) {
-     // Refresh the logging list with all loggings, allowing it to filter by frequency
-     if (loggingListRef && typeof loggingListRef.refreshTable === 'function') {
-       GetAllLoggings().then(allLoggings => {
-         loggingListRef.refreshTable(allLoggings);
-       });
-     }
-   } else {
-     // Refresh the logging list with all loggings, showing all data
-     if (loggingListRef && typeof loggingListRef.refreshTable === 'function') {
-       GetAllLoggings().then(allLoggings => {
-         loggingListRef.refreshTable(allLoggings);
-       });
-     }
-   }
- }
+  // Update the table when filteredLoggings changes
+  $: {
+    if (formData.callSign && formData.callSign.trim() !== "") {
+      // Refresh the logging list with all loggings, allowing it to filter by callsign
+      if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
+        GetAllLoggings().then((allLoggings) => {
+          loggingListRef.refreshTable(allLoggings);
+        });
+      }
+    } else if (
+      selectedFrequency ||
+      (formData.frequency && formData.frequency.trim() !== "")
+    ) {
+      // Refresh the logging list with all loggings, allowing it to filter by frequency
+      if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
+        GetAllLoggings().then((allLoggings) => {
+          loggingListRef.refreshTable(allLoggings);
+        });
+      }
+    } else {
+      // Refresh the logging list with all loggings, showing all data
+      if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
+        GetAllLoggings().then((allLoggings) => {
+          loggingListRef.refreshTable(allLoggings);
+        });
+      }
+    }
+  }
 
   let selectedStationData = null;
 
   // Debug reactive statement to track selectedFrequency changes
   $: console.log(
-    "🔍 selectedFrequency changed to:",
+    "🔍 app.svelte: selectedFrequency changed to:",
     selectedFrequency,
     "stack:",
     new Error().stack
@@ -185,7 +188,10 @@ $: {
   function updateFrequencyDisplay() {
     // This function updates the FCC list display by triggering the reactive statement
     // in the FCCList component when selectedFrequency changes
-    console.log("App: updateFrequencyDisplay called with selectedFrequency:", selectedFrequency);
+    console.log(
+      "App: updateFrequencyDisplay called with selectedFrequency:",
+      selectedFrequency
+    );
     // The FCCList component will automatically update when selectedFrequency prop changes
   }
 
@@ -264,9 +270,9 @@ $: {
   function clearCallsignData() {
     console.log("Clearing callsign data");
 
-    const keepDateUTC = formData.dateUTC;
-    const keepTimeUTC = formData.timeUTC;
-    const keepFrequency = formData.frequency;
+    // const keepDateUTC = formData.dateUTC;
+    // const keepTimeUTC = formData.timeUTC;
+    // const keepFrequency = formData.frequency;
 
     formData.callSign = "";
     formData.city = "";
@@ -280,12 +286,12 @@ $: {
     formData.sunrise = "";
     formData.sunset = "";
 
-    formData.dateUTC = keepDateUTC;
-    formData.timeUTC = keepTimeUTC;
-    formData.frequency = keepFrequency;
+    // formData.dateUTC = keepDateUTC;
+    // formData.timeUTC = keepTimeUTC;
+    // formData.frequency = keepFrequency;
 
-    formData.dateHeard = keepDateUTC;
-    formData.timeHeard = keepTimeUTC;
+    // formData.dateHeard = keepDateUTC;
+    // formData.timeHeard = keepTimeUTC;
 
     selectedStationData = null;
     stateValid = true;
@@ -359,7 +365,7 @@ $: {
     }
 
     // After clearing the form, refresh the logging list to filter by the selected frequency
-    if (loggingListRef && typeof loggingListRef.refreshTable === 'function') {
+    if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
       const allLoggings = await GetAllLoggings();
       await loggingListRef.refreshTable(allLoggings);
     }
@@ -456,7 +462,7 @@ $: {
     }
 
     console.log("🚀 Starting application initialization...");
-    
+
     // Listen for the showSettingsDialog event
     runtime.EventsOn("showSettingsDialog", () => {
       showSettings = true;
@@ -717,9 +723,9 @@ $: {
       console.log("Save result:", result);
 
       await resetFormAfterSubmit();
-      
+
       // Call refreshTable on the LoggingList component instance
-      if (loggingListRef && typeof loggingListRef.refreshTable === 'function') {
+      if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
         const allLoggings = await GetAllLoggings();
         await loggingListRef.refreshTable(allLoggings);
       }
@@ -805,7 +811,7 @@ $: {
   async function handleDelete(id) {
     try {
       await DeleteLogging(id);
-      if (loggingListRef && typeof loggingListRef.refreshTable === 'function') {
+      if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
         const allLoggings = await GetAllLoggings();
         await loggingListRef.refreshTable(allLoggings);
       }
@@ -825,7 +831,7 @@ $: {
     const currentFrequency = selectedFrequency;
     console.log("Current frequency before logging:", currentFrequency);
 
-    resetFormToAddMode();
+    resetFormToAddMode(true); // Preserve station data when logging a station
 
     // IMPORTANT: Restore the frequency IMMEDIATELY after reset
     selectedFrequency = currentFrequency;
@@ -875,7 +881,7 @@ $: {
     console.log("✅ Form populated - final frequency:", selectedFrequency);
   }
 
-  function resetFormToAddMode() {
+  function resetFormToAddMode(preserveStationData = false) {
     console.log("🔄 Resetting form to add mode...");
 
     formData.id = null;
@@ -894,7 +900,11 @@ $: {
     formData.sunset = "";
 
     stateValid = true;
-    selectedStationData = null;
+
+    if (!preserveStationData) {
+      selectedStationData = null;
+    }
+
     sunriseTime = "N/A";
     sunsetTime = "N/A";
 
@@ -1100,36 +1110,23 @@ $: {
     // If conditions aren't met, leave it as-is (mixed case or multi-word)
   }
 
-  function handleManualFrequencyChange() {
-    if (formData.callSign) {
-      clearCallsignData();
-    }
-
-    if (formData.frequency && formData.frequency.trim() !== "") {
-      const freq = parseFloat(formData.frequency);
-      if (!isNaN(freq)) {
-        selectedFrequency = freq;
-        updateFrequencySelection(freq);
-      }
-    }
-  }
 
   function handleFrequencyInput(event) {
-    const value = event.target.value;
-    formData.frequency = value; // Store the value as entered
-    
-    // If the frequency field is not empty, update selectedFrequency
-    if (value && value.trim() !== "") {
-      const freq = parseFloat(value);
-      if (!isNaN(freq)) {
-        selectedFrequency = freq;
-        updateFrequencyDisplay();
-      }
-    } else {
-      // If the field is empty, clear the selection
-      selectedFrequency = null;
-    }
-    
+    // const value = event.target.value;
+    // formData.frequency = value; // Store the value as entered
+
+    // // If the frequency field is not empty, update selectedFrequency
+    // if (value && value.trim() !== "") {
+    //   const freq = parseFloat(value);
+    //   if (!isNaN(freq)) {
+    //     selectedFrequency = freq;
+    //     updateFrequencyDisplay();
+    //   }
+    // } else {
+    //   // If the field is empty, clear the selection
+    //   selectedFrequency = null;
+    // }
+
     // Clear callsign data when frequency is manually changed (to avoid conflicts)
     if (formData.callSign) {
       clearCallsignData();
@@ -1194,7 +1191,7 @@ $: {
 
   <div class="main-container">
     <FreqList
-      selectedFrequency={selectedFrequency}
+      {selectedFrequency}
       on:frequencySelected={(e) => {
         selectedFrequency = e.detail.frequency;
         formData.frequency = e.detail.frequency.toString();
@@ -1208,6 +1205,7 @@ $: {
       <LoggingList
         {formData}
         {selectedFrequency}
+        w
         bind:this={loggingListRef}
         on:tableInitialized={(e) => {
           // Don't set the global table variable since it's managed in LoggingList
@@ -1343,7 +1341,8 @@ $: {
                   type="number"
                   step="1"
                   bind:value={formData.frequency}
-                  on:input={handleFrequencyInput}
+                  on:blur={handleFrequencyInput}
+                  on:wheel={(e) => e.preventDefault()}
                   required
                   min="530"
                   max="1700"
@@ -1351,7 +1350,6 @@ $: {
                   class:field-invalid={formData.frequency &&
                     !validateFrequency()}
                   class:field-empty={!formData.frequency}
-                  on:wheel={(e) => e.preventDefault()}
                 />
               </div>
 
@@ -1528,13 +1526,40 @@ $: {
 
       <!-- FCC LIST CONTAINER - Below the form -->
       <FCCList
-        selectedFrequency={selectedFrequency}
-        fccList={fccList}
+        {selectedFrequency}
+        {fccList}
         on:logStation={(e) => handleLogStation(e.detail)}
       />
     </div>
   </div>
 </div>
+
+{#if showSettings}
+  <div
+    class="settings-overlay"
+    on:click={() => (showSettings = false)}
+    on:keydown={(e) => e.key === "Escape" && (showSettings = false)}
+  >
+    <div
+      class="settings-dialog-container"
+      on:click={(e) => e.stopPropagation()}
+      on:keydown={(e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          showSettings = false;
+        }
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settings-dialog-title"
+    >
+      <SettingsDialog
+        onCloseSettings={() => (showSettings = false)}
+        on:closeSettings={() => (showSettings = false)}
+      />
+    </div>
+  </div>
+{/if}
 
 <style>
   :global(*) {
@@ -2209,7 +2234,7 @@ $: {
   }
 
   /* Settings dialog styles */
- .settings-overlay {
+  .settings-overlay {
     position: fixed;
     top: 0;
     left: 0;
@@ -2221,7 +2246,7 @@ $: {
     align-items: center;
     z-index: 1000;
   }
-  
+
   .settings-dialog-container {
     background: #16213e;
     border: 2px solid #00d9ff;
@@ -2233,16 +2258,3 @@ $: {
     overflow-y: auto;
   }
 </style>
-
-{#if showSettings}
-  <div class="settings-overlay" on:click={() => showSettings = false} on:keydown={(e) => e.key === 'Escape' && (showSettings = false)}>
-    <div class="settings-dialog-container" on:click={e => e.stopPropagation()} on:keydown={(e) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        showSettings = false;
-      }
-    }} role="dialog" aria-modal="true" aria-labelledby="settings-dialog-title">
-      <SettingsDialog onCloseSettings={() => showSettings = false} on:closeSettings={() => showSettings = false}/>
-    </div>
-  </div>
-{/if}

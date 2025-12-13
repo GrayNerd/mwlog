@@ -1,16 +1,16 @@
 <script>
   import { onMount, onDestroy } from "svelte";
   import {
-      GetCurrentFrequency,
-      FindClosestMWFrequency,
-      GetRigStatus,
-      GetRigAddress,
-      SetRigAddress,
-      TestRigConnection,
-      AttemptReconnection,
-      GetMode,
-      SetFrequency,
-    } from "../../wailsjs/go/main/App";
+    GetCurrentFrequency,
+    FindClosestMWFrequency,
+    GetRigStatus,
+    GetRigAddress,
+    SetRigAddress,
+    TestRigConnection,
+    AttemptReconnection,
+    GetMode,
+    SetFrequency,
+  } from "../../wailsjs/go/main/App";
   import { TabulatorFull as Tabulator } from "tabulator-tables";
 
   // Props
@@ -22,7 +22,7 @@
   const dispatch = createEventDispatcher();
 
   // State variables
- let freqTable;
+  let freqTable;
   let currentRadioFrequency = 0;
   let closestMWFrequency = 0;
   let isRigConnected = false;
@@ -33,7 +33,7 @@
   let reconnectionAttempts = 0;
   let maxReconnectionAttempts = 5;
   let pollingInterval = 2000;
- let reconnectionInterval = 5000;
+  let reconnectionInterval = 5000;
   let connectionEnabled = false;
 
   // MW frequencies array
@@ -44,9 +44,15 @@
     if (freqTable && selectedFrequency) {
       updateFrequencySelection(selectedFrequency);
     }
+    console.log(
+      "🔍 FreqList.svelte: selectedFrequency changed to:",
+      selectedFrequency,
+      "stack:",
+      new Error().stack
+    );
   }
 
- async function handleFrequencySelect(freq, row) {
+  async function handleFrequencySelect(freq, row) {
     console.log("Frequency selected:", freq);
 
     selectedFrequency = freq;
@@ -55,12 +61,16 @@
     if (isRigConnected && connectionEnabled) {
       await setRadioFrequency(freq);
     } else if (!connectionEnabled) {
-      console.log("Frequency selected but radio connection is manually disabled");
+      console.log(
+        "Frequency selected but radio connection is manually disabled"
+      );
     } else {
-      handleRadioDisconnection(new Error("Radio is disconnected - cannot set frequency"));
+      handleRadioDisconnection(
+        new Error("Radio is disconnected - cannot set frequency")
+      );
     }
 
-    dispatch('frequencySelected', { frequency: freq });
+    dispatch("frequencySelected", { frequency: freq });
   }
 
   function updateFrequencySelection(freq) {
@@ -163,7 +173,7 @@
     }
   }
 
- async function attemptReconnection() {
+  async function attemptReconnection() {
     if (reconnectionAttempts >= maxReconnectionAttempts) {
       console.log("Max reconnection attempts reached, giving up");
       rigStatusMessage = "Disconnected - Max reconnection attempts reached";
@@ -227,7 +237,7 @@
 
       console.log("📻 Manual connect - connection enabled");
     }
- }
+  }
 
   async function checkRigStatus() {
     if (!connectionEnabled) {
@@ -301,7 +311,7 @@
         attemptReconnection();
       }
     }, pollingInterval);
- }
+  }
 
   async function initFrequencyTable() {
     try {
@@ -359,7 +369,7 @@
     }
   }
 
- onMount(async () => {
+  onMount(async () => {
     await initFrequencyTable();
     await checkRigStatus();
   });
@@ -379,7 +389,8 @@
         : 'disconnected'}
       {connectionEnabled ? 'enabled' : 'disabled'}"
       on:click={toggleRigConnection}
-      on:keydown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleRigConnection()}
+      on:keydown={(e) =>
+        (e.key === "Enter" || e.key === " ") && toggleRigConnection()}
       style="cursor: pointer;"
       title={connectionEnabled ? "Click to disconnect" : "Click to connect"}
     >
@@ -402,9 +413,12 @@
         >
       {/if}
     </div>
-  </div> <!-- Close rig-controls div -->
+  </div>
+  <!-- Close rig-controls div -->
   <div id="frequency-list" class="frequency-list"></div>
-</div> <!-- Close frequency-panel div -->
+</div>
+
+<!-- Close frequency-panel div -->
 
 <style>
   .frequency-panel {
@@ -463,7 +477,7 @@
     font-size: 0.67rem;
     color: #000 !important;
     border: 1px solid #81c784 !important;
- }
+  }
 
   .rig-status.connected.enabled:hover {
     background: #45a049 !important;
@@ -476,7 +490,7 @@
     border: 1px solid #ef9a9a !important;
   }
 
- .rig-status.disconnected.enabled:hover {
+  .rig-status.disconnected.enabled:hover {
     background: #e53935 !important;
     border: 1px solid #e57373 !important;
   }
@@ -513,25 +527,25 @@
     overflow: hidden;
   }
 
- /* Frequency Tabulator Styling */
+  /* Frequency Tabulator Styling */
   :global(#frequency-list) {
     background: transparent;
     border: none;
- }
+  }
 
   :global(#frequency-list .tabulator) {
     background: transparent;
     border: none;
     font-size: 11px;
- }
+  }
 
   :global(#frequency-list .tabulator-header) {
     display: none !important;
   }
 
- :global(#frequency-list .tabulator-table) {
+  :global(#frequency-list .tabulator-table) {
     width: 100% !important;
- }
+  }
 
   :global(#frequency-list .tabulator-col) {
     border-right: none;
@@ -542,7 +556,7 @@
     max-width: 70px !important;
   }
 
- :global(#frequency-list .tabulator-row) {
+  :global(#frequency-list .tabulator-row) {
     background: #16213e;
     color: #eee;
     border-bottom: 1px solid #0f3460;
@@ -561,7 +575,7 @@
     background: #1a2540;
   }
 
- :global(#frequency-list .tabulator-row.frequency-selected) {
+  :global(#frequency-list .tabulator-row.frequency-selected) {
     background: #0f3460 !important;
     color: #00d9ff !important;
     font-weight: bold;

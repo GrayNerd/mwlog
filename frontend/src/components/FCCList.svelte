@@ -16,9 +16,7 @@
   
   // Reactive statement to handle selectedFrequency changes
   $: if (selectedFrequency !== null && fccTableInitialized) {
-    if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
       console.log(`🔍 FCCList.svelte: selectedFrequency changed to: ${selectedFrequency} kHz`);
-    }
   
     if (frequencyUpdateTimeout) {
       clearTimeout(frequencyUpdateTimeout);

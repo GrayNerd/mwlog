@@ -6,7 +6,11 @@
     UpdateLogging,
     DeleteLogging,
     GetCurrentDateTime,
+    LoadFCCList,
+    ImportFCCData,
   } from "../wailsjs/go/main/App";
+import * as SunCalc from 'suncalc';
+
   import SettingsDialog from "./components/SettingsDialog.svelte";
   import FCCList from "./components/FCCList.svelte";
   import FreqList from "./components/FreqList.svelte";
@@ -270,10 +274,6 @@
   function clearCallsignData() {
     console.log("Clearing callsign data");
 
-    // const keepDateUTC = formData.dateUTC;
-    // const keepTimeUTC = formData.timeUTC;
-    // const keepFrequency = formData.frequency;
-
     formData.callSign = "";
     formData.city = "";
     formData.state = "";
@@ -286,13 +286,6 @@
     formData.sunrise = "";
     formData.sunset = "";
 
-    // formData.dateUTC = keepDateUTC;
-    // formData.timeUTC = keepTimeUTC;
-    // formData.frequency = keepFrequency;
-
-    // formData.dateHeard = keepDateUTC;
-    // formData.timeHeard = keepTimeUTC;
-
     selectedStationData = null;
     stateValid = true;
 
@@ -300,7 +293,7 @@
     sunsetTime = "N/A";
 
     console.log(
-      "✅ Callsign and related data cleared - kept date, time, and frequency"
+      "✅ Callsign and related data cleared"
     );
   }
 
@@ -462,6 +455,25 @@
     }
 
     console.log("🚀 Starting application initialization...");
+
+    // Load FCC data
+    try {
+      fccList = await LoadFCCList();
+      console.log(`✅ Loaded ${fccList.length} FCC stations`);
+
+      // If no FCC stations were loaded, try to import them
+      if (fccList.length === 0) {
+        console.log(
+          "⚠️ No FCC stations found, attempting to import FCC data..."
+        );
+        await ImportFCCData();
+        fccList = await LoadFCCList(); // Reload after import
+        console.log(`✅ Reloaded FCC data, now has ${fccList.length} stations`);
+      }
+    } catch (err) {
+      console.error("❌ Error loading FCC data:", err);
+      error = "Error loading FCC data: " + err.message;
+    }
 
     // Listen for the showSettingsDialog event
     runtime.EventsOn("showSettingsDialog", () => {
@@ -913,8 +925,6 @@
 
   function calculateSunrise() {
     console.log("=== SUNRISE CALCULATION ===");
-    console.log("selectedStationData:", selectedStationData);
-    console.log("formData.dateUTC:", formData.dateUTC);
 
     if (!selectedStationData) {
       console.log("❌ No selectedStationData");
@@ -925,72 +935,112 @@
       return "N/A";
     }
     if (!selectedStationData.latitude || !selectedStationData.longitude) {
-      console.log("❌ Missing lat/lon:", {
-        lat: selectedStationData.latitude,
-        lon: selectedStationData.longitude,
-      });
+      console.log("❌ Missing lat/lon");
       return "N/A";
     }
 
     try {
-      const date = new Date(formData.dateUTC + "T12:00:00Z");
       const lat = parseFloat(selectedStationData.latitude);
       const lon = parseFloat(selectedStationData.longitude);
 
-      console.log("✅ Calculating with:", { date, lat, lon });
+      console.log("✅ Calculating sunrise with:", { date: formData.dateUTC, lat, lon });
 
-      const sunrise = calculateSolarTime(date, lat, lon, true);
+      // Use the corrected function
+      const sunrise = calculateSolarTime(formData.dateUTC, lat, lon, true);
       console.log("✅ Calculated sunrise:", sunrise);
       return sunrise;
     } catch (error) {
-      console.error("❌ Error in calculateSunrise:", error);
+      console.error("Error in calculateSunrise:", error);
       return "Error";
     }
   }
 
   function calculateSunset() {
-    if (
-      !selectedStationData ||
-      !formData.dateUTC ||
-      !selectedStationData.latitude ||
-      !selectedStationData.longitude
-    ) {
+    console.log("=== SUNSET CALCULATION ===");
+
+    if (!selectedStationData) {
+      console.log("❌ No selectedStationData");
+      return "N/A";
+    }
+    if (!formData.dateUTC) {
+      console.log("❌ No dateUTC");
+      return "N/A";
+    }
+    if (!selectedStationData.latitude || !selectedStationData.longitude) {
+      console.log("❌ Missing lat/lon");
       return "N/A";
     }
 
     try {
-      const date = new Date(formData.dateUTC + "T12:00:00Z");
-      const lat = selectedStationData.latitude;
-      const lon = selectedStationData.longitude;
+      const lat = parseFloat(selectedStationData.latitude);
+      const lon = parseFloat(selectedStationData.longitude);
 
-      const sunset = calculateSolarTime(date, lat, lon, false);
-      return sunset;
+      console.log("✅ Calculating sunset with:", { date: formData.dateUTC, lat, lon });
+
+      const sunset = calculateSolarTime(formData.dateUTC, lat, lon, false);
+      console.log("✅ Calculated sunset", sunset);
+      return sunset
     } catch (error) {
-      console.error("Error calculating sunset:", error);
+      console.error("❌ Error calculating sunset:", error);
       return "N/A";
     }
   }
 
-  function calculateSolarTime(date, latitude, longitude, isSunrise = true) {
-    const latRad = (latitude * Math.PI) / 180;
+  function calculateSolarTime(
+    dateString,
+    latitude,
+    longitude,
+    isSunrise = true
+  ) {
+    if (!dateString || latitude === undefined || longitude === undefined) {
+      console.error("Missing data for solar calculation:", {
+        dateString,
+        latitude,
+        longitude,
+      });
+      return "N/A";
+    }
 
-    const start = new Date(date.getFullYear(), 0, 0);
-    const diff = date.getTime() - start.getTime();
+    // 1. Create the date object correctly for the target day
+    // The dateString is expected in 'YYYY-MM-DD' format (e.g., "2025-12-25").
+    // Create it as local noon for reliability, then adjust.
+    const date = new Date(dateString + "T12:00:00");
+    const year = date.getFullYear();
+    const month = date.getMonth(); // 0-indexed
+    const day = date.getDate();
+
+    // 2. Convert latitude/longitude to numbers and radians
+    const latRad = (parseFloat(latitude) * Math.PI) / 180;
+    const lon = parseFloat(longitude);
+
+    // 3. Calculate the day of the year (1-365/366)
+    const start = new Date(year, 0, 0);
+    const diff = date - start;
     const oneDay = 1000 * 60 * 60 * 24;
     const dayOfYear = Math.floor(diff / oneDay);
 
+    // 4. Solar declination calculation (simplified)
     const declination =
       0.4093 * Math.sin((2 * Math.PI * (dayOfYear - 81)) / 368);
 
+    // 5. Hour angle from the zenith
     const hourAngle = Math.acos(-Math.tan(latRad) * Math.tan(declination));
 
+    // 6. Calculate solar time in hours (UTC-based)
     let solarTimeHours;
     if (isSunrise) {
-      solarTimeHours = 12 - (hourAngle * 180) / Math.PI / 15 - longitude / 15;
+      solarTimeHours = 12 - (hourAngle * 180) / Math.PI / 15;
     } else {
-      solarTimeHours = 12 + (hourAngle * 180) / Math.PI / 15 - longitude / 15;
+      solarTimeHours = 12 + (hourAngle * 180) / Math.PI / 15;
     }
 
+    // 7. CORRECT FOR LONGITUDE (ESSENTIAL STEP)
+    // Adjust from solar time to local mean time: add longitude correction
+    // 360° longitude = 24 hours, so 1° = 4 minutes
+    const longitudeCorrection = lon / 15; // Convert longitude to hours
+    solarTimeHours += longitudeCorrection;
+
+    // 8. Ensure the time is within 0-24 range and format
     solarTimeHours = solarTimeHours % 24;
     if (solarTimeHours < 0) solarTimeHours += 24;
 
@@ -999,73 +1049,83 @@
     return `${String(hours).padStart(2, "0")}${String(minutes).padStart(2, "0")}`;
   }
 
-  $: if (formData.dateUTC && selectedStationData) {
-    calculateSunrise();
-    calculateSunset();
-  }
+
+// Replace with this:
+$: if (formData.callSign && formData.dateUTC && selectedStationData) {
+    // Calculate and update form data
+    const sunrise = calculateSunrise();
+    const sunset = calculateSunset();
+    
+    formData.sunrise = sunrise;
+    formData.sunset = sunset;
+    
+    // ALSO update the display variables
+    sunriseTime = sunrise !== "N/A" ? sunrise + " UTC" : "N/A";
+    sunsetTime = sunset !== "N/A" ? sunset + " UTC" : "N/A";
+    
+    console.log("Sun times updated:", sunriseTime, sunsetTime);
+}
+
+// Also update when date changes
+$: if (formData.dateUTC && selectedStationData) {
+    const sunrise = calculateSunrise();
+    const sunset = calculateSunset();
+    
+    formData.sunrise = sunrise;
+    formData.sunset = sunset;
+    
+    sunriseTime = sunrise !== "N/A" ? sunrise + " UTC" : "N/A";
+    sunsetTime = sunset !== "N/A" ? sunset + " UTC" : "N/A";
+}
 
   function handleCallsignSearch() {
+    console.log("handlecallsignsearch");
     if (!formData.callSign || formData.callSign.trim() === "") {
       return;
     }
 
     const callsignInput = formData.callSign.trim();
     const callsignUpper = callsignInput.toUpperCase();
+    console.log(`fcclist length is ${fccList.length}`);
 
-    const matchingStation = fccList.find(
-      (station) =>
-        station.station && station.station.toUpperCase() === callsignUpper
+    const match = fccList.find(
+      (station) => station.station.toUpperCase() === callsignUpper
     );
+    console.log(`match is ${match}`);
+    if (match) {
+      console.log("in match");
+      formData.frequency = match.khz ? match.khz.trim() : "";
+      formData.city = match.city || "";
+      formData.state = match.state || "";
+      formData.country = match.country || "";
+      formData.latitude = match.latitude ? String(match.latitude) : "";
+      formData.longitude = match.longitude ? String(match.longitude) : "";
+      formData.distance = match.distance ? String(match.distance) : "";
+      formData.bearing = match.bearing ? String(match.bearing) : "";
 
-    if (matchingStation) {
-      // Populate form with FCC data
-      formData.frequency = matchingStation.khz
-        ? matchingStation.khz.trim()
-        : "";
-      formData.city = matchingStation.city || "";
-      formData.state = matchingStation.state || "";
-      formData.country = matchingStation.country || "";
-      formData.latitude = matchingStation.latitude
-        ? String(matchingStation.latitude)
-        : "";
-      formData.longitude = matchingStation.longitude
-        ? String(matchingStation.longitude)
-        : "";
-      formData.distance = matchingStation.distance
-        ? String(matchingStation.distance)
-        : "";
-      formData.bearing = matchingStation.bearing
-        ? String(matchingStation.bearing)
-        : "";
+      selectedStationData = match;
 
-      sunriseTime = calculateSunrise() + " UTC";
-      sunsetTime = calculateSunset() + " UTC";
-      formData.sunrise =
-        sunriseTime !== "N/A UTC" ? sunriseTime.replace(" UTC", "") : "";
-      formData.sunset =
-        sunsetTime !== "N/A UTC" ? sunsetTime.replace(" UTC", "") : "";
+      const sunrise = calculateSunrise();
+        const sunset = calculateSunset();
+        formData.sunrise = sunrise;
+        formData.sunset = sunset;
+        
+        // Update display variables
+        sunriseTime = sunrise !== "N/A" ? sunrise + " UTC" : "N/A";
+        sunsetTime = sunset !== "N/A" ? sunset + " UTC" : "N/A";
 
-      selectedStationData = matchingStation;
-
-      if (matchingStation.khz) {
-        const freq = parseFloat(matchingStation.khz.trim());
+      if (match.khz) {
+        const freq = parseFloat(match.khz.trim());
         if (!isNaN(freq)) {
           // DON'T update selectedFrequency here - we want to preserve the current selection
           updateFrequencySelection(freq);
         }
       }
 
-      console.log(
-        `Found FCC station: ${matchingStation.station} on ${matchingStation.khz} kHz`
-      );
+      console.log(`Found FCC station: ${match.station} on ${match.khz} kHz`);
+      console.log(`Sunrise: ${sunriseTime}, Sunset: ${sunsetTime}`);
     } else {
-      console.log(`No FCC station found for callsign: ${callsignInput}`);
-      formData.latitude = "";
-      formData.longitude = "";
-      formData.distance = "";
-      formData.bearing = "";
-      formData.sunrise = "";
-      formData.sunset = "";
+      clearCallsignData();
     }
   }
 
@@ -1087,6 +1147,10 @@
     const value = event.target.value;
     formData.callSign = value; // Keep original case during typing
 
+    if (shouldUppercaseCallsign(value)) {
+      formData.callSign = value.toUpperCase();
+    }
+
     if (searchTimeout) {
       clearTimeout(searchTimeout);
     }
@@ -1100,32 +1164,21 @@
     }, 500);
   }
 
-  // Add blur handler to uppercase when field loses focus (if conditions met)
-  function handleCallsignBlur(event) {
-    const value = formData.callSign;
-
-    if (shouldUppercaseCallsign(value)) {
-      formData.callSign = value.toUpperCase();
-    }
-    // If conditions aren't met, leave it as-is (mixed case or multi-word)
-  }
-
-
   function handleFrequencyInput(event) {
-    // const value = event.target.value;
-    // formData.frequency = value; // Store the value as entered
+    const value = event.target.value;
+    formData.frequency = value; // Store the value as entered
 
-    // // If the frequency field is not empty, update selectedFrequency
-    // if (value && value.trim() !== "") {
-    //   const freq = parseFloat(value);
-    //   if (!isNaN(freq)) {
-    //     selectedFrequency = freq;
-    //     updateFrequencyDisplay();
-    //   }
-    // } else {
-    //   // If the field is empty, clear the selection
-    //   selectedFrequency = null;
-    // }
+    // If the frequency field is not empty, update selectedFrequency
+    if (value && value.trim() !== "") {
+      const freq = parseFloat(value);
+      if (!isNaN(freq)) {
+        selectedFrequency = freq;
+        updateFrequencyDisplay();
+      }
+    } else {
+      // If the field is empty, clear the selection
+      selectedFrequency = null;
+    }
 
     // Clear callsign data when frequency is manually changed (to avoid conflicts)
     if (formData.callSign) {
@@ -1148,7 +1201,7 @@
 
   function updateSunTimes() {
     if (selectedStationData && formData.dateUTC) {
-      const sunrise = calculateSunrise();
+      sunrise = calculateSunrise();
       const sunset = calculateSunset();
       return { sunrise, sunset };
     }
@@ -1340,7 +1393,7 @@
                   id="frequency"
                   type="number"
                   step="1"
-                  bind:value={formData.frequency}
+                  value={formData.frequency}
                   on:blur={handleFrequencyInput}
                   on:wheel={(e) => e.preventDefault()}
                   required
@@ -1359,8 +1412,7 @@
                   id="callSign"
                   type="text"
                   bind:value={formData.callSign}
-                  on:input={handleCallsignInput}
-                  on:blur={handleCallsignBlur}
+                  on:blur={handleCallsignInput}
                   required
                   class:field-valid={formData.callSign}
                   class:field-empty={!formData.callSign}

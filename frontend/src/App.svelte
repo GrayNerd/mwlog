@@ -1,5 +1,6 @@
 <script>
   import { onMount, onDestroy } from "svelte";
+  import SunCalc from 'suncalc';  // Add this import
   import {
     GetAllLoggings,
     AddLogging,
@@ -9,8 +10,6 @@
     LoadFCCList,
     ImportFCCData,
   } from "../wailsjs/go/main/App";
-import * as SunCalc from 'suncalc';
-
   import SettingsDialog from "./components/SettingsDialog.svelte";
   import FCCList from "./components/FCCList.svelte";
   import FreqList from "./components/FreqList.svelte";
@@ -129,6 +128,7 @@ import * as SunCalc from 'suncalc';
 
   let stateValid = true;
 
+  // Initialize display variables
   let sunriseTime = "N/A";
   let sunsetTime = "N/A";
 
@@ -190,13 +190,10 @@ import * as SunCalc from 'suncalc';
   );
 
   function updateFrequencyDisplay() {
-    // This function updates the FCC list display by triggering the reactive statement
-    // in the FCCList component when selectedFrequency changes
     console.log(
       "App: updateFrequencyDisplay called with selectedFrequency:",
       selectedFrequency
     );
-    // The FCCList component will automatically update when selectedFrequency prop changes
   }
 
   function validateFrequency() {
@@ -292,9 +289,7 @@ import * as SunCalc from 'suncalc';
     sunriseTime = "N/A";
     sunsetTime = "N/A";
 
-    console.log(
-      "✅ Callsign and related data cleared"
-    );
+    console.log("✅ Callsign and related data cleared");
   }
 
   async function handleClearForm() {
@@ -333,11 +328,6 @@ import * as SunCalc from 'suncalc';
     sunriseTime = "N/A";
     sunsetTime = "N/A";
     error = null;
-
-    // DO NOT clear frequency selection - keep frequency list and FCC list as they are
-    // DO NOT clear selectedFrequency - keep the current frequency selection
-    // DO NOT reset FCC table - keep the current FCC stations display
-    // DO NOT reset main table - keep the current loggings display
 
     // Restore auto-update and load current time if needed
     autoUpdateEnabled = wasAutoUpdateEnabled;
@@ -402,8 +392,6 @@ import * as SunCalc from 'suncalc';
     sunriseTime = "N/A";
     sunsetTime = "N/A";
     error = null;
-
-    // DO NOT clear frequency selection - keep frequency list and FCC list as they are
 
     // Restore auto-update and load current time
     autoUpdateEnabled = wasAutoUpdateEnabled;
@@ -866,14 +854,10 @@ import * as SunCalc from 'suncalc';
       : "";
     formData.bearing = stationData.bearing ? String(stationData.bearing) : "";
 
-    if (formData.dateUTC && stationData.latitude && stationData.longitude) {
-      const sunrise = calculateSunrise();
-      const sunset = calculateSunset();
-      formData.sunrise = sunrise !== "N/A" ? sunrise : "";
-      formData.sunset = sunset !== "N/A" ? sunset : "";
-    }
-
     selectedStationData = stationData;
+
+    // Calculate and update sunrise/sunset times
+    updateSunTimes();
 
     // Force update the FCC table with the preserved frequency
     if (fccTable && fccTableInitialized) {
@@ -923,8 +907,9 @@ import * as SunCalc from 'suncalc';
     console.log("✅ Form reset to add mode");
   }
 
+  // NEW: Update calculateSunrise and calculateSunset using SunCalc
   function calculateSunrise() {
-    console.log("=== SUNRISE CALCULATION ===");
+    console.log("=== SUNRISE CALCULATION with SunCalc ===");
 
     if (!selectedStationData) {
       console.log("❌ No selectedStationData");
@@ -943,20 +928,34 @@ import * as SunCalc from 'suncalc';
       const lat = parseFloat(selectedStationData.latitude);
       const lon = parseFloat(selectedStationData.longitude);
 
-      console.log("✅ Calculating sunrise with:", { date: formData.dateUTC, lat, lon });
+      console.log("✅ Calculating sunrise with SunCalc:", { 
+        date: formData.dateUTC, 
+        lat, 
+        lon 
+      });
 
-      // Use the corrected function
-      const sunrise = calculateSolarTime(formData.dateUTC, lat, lon, true);
-      console.log("✅ Calculated sunrise:", sunrise);
-      return sunrise;
+      // Create a Date object from the UTC date
+      const date = new Date(formData.dateUTC + 'T00:00:00Z');
+      
+      // Use SunCalc to get sunrise time
+      const times = SunCalc.getTimes(date, lat, lon);
+      const sunriseUTC = times.sunrise; // This is a Date object in UTC
+      
+      // Format as HHMM UTC
+      const hours = sunriseUTC.getUTCHours().toString().padStart(2, '0');
+      const minutes = sunriseUTC.getUTCMinutes().toString().padStart(2, '0');
+      const sunriseFormatted = `${hours}${minutes}`;
+      
+      console.log("✅ Calculated sunrise:", sunriseFormatted);
+      return sunriseFormatted;
     } catch (error) {
-      console.error("Error in calculateSunrise:", error);
-      return "Error";
+      console.error("Error in calculateSunrise with SunCalc:", error);
+      return "N/A";
     }
   }
 
   function calculateSunset() {
-    console.log("=== SUNSET CALCULATION ===");
+    console.log("=== SUNSET CALCULATION with SunCalc ===");
 
     if (!selectedStationData) {
       console.log("❌ No selectedStationData");
@@ -975,108 +974,68 @@ import * as SunCalc from 'suncalc';
       const lat = parseFloat(selectedStationData.latitude);
       const lon = parseFloat(selectedStationData.longitude);
 
-      console.log("✅ Calculating sunset with:", { date: formData.dateUTC, lat, lon });
-
-      const sunset = calculateSolarTime(formData.dateUTC, lat, lon, false);
-      console.log("✅ Calculated sunset", sunset);
-      return sunset
-    } catch (error) {
-      console.error("❌ Error calculating sunset:", error);
-      return "N/A";
-    }
-  }
-
-  function calculateSolarTime(
-    dateString,
-    latitude,
-    longitude,
-    isSunrise = true
-  ) {
-    if (!dateString || latitude === undefined || longitude === undefined) {
-      console.error("Missing data for solar calculation:", {
-        dateString,
-        latitude,
-        longitude,
+      console.log("✅ Calculating sunset with SunCalc:", { 
+        date: formData.dateUTC, 
+        lat, 
+        lon 
       });
+
+      // Create a Date object from the UTC date
+      const date = new Date(formData.dateUTC + 'T00:00:00Z');
+      
+      // Use SunCalc to get sunset time
+      const times = SunCalc.getTimes(date, lat, lon);
+      const sunsetUTC = times.sunset; // This is a Date object in UTC
+      
+      // Format as HHMM UTC
+      const hours = sunsetUTC.getUTCHours().toString().padStart(2, '0');
+      const minutes = sunsetUTC.getUTCMinutes().toString().padStart(2, '0');
+      const sunsetFormatted = `${hours}${minutes}`;
+      
+      console.log("✅ Calculated sunset:", sunsetFormatted);
+      return sunsetFormatted;
+    } catch (error) {
+      console.error("Error in calculateSunset with SunCalc:", error);
       return "N/A";
     }
-
-    // 1. Create the date object correctly for the target day
-    // The dateString is expected in 'YYYY-MM-DD' format (e.g., "2025-12-25").
-    // Create it as local noon for reliability, then adjust.
-    const date = new Date(dateString + "T12:00:00");
-    const year = date.getFullYear();
-    const month = date.getMonth(); // 0-indexed
-    const day = date.getDate();
-
-    // 2. Convert latitude/longitude to numbers and radians
-    const latRad = (parseFloat(latitude) * Math.PI) / 180;
-    const lon = parseFloat(longitude);
-
-    // 3. Calculate the day of the year (1-365/366)
-    const start = new Date(year, 0, 0);
-    const diff = date - start;
-    const oneDay = 1000 * 60 * 60 * 24;
-    const dayOfYear = Math.floor(diff / oneDay);
-
-    // 4. Solar declination calculation (simplified)
-    const declination =
-      0.4093 * Math.sin((2 * Math.PI * (dayOfYear - 81)) / 368);
-
-    // 5. Hour angle from the zenith
-    const hourAngle = Math.acos(-Math.tan(latRad) * Math.tan(declination));
-
-    // 6. Calculate solar time in hours (UTC-based)
-    let solarTimeHours;
-    if (isSunrise) {
-      solarTimeHours = 12 - (hourAngle * 180) / Math.PI / 15;
-    } else {
-      solarTimeHours = 12 + (hourAngle * 180) / Math.PI / 15;
-    }
-
-    // 7. CORRECT FOR LONGITUDE (ESSENTIAL STEP)
-    // Adjust from solar time to local mean time: add longitude correction
-    // 360° longitude = 24 hours, so 1° = 4 minutes
-    const longitudeCorrection = lon / 15; // Convert longitude to hours
-    solarTimeHours += longitudeCorrection;
-
-    // 8. Ensure the time is within 0-24 range and format
-    solarTimeHours = solarTimeHours % 24;
-    if (solarTimeHours < 0) solarTimeHours += 24;
-
-    const hours = Math.floor(solarTimeHours);
-    const minutes = Math.floor((solarTimeHours - hours) * 60);
-    return `${String(hours).padStart(2, "0")}${String(minutes).padStart(2, "0")}`;
   }
 
+  // NEW: Function to update both sunrise and sunset times
+  function updateSunTimes() {
+    if (!selectedStationData || !formData.dateUTC) {
+      sunriseTime = "N/A";
+      sunsetTime = "N/A";
+      formData.sunrise = "";
+      formData.sunset = "";
+      return;
+    }
 
-// Replace with this:
-$: if (formData.callSign && formData.dateUTC && selectedStationData) {
-    // Calculate and update form data
-    const sunrise = calculateSunrise();
-    const sunset = calculateSunset();
-    
-    formData.sunrise = sunrise;
-    formData.sunset = sunset;
-    
-    // ALSO update the display variables
-    sunriseTime = sunrise !== "N/A" ? sunrise + " UTC" : "N/A";
-    sunsetTime = sunset !== "N/A" ? sunset + " UTC" : "N/A";
-    
-    console.log("Sun times updated:", sunriseTime, sunsetTime);
-}
+    try {
+      const sunrise = calculateSunrise();
+      const sunset = calculateSunset();
+      
+      // Update form data
+      formData.sunrise = sunrise;
+      formData.sunset = sunset;
+      
+      // Update display variables
+      sunriseTime = sunrise !== "N/A" ? sunrise + " UTC" : "N/A";
+      sunsetTime = sunset !== "N/A" ? sunset + " UTC" : "N/A";
+      
+      console.log("✅ Updated sun times:", sunriseTime, sunsetTime);
+    } catch (error) {
+      console.error("Error updating sun times:", error);
+      sunriseTime = "N/A";
+      sunsetTime = "N/A";
+      formData.sunrise = "";
+      formData.sunset = "";
+    }
+  }
 
-// Also update when date changes
-$: if (formData.dateUTC && selectedStationData) {
-    const sunrise = calculateSunrise();
-    const sunset = calculateSunset();
-    
-    formData.sunrise = sunrise;
-    formData.sunset = sunset;
-    
-    sunriseTime = sunrise !== "N/A" ? sunrise + " UTC" : "N/A";
-    sunsetTime = sunset !== "N/A" ? sunset + " UTC" : "N/A";
-}
+  // Reactive statement to update sun times when station data or date changes
+  $: if (selectedStationData && formData.dateUTC) {
+    updateSunTimes();
+  }
 
   function handleCallsignSearch() {
     console.log("handlecallsignsearch");
@@ -1091,9 +1050,9 @@ $: if (formData.dateUTC && selectedStationData) {
     const match = fccList.find(
       (station) => station.station.toUpperCase() === callsignUpper
     );
-    console.log(`match is ${match}`);
+    
     if (match) {
-      console.log("in match");
+      console.log("Found station match:", match);
       formData.frequency = match.khz ? match.khz.trim() : "";
       formData.city = match.city || "";
       formData.state = match.state || "";
@@ -1105,25 +1064,17 @@ $: if (formData.dateUTC && selectedStationData) {
 
       selectedStationData = match;
 
-      const sunrise = calculateSunrise();
-        const sunset = calculateSunset();
-        formData.sunrise = sunrise;
-        formData.sunset = sunset;
-        
-        // Update display variables
-        sunriseTime = sunrise !== "N/A" ? sunrise + " UTC" : "N/A";
-        sunsetTime = sunset !== "N/A" ? sunset + " UTC" : "N/A";
+      // Calculate and update sunrise/sunset immediately
+      updateSunTimes();
 
       if (match.khz) {
         const freq = parseFloat(match.khz.trim());
         if (!isNaN(freq)) {
-          // DON'T update selectedFrequency here - we want to preserve the current selection
           updateFrequencySelection(freq);
         }
       }
 
       console.log(`Found FCC station: ${match.station} on ${match.khz} kHz`);
-      console.log(`Sunrise: ${sunriseTime}, Sunset: ${sunsetTime}`);
     } else {
       clearCallsignData();
     }
@@ -1132,13 +1083,11 @@ $: if (formData.dateUTC && selectedStationData) {
   function updateFrequencySelection(freq) {
     console.log("Updating frequency selection to:", freq);
     selectedFrequency = freq;
-    // Additional logic if needed to update the frequency selection in other components
   }
 
   function clearFrequencySelection() {
     console.log("Clearing frequency selection");
     selectedFrequency = null;
-    // Additional logic if needed to clear the frequency selection in other components
   }
 
   let searchTimeout;
@@ -1199,17 +1148,6 @@ $: if (formData.dateUTC && selectedStationData) {
     sunset: sunsetTime,
   };
 
-  function updateSunTimes() {
-    if (selectedStationData && formData.dateUTC) {
-      sunrise = calculateSunrise();
-      const sunset = calculateSunset();
-      return { sunrise, sunset };
-    }
-    return { sunrise: "N/A", sunset: "N/A" };
-  }
-
-  $: sunTimes = updateSunTimes();
-
   function shouldUppercaseCallsign(callsign) {
     if (!callsign || callsign.trim() === "") return false;
 
@@ -1230,6 +1168,7 @@ $: if (formData.dateUTC && selectedStationData) {
   }
 </script>
 
+<!-- The rest of your template remains the same -->
 <div class="app">
   {#if error}
     <button
@@ -1477,16 +1416,14 @@ $: if (formData.dateUTC && selectedStationData) {
                   <div class="location-pair">
                     <span class="location-label">Latitude: </span>
                     <span class="location-value location-number"
-                      >{selectedStationData?.latitude?.toFixed(4) ||
-                        "N/A"}</span
+                      >{locationDisplay.latitude}</span
                     >
                     <span> </span>
                   </div>
                   <div class="location-pair">
                     <span class="location-label"> Longitude: </span>
                     <span class="location-value location-number"
-                      >{selectedStationData?.longitude?.toFixed(4) ||
-                        "N/A"}</span
+                      >{locationDisplay.longitude}</span
                     >
                   </div>
                 </div>
@@ -1494,18 +1431,14 @@ $: if (formData.dateUTC && selectedStationData) {
                   <div class="location-pair">
                     <span class="location-label">Distance: </span>
                     <span class="location-value location-number"
-                      >{selectedStationData?.distance
-                        ? Math.round(selectedStationData.distance) + " km"
-                        : "N/A"}</span
+                      >{locationDisplay.distance}</span
                     >
                     <span> </span>
                   </div>
                   <div class="location-pair">
                     <span class="location-label">Bearing: </span>
                     <span class="location-value location-number"
-                      >{selectedStationData?.bearing
-                        ? Math.round(selectedStationData.bearing) + "°"
-                        : "N/A"}</span
+                      >{locationDisplay.bearing}</span
                     >
                   </div>
                 </div>
@@ -1513,14 +1446,14 @@ $: if (formData.dateUTC && selectedStationData) {
                   <div class="location-pair">
                     <span class="location-label">Sunrise: </span>
                     <span class="location-value location-number"
-                      >{sunriseTime}</span
+                      >{locationDisplay.sunrise}</span
                     >
                     <span> </span>
                   </div>
                   <div class="location-pair">
                     <span class="location-label">Sunset: </span>
                     <span class="location-value location-number"
-                      >{sunsetTime}</span
+                      >{locationDisplay.sunset}</span
                     >
                   </div>
                 </div>

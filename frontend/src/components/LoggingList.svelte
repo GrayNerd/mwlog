@@ -4,17 +4,17 @@
   import { TabulatorFull as Tabulator } from "tabulator-tables";
 
   // Props
-    export let formData;
-    let localTableInitialized = false;
-    let tableInitialized = false;
-    export let selectedFrequency;
-  
-    // Expose the table instance so parent component can access it
-    let table;
-   let loading = false;
-    let error = null;
-  
-    // Function to refresh the table - to be called by parent
+  export let formData;
+  let localTableInitialized = false;
+  let tableInitialized = false;
+  export let selectedFrequency;
+
+  // Expose the table instance so parent component can access it
+  let table;
+  let loading = false;
+  let error = null;
+
+  // Function to refresh the table - to be called by parent
 
   // Function to refresh the table - to be called by parent
 
@@ -94,10 +94,10 @@
 
             if (e.target.classList?.contains("delete-btn")) {
               if (confirm("Delete this logging?")) {
-                dispatch('deleteLogging', {id: data.id});
+                dispatch("deleteLogging", { id: data.id });
               }
             } else if (e.target.classList?.contains("edit-btn")) {
-              dispatch('editLogging', data);
+              dispatch("editLogging", data);
             }
           },
         });
@@ -107,7 +107,7 @@
     } catch (err) {
       console.error("❌ Error enabling Actions column:", err);
     }
- }
+  }
 
   // Function to initialize the table
   async function initTable() {
@@ -307,13 +307,13 @@
               ) {
                 e.stopImmediatePropagation();
                 const id = parseInt(e.target.getAttribute("data-id"));
-                dispatch('deleteLogging', {id});
+                dispatch("deleteLogging", { id });
               } else if (
                 e.target instanceof HTMLElement &&
                 e.target.classList.contains("edit-btn")
               ) {
                 e.stopImmediatePropagation();
-                dispatch('editLogging', data);
+                dispatch("editLogging", data);
               }
             },
           },
@@ -324,10 +324,10 @@
         console.log("✅ Table built successfully");
         localTableInitialized = true;
         tableInitialized = true;
-        
+
         // Dispatch event to parent that table is ready
-        dispatch('tableInitialized', { tableInitialized: true });
-        dispatch('tableRef', { tableRef: table });
+        dispatch("tableInitialized", { tableInitialized: true });
+        dispatch("tableRef", { tableRef: table });
 
         setTimeout(() => {
           table.redraw(true);
@@ -358,17 +358,25 @@
         filteredData = loggings.filter(
           (log) => log.callSign.toUpperCase() === callSignUpper
         );
-        console.log(`🔍 Filtered to ${filteredData.length} loggings for callsign: ${callSignUpper}`);
-      } else if (selectedFrequency || (formData.frequency && formData.frequency.trim() !== "")) {
+        console.log(
+          `🔍 Filtered to ${filteredData.length} loggings for callsign: ${callSignUpper}`
+        );
+      } else if (
+        selectedFrequency ||
+        (formData.frequency && formData.frequency.trim() !== "")
+      ) {
         // Use selectedFrequency if available, otherwise use formData.frequency
-        const freq = selectedFrequency !== null && selectedFrequency !== undefined
-          ? selectedFrequency
-          : parseFloat(formData.frequency);
+        const freq =
+          selectedFrequency !== null && selectedFrequency !== undefined
+            ? selectedFrequency
+            : parseFloat(formData.frequency);
         if (freq) {
           filteredData = loggings.filter(
             (log) => parseFloat(log.frequency) === parseFloat(freq)
           );
-          console.log(`🔍 Filtered to ${filteredData.length} loggings for frequency: ${freq} kHz`);
+          console.log(
+            `🔍 Filtered to ${filteredData.length} loggings for frequency: ${freq} kHz`
+          );
         }
       }
 
@@ -393,7 +401,6 @@
       setTimeout(() => {
         table.redraw(true);
       }, 50);
-
     } catch (err) {
       console.error("❌ Error loading loggings:", err);
       error = "Error loading loggings: " + (err.message || "Unknown error");
@@ -429,21 +436,48 @@
 
       // Apply filtering based on current form data
       let filteredData = [...allLoggings];
-      if (formData.callSign && formData.callSign.trim() !== "") {
+
+      // IMPORTANT: Check if formData exists and has callsign/frequency
+      if (formData && formData.callSign && formData.callSign.trim() !== "") {
         const callSignUpper = formData.callSign.toUpperCase().trim();
         filteredData = allLoggings.filter(
           (log) => log.callSign.toUpperCase() === callSignUpper
         );
-      } else if (selectedFrequency || (formData.frequency && formData.frequency.trim() !== "")) {
-        // Use selectedFrequency if available, otherwise use formData.frequency
-        const freq = selectedFrequency !== null && selectedFrequency !== undefined
-          ? selectedFrequency
-          : parseFloat(formData.frequency);
+        console.log(
+          `🔍 Filtered to ${filteredData.length} loggings for callsign: ${callSignUpper}`
+        );
+      } else if (
+        selectedFrequency !== null &&
+        selectedFrequency !== undefined
+      ) {
+        // Use selectedFrequency if it's explicitly set
+        const freq = selectedFrequency;
         if (freq) {
           filteredData = allLoggings.filter(
             (log) => parseFloat(log.frequency) === parseFloat(freq)
           );
+          console.log(
+            `🔍 Filtered to ${filteredData.length} loggings for frequency: ${freq} kHz`
+          );
         }
+      } else if (
+        formData &&
+        formData.frequency &&
+        formData.frequency.trim() !== ""
+      ) {
+        // Fallback to formData.frequency if selectedFrequency is not set
+        const freq = parseFloat(formData.frequency);
+        if (!isNaN(freq)) {
+          filteredData = allLoggings.filter(
+            (log) => parseFloat(log.frequency) === freq
+          );
+          console.log(
+            `🔍 Filtered to ${filteredData.length} loggings for frequency: ${freq} kHz`
+          );
+        }
+      } else {
+        // No filters - show all loggings
+        console.log("📋 Showing all loggings (no filters applied)");
       }
 
       // Sort the data by date (newest first) then by time (newest first)
@@ -457,7 +491,7 @@
       table.setData(filteredData);
 
       if (filteredData.length === 0) {
-        console.log("lö No data after filtering, showing empty state");
+        console.log("No data after filtering, showing empty state");
         showEmptyTableState();
       } else {
         console.log(`✅ Table refreshed with ${filteredData.length} records`);
@@ -467,23 +501,22 @@
       setTimeout(() => {
         table.redraw(true);
       }, 50);
-
     } catch (err) {
       console.error("❌ Error refreshing table:", err);
       error = "Error refreshing table: " + (err.message || "Unknown error");
     }
   }
-  
+
   // Expose the refreshTable function to parent component
   export { refreshTable };
-  
+
   // Dispatch custom events to parent
-  import { createEventDispatcher } from 'svelte';
+  import { createEventDispatcher } from "svelte";
   const dispatch = createEventDispatcher();
 
   onMount(async () => {
     initTable();
-    
+
     // Load the loggings data after a short delay to ensure table is ready
     setTimeout(async () => {
       await loadLoggings();
@@ -527,7 +560,7 @@
     flex: 1 1 auto;
     min-height: 200px;
     height: 200px;
- }
+  }
 
   .table-header {
     padding: 10px 15px;
@@ -562,7 +595,7 @@
     text-align: center;
     color: #00d9ff;
     font-size: 1.1rem;
- }
+  }
 
   .loading-details {
     font-size: 0.9rem;
@@ -656,7 +689,7 @@
   :global(.edit-btn) {
     background: #2196f3;
     color: white;
- }
+  }
 
   :global(.edit-btn:hover) {
     background: #1976d2;

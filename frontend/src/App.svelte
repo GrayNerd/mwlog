@@ -150,34 +150,41 @@
     );
   })();
 
-  // Update the table when filteredLoggings changes
-  $: {
-    if (formData.callSign && formData.callSign.trim() !== "") {
-      // Refresh the logging list with all loggings, allowing it to filter by callsign
-      if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
-        GetAllLoggings().then((allLoggings) => {
-          loggingListRef.refreshTable(allLoggings);
-        });
-      }
-    } else if (
-      selectedFrequency ||
-      (formData.frequency && formData.frequency.trim() !== "")
-    ) {
-      // Refresh the logging list with all loggings, allowing it to filter by frequency
-      if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
-        GetAllLoggings().then((allLoggings) => {
-          loggingListRef.refreshTable(allLoggings);
-        });
-      }
-    } else {
-      // Refresh the logging list with all loggings, showing all data
+// Update the table when filteredLoggings changes
+$: {
+  if (formData.callSign && formData.callSign.trim() !== "") {
+    // Refresh the logging list with all loggings, allowing it to filter by callsign
+    if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
+      GetAllLoggings().then((allLoggings) => {
+        loggingListRef.refreshTable(allLoggings);
+      });
+    }
+  } else if (selectedFrequency !== null && selectedFrequency !== undefined) {
+    // Only filter by frequency if selectedFrequency is explicitly set
+    if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
+      GetAllLoggings().then((allLoggings) => {
+        loggingListRef.refreshTable(allLoggings);
+      });
+    }
+  } else if (formData.frequency && formData.frequency.trim() !== "") {
+    // Fallback to formData.frequency if selectedFrequency is not set
+    const freq = parseFloat(formData.frequency);
+    if (!isNaN(freq)) {
       if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
         GetAllLoggings().then((allLoggings) => {
           loggingListRef.refreshTable(allLoggings);
         });
       }
     }
+  } else {
+    // Show all loggings when no filters are active
+    if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
+      GetAllLoggings().then((allLoggings) => {
+        loggingListRef.refreshTable(allLoggings);
+      });
+    }
   }
+}
 
   let selectedStationData = null;
 
@@ -292,71 +299,74 @@
     console.log("✅ Callsign and related data cleared");
   }
 
-  async function handleClearForm() {
-    console.log("🔄 Clearing entry form only...");
+async function handleClearForm() {
+  console.log("🔄 Clearing entry form only...");
 
-    // Store auto-update state
-    const wasAutoUpdateEnabled = autoUpdateEnabled;
+  // Store auto-update state
+  const wasAutoUpdateEnabled = autoUpdateEnabled;
 
-    // Temporarily disable reactive updates
-    autoUpdateEnabled = false;
+  // Temporarily disable reactive updates
+  autoUpdateEnabled = false;
 
-    // Completely reset all form data
-    formData = {
-      id: null,
-      callSign: "",
-      frequency: "",
-      city: "",
-      state: "",
-      country: "",
-      dateHeard: "",
-      timeHeard: "",
-      dateUTC: "",
-      timeUTC: "",
-      notes: "",
-      latitude: "",
-      longitude: "",
-      distance: "",
-      bearing: "",
-      sunrise: "",
-      sunset: "",
-    };
+  // Completely reset all form data
+  formData = {
+    id: null,
+    callSign: "",
+    frequency: "",
+    city: "",
+    state: "",
+    country: "",
+    dateHeard: "",
+    timeHeard: "",
+    dateUTC: "",
+    timeUTC: "",
+    notes: "",
+    latitude: "",
+    longitude: "",
+    distance: "",
+    bearing: "",
+    sunrise: "",
+    sunset: "",
+  };
 
-    // Reset form-specific states
-    stateValid = true;
-    selectedStationData = null;
-    sunriseTime = "N/A";
-    sunsetTime = "N/A";
-    error = null;
+  // Reset form-specific states
+  stateValid = true;
+  selectedStationData = null;
+  sunriseTime = "N/A";
+  sunsetTime = "N/A";
+  error = null;
 
-    // Restore auto-update and load current time if needed
-    autoUpdateEnabled = wasAutoUpdateEnabled;
-    if (autoUpdateEnabled) {
-      await loadCurrentDateTime();
-    } else {
-      // If auto-update is disabled, we still need to set some default date/time
-      const now = new Date();
-      const year = now.getUTCFullYear();
-      const month = String(now.getUTCMonth() + 1).padStart(2, "0");
-      const day = String(now.getUTCDate()).padStart(2, "0");
-      formData.dateUTC = `${year}-${month}-${day}`;
+  // CRITICAL: Clear ALL filtering variables
+  selectedFrequency = null; // This is the main filtering variable
+  clearFrequencySelection(); // Call this to ensure frequency selection is cleared
 
-      const hours = String(now.getUTCHours()).padStart(2, "0");
-      const minutes = String(now.getUTCMinutes()).padStart(2, "0");
-      formData.timeUTC = `${hours}${minutes}`;
-      updateDateTimeFields();
-    }
+  // Restore auto-update and load current time if needed
+  autoUpdateEnabled = wasAutoUpdateEnabled;
+  if (autoUpdateEnabled) {
+    await loadCurrentDateTime();
+  } else {
+    // If auto-update is disabled, we still need to set some default date/time
+    const now = new Date();
+    const year = now.getUTCFullYear();
+    const month = String(now.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(now.getUTCDate()).padStart(2, "0");
+    formData.dateUTC = `${year}-${month}-${day}`;
 
-    // After clearing the form, refresh the logging list to filter by the selected frequency
-    if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
-      const allLoggings = await GetAllLoggings();
-      await loggingListRef.refreshTable(allLoggings);
-    }
-
-    console.log(
-      "✅ Entry form cleared (frequency list, FCC list, and table data preserved)"
-    );
+    const hours = String(now.getUTCHours()).padStart(2, "0");
+    const minutes = String(now.getUTCMinutes()).padStart(2, "0");
+    formData.timeUTC = `${hours}${minutes}`;
+    updateDateTimeFields();
   }
+
+  // After clearing the form, refresh the logging list WITHOUT filtering
+  if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
+    const allLoggings = await GetAllLoggings();
+    // The formData is now empty, so refreshTable should show all loggings
+    await loggingListRef.refreshTable(allLoggings);
+  }
+
+  console.log("✅ Entry form cleared - showing ALL loggings");
+}
 
   async function resetForm() {
     console.log("🔄 Resetting form (cancel edit)...");

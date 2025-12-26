@@ -1981,78 +1981,13 @@
     padding-right: 8px !important;
   }
 
-  /* Action buttons styling */
-  :global(.edit-btn),
-  :global(.delete-btn) {
-    padding: 4px 8px !important;
-    margin: 0 2px !important;
-    font-size: 11px !important;
-    border-radius: 3px !important;
-    border: none;
-    cursor: pointer;
-    font-weight: 600;
-    transition: all 0.2s;
-    line-height: 1 !important;
-    height: 22px !important;
-  }
-
-  :global(.edit-btn) {
-    background: #2196f3;
-    color: white;
-  }
-
-  :global(.edit-btn:hover) {
-    background: #1976d2;
-  }
-
-  :global(.edit-btn:disabled),
-  :global(.delete-btn:disabled) {
-    background: #666 !important;
-    cursor: not-allowed;
-    opacity: 0.5;
-  }
-
-  :global(.delete-btn) {
-    background: #f44336;
-    color: white;
-  }
-
-  :global(.delete-btn:hover) {
-    background: #da190b;
-  }
-
   /* Remove extra padding from action column cells */
   :global(.tabulator-cell[title="Actions"]) {
     padding: 2px 4px !important;
   }
 
-  /* Field sizing */
-  #dateUTC {
-    width: 110px;
-  }
-
-  #timeUTC {
-    width: 70px;
-  }
-
-  #frequency {
-    width: 70px;
-  }
-
-  #callSign {
-    width: 90px;
-  }
-
-  #city {
-    width: 110;
-  }
-
   #state {
     width: 100%;
-  }
-
-  #country {
-    width: 110px;
   }
 
   /* Responsive adjustments */
@@ -2169,41 +2104,6 @@
     min-width: 70px;
   }
 
-  /* Log button styles */
-  :global(.log-btn) {
-    background: #4caf50 !important;
-    color: white !important;
-    border: none !important;
-    border-radius: 3px !important;
-    padding: 4px 8px !important;
-    font-size: 11px !important;
-    cursor: pointer !important;
-    font-weight: 600 !important;
-    transition: all 0.2s !important;
-    line-height: 1 !important;
-    height: 22px !important;
-    width: 100% !important;
-  }
-
-  :global(.log-btn:hover) {
-    background: #45a049 !important;
-    transform: translateY(-1px) !important;
-  }
-
-  /* Adjust form layout to accommodate location info */
-  .form-row.compact-line {
-    grid-template-columns: 110px 70px 70px 90px 110px 70px 110px 1fr;
-    gap: 10px;
-    margin-bottom: 10px;
-    align-items: end;
-  }
-
-  /* Ensure the location info stays aligned */
-  .country-group {
-    margin-left: 40px;
-    width: 110px;
-  }
-
   .clear-btn {
     background: #f44336 !important;
     color: white !important;
@@ -2212,10 +2112,6 @@
   .clear-btn:hover:not(:disabled) {
     background: #da190b !important;
     transform: translateY(-1px);
-  }
-
-  .form-container {
-    height: 100px;
   }
 
   /* Settings dialog styles */

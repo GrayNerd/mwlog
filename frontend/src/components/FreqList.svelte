@@ -213,7 +213,7 @@
     }
   }
 
-  function toggleRigConnection() {
+  async function toggleRigConnection() {
     connectionEnabled = !connectionEnabled;
 
     if (!connectionEnabled) {
@@ -232,8 +232,19 @@
       reconnectionAttempts = 0;
       rigStatusMessage = "Connecting...";
 
-      startFrequencyPolling();
-      attemptReconnection();
+      try {
+        const connected = await TestRigConnection();
+        if (connected) {
+          await checkRigStatus();
+        } else {
+          startFrequencyPolling();
+          attemptReconnection();
+        }
+      } catch (err) {
+        console.error("Initial connection test failed:", err);
+        startFrequencyPolling();
+        attemptReconnection();
+      }
 
       console.log("📻 Manual connect - connection enabled");
     }

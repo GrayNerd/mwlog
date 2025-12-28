@@ -1125,13 +1125,15 @@ async function handleClearForm() {
 
   function handleFrequencyInput(event) {
     const value = event.target.value;
+    const newFreq = value && value.trim() !== "" ? parseFloat(value) : null;
+    const oldFreq = formData.frequency && formData.frequency.trim() !== "" ? parseFloat(formData.frequency) : null;
+    
     formData.frequency = value; // Store the value as entered
 
     // If the frequency field is not empty, update selectedFrequency
     if (value && value.trim() !== "") {
-      const freq = parseFloat(value);
-      if (!isNaN(freq)) {
-        selectedFrequency = freq;
+      if (!isNaN(newFreq)) {
+        selectedFrequency = newFreq;
         updateFrequencyDisplay();
       }
     } else {
@@ -1139,8 +1141,8 @@ async function handleClearForm() {
       selectedFrequency = null;
     }
 
-    // Clear callsign data when frequency is manually changed (to avoid conflicts)
-    if (formData.callSign) {
+    // Clear callsign data only when frequency is actually changed (to avoid conflicts)
+    if (formData.callSign && newFreq !== oldFreq) {
       clearCallsignData();
     }
   }
@@ -1339,12 +1341,12 @@ async function handleClearForm() {
               <div class="input-group compact freq-group">
                 <label for="frequency">Freq (kHz)</label>
                 <input
+                  on:wheel={(e) => e.preventDefault()}
+                  on:blur={handleFrequencyInput}
                   id="frequency"
                   type="number"
                   step="1"
                   value={formData.frequency}
-                  on:blur={handleFrequencyInput}
-                  on:wheel={(e) => e.preventDefault()}
                   required
                   min="530"
                   max="1700"

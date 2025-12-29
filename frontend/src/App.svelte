@@ -1,6 +1,6 @@
 <script>
   import { onMount, onDestroy } from "svelte";
-  import SunCalc from 'suncalc';  // Add this import
+  import SunCalc from "suncalc"; // Add this import
   import {
     GetAllLoggings,
     AddLogging,
@@ -27,11 +27,7 @@
   let fccList = [];
   let fccTableInitialized = false;
   let selectedFrequency = null;
-
-  // Reference to LoggingList component instance
   let loggingListRef = null;
-
-  // Settings dialog state
   let showSettings = false;
 
   // Country mapping for states/provinces
@@ -150,41 +146,44 @@
     );
   })();
 
-// Update the table when filteredLoggings changes
-$: {
-  if (formData.callSign && formData.callSign.trim() !== "") {
-    // Refresh the logging list with all loggings, allowing it to filter by callsign
-    if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
-      GetAllLoggings().then((allLoggings) => {
-        loggingListRef.refreshTable(allLoggings);
-      });
-    }
-  } else if (selectedFrequency !== null && selectedFrequency !== undefined) {
-    // Only filter by frequency if selectedFrequency is explicitly set
-    if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
-      GetAllLoggings().then((allLoggings) => {
-        loggingListRef.refreshTable(allLoggings);
-      });
-    }
-  } else if (formData.frequency && formData.frequency.trim() !== "") {
-    // Fallback to formData.frequency if selectedFrequency is not set
-    const freq = parseFloat(formData.frequency);
-    if (!isNaN(freq)) {
+  // Update the table when filteredLoggings changes
+  $: {
+    if (formData.callSign && formData.callSign.trim() !== "") {
+      // Refresh the logging list with all loggings, allowing it to filter by callsign
+      if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
+        GetAllLoggings().then((allLoggings) => {
+          loggingListRef.refreshTable(allLoggings);
+        });
+      }
+    } else if (selectedFrequency !== null && selectedFrequency !== undefined) {
+      // Only filter by frequency if selectedFrequency is explicitly set
+      if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
+        GetAllLoggings().then((allLoggings) => {
+          loggingListRef.refreshTable(allLoggings);
+        });
+      }
+    } else if (formData.frequency && formData.frequency.trim() !== "") {
+      // Fallback to formData.frequency if selectedFrequency is not set
+      const freq = parseFloat(formData.frequency);
+      if (!isNaN(freq)) {
+        if (
+          loggingListRef &&
+          typeof loggingListRef.refreshTable === "function"
+        ) {
+          GetAllLoggings().then((allLoggings) => {
+            loggingListRef.refreshTable(allLoggings);
+          });
+        }
+      }
+    } else {
+      // Show all loggings when no filters are active
       if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
         GetAllLoggings().then((allLoggings) => {
           loggingListRef.refreshTable(allLoggings);
         });
       }
     }
-  } else {
-    // Show all loggings when no filters are active
-    if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
-      GetAllLoggings().then((allLoggings) => {
-        loggingListRef.refreshTable(allLoggings);
-      });
-    }
   }
-}
 
   let selectedStationData = null;
 
@@ -195,6 +194,8 @@ $: {
     "stack:",
     new Error().stack
   );
+
+
 
   function updateFrequencyDisplay() {
     console.log(
@@ -299,74 +300,73 @@ $: {
     console.log("✅ Callsign and related data cleared");
   }
 
-async function handleClearForm() {
-  console.log("🔄 Clearing entry form only...");
+  async function handleClearForm() {
+    console.log("🔄 Clearing entry form only...");
 
-  // Store auto-update state
-  const wasAutoUpdateEnabled = autoUpdateEnabled;
+    // Store auto-update state
+    const wasAutoUpdateEnabled = autoUpdateEnabled;
 
-  // Temporarily disable reactive updates
-  autoUpdateEnabled = false;
+    // Temporarily disable reactive updates
+    autoUpdateEnabled = false;
 
-  // Completely reset all form data
-  formData = {
-    id: null,
-    callSign: "",
-    frequency: "",
-    city: "",
-    state: "",
-    country: "",
-    dateHeard: "",
-    timeHeard: "",
-    dateUTC: "",
-    timeUTC: "",
-    notes: "",
-    latitude: "",
-    longitude: "",
-    distance: "",
-    bearing: "",
-    sunrise: "",
-    sunset: "",
-  };
+    // Completely reset all form data
+    formData = {
+      id: null,
+      callSign: "",
+      frequency: "",
+      city: "",
+      state: "",
+      country: "",
+      dateHeard: "",
+      timeHeard: "",
+      dateUTC: "",
+      timeUTC: "",
+      notes: "",
+      latitude: "",
+      longitude: "",
+      distance: "",
+      bearing: "",
+      sunrise: "",
+      sunset: "",
+    };
 
-  // Reset form-specific states
-  stateValid = true;
-  selectedStationData = null;
-  sunriseTime = "N/A";
-  sunsetTime = "N/A";
-  error = null;
+    // Reset form-specific states
+    stateValid = true;
+    selectedStationData = null;
+    sunriseTime = "N/A";
+    sunsetTime = "N/A";
+    error = null;
 
-  // CRITICAL: Clear ALL filtering variables
-  selectedFrequency = null; // This is the main filtering variable
-  clearFrequencySelection(); // Call this to ensure frequency selection is cleared
+    // CRITICAL: Clear ALL filtering variables
+    selectedFrequency = null; // This is the main filtering variable
 
-  // Restore auto-update and load current time if needed
-  autoUpdateEnabled = wasAutoUpdateEnabled;
-  if (autoUpdateEnabled) {
-    await loadCurrentDateTime();
-  } else {
-    // If auto-update is disabled, we still need to set some default date/time
-    const now = new Date();
-    const year = now.getUTCFullYear();
-    const month = String(now.getUTCMonth() + 1).padStart(2, "0");
-    const day = String(now.getUTCDate()).padStart(2, "0");
-    formData.dateUTC = `${year}-${month}-${day}`;
+    // Restore auto-update and load current time if needed
+    autoUpdateEnabled = wasAutoUpdateEnabled;
+    if (autoUpdateEnabled) {
+      await loadCurrentDateTime();
+    } else {
+      // If auto-update is disabled, we still need to set some default date/time
+      const now = new Date();
+      const year = now.getUTCFullYear();
+      const month = String(now.getUTCMonth() + 1).padStart(2, "0");
+      const day = String(now.getUTCDate()).padStart(2, "0");
+      formData.dateUTC = `${year}-${month}-${day}`;
 
-    const hours = String(now.getUTCHours()).padStart(2, "0");
-    const minutes = String(now.getUTCMinutes()).padStart(2, "0");
-    formData.timeUTC = `${hours}${minutes}`;
-    updateDateTimeFields();
+      const hours = String(now.getUTCHours()).padStart(2, "0");
+      const minutes = String(now.getUTCMinutes()).padStart(2, "0");
+      formData.timeUTC = `${hours}${minutes}`;
+      updateDateTimeFields();
+    }
+
+    // After clearing the form, refresh the logging list WITHOUT filtering
+    if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
+      const allLoggings = await GetAllLoggings();
+      // The formData is now empty, so refreshTable should show all loggings
+      await loggingListRef.refreshTable(allLoggings);
+    }
+
+    console.log("✅ Entry form cleared - showing ALL loggings");
   }
-
-  // After clearing the form, refresh the logging list WITHOUT filtering
-  if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
-    const allLoggings = await GetAllLoggings();
-    // The formData is now empty, so refreshTable should show all loggings
-    await loggingListRef.refreshTable(allLoggings);
-  }
-
-  console.log("✅ Entry form cleared - showing ALL loggings");
-}
 
   async function resetForm() {
     console.log("🔄 Resetting form (cancel edit)...");
@@ -775,7 +775,6 @@ async function handleClearForm() {
     error = null;
     selectedFrequency = null;
     selectedStationData = null;
-    clearFrequencySelection();
     sunriseTime = "N/A";
     sunsetTime = "N/A";
 
@@ -808,8 +807,7 @@ async function handleClearForm() {
     formData.sunset = data.sunset || "";
     stateValid = validateState();
 
-    selectedFrequency = null;
-    clearFrequencySelection();
+    selectedFrequency = data.frequency;
 
     document
       .querySelector(".form-container")
@@ -938,24 +936,24 @@ async function handleClearForm() {
       const lat = parseFloat(selectedStationData.latitude);
       const lon = parseFloat(selectedStationData.longitude);
 
-      console.log("✅ Calculating sunrise with SunCalc:", { 
-        date: formData.dateUTC, 
-        lat, 
-        lon 
+      console.log("✅ Calculating sunrise with SunCalc:", {
+        date: formData.dateUTC,
+        lat,
+        lon,
       });
 
       // Create a Date object from the UTC date
-      const date = new Date(formData.dateUTC + 'T00:00:00Z');
-      
+      const date = new Date(formData.dateUTC + "T00:00:00Z");
+
       // Use SunCalc to get sunrise time
       const times = SunCalc.getTimes(date, lat, lon);
       const sunriseUTC = times.sunrise; // This is a Date object in UTC
-      
+
       // Format as HHMM UTC
-      const hours = sunriseUTC.getUTCHours().toString().padStart(2, '0');
-      const minutes = sunriseUTC.getUTCMinutes().toString().padStart(2, '0');
+      const hours = sunriseUTC.getUTCHours().toString().padStart(2, "0");
+      const minutes = sunriseUTC.getUTCMinutes().toString().padStart(2, "0");
       const sunriseFormatted = `${hours}${minutes}`;
-      
+
       console.log("✅ Calculated sunrise:", sunriseFormatted);
       return sunriseFormatted;
     } catch (error) {
@@ -984,24 +982,24 @@ async function handleClearForm() {
       const lat = parseFloat(selectedStationData.latitude);
       const lon = parseFloat(selectedStationData.longitude);
 
-      console.log("✅ Calculating sunset with SunCalc:", { 
-        date: formData.dateUTC, 
-        lat, 
-        lon 
+      console.log("✅ Calculating sunset with SunCalc:", {
+        date: formData.dateUTC,
+        lat,
+        lon,
       });
 
       // Create a Date object from the UTC date
-      const date = new Date(formData.dateUTC + 'T00:00:00Z');
-      
+      const date = new Date(formData.dateUTC + "T00:00:00Z");
+
       // Use SunCalc to get sunset time
       const times = SunCalc.getTimes(date, lat, lon);
       const sunsetUTC = times.sunset; // This is a Date object in UTC
-      
+
       // Format as HHMM UTC
-      const hours = sunsetUTC.getUTCHours().toString().padStart(2, '0');
-      const minutes = sunsetUTC.getUTCMinutes().toString().padStart(2, '0');
+      const hours = sunsetUTC.getUTCHours().toString().padStart(2, "0");
+      const minutes = sunsetUTC.getUTCMinutes().toString().padStart(2, "0");
       const sunsetFormatted = `${hours}${minutes}`;
-      
+
       console.log("✅ Calculated sunset:", sunsetFormatted);
       return sunsetFormatted;
     } catch (error) {
@@ -1023,15 +1021,15 @@ async function handleClearForm() {
     try {
       const sunrise = calculateSunrise();
       const sunset = calculateSunset();
-      
+
       // Update form data
       formData.sunrise = sunrise;
       formData.sunset = sunset;
-      
+
       // Update display variables
       sunriseTime = sunrise !== "N/A" ? sunrise + " UTC" : "N/A";
       sunsetTime = sunset !== "N/A" ? sunset + " UTC" : "N/A";
-      
+
       console.log("✅ Updated sun times:", sunriseTime, sunsetTime);
     } catch (error) {
       console.error("Error updating sun times:", error);
@@ -1060,7 +1058,7 @@ async function handleClearForm() {
     const match = fccList.find(
       (station) => station.station.toUpperCase() === callsignUpper
     );
-    
+
     if (match) {
       console.log("Found station match:", match);
       formData.frequency = match.khz ? match.khz.trim() : "";
@@ -1095,11 +1093,6 @@ async function handleClearForm() {
     selectedFrequency = freq;
   }
 
-  function clearFrequencySelection() {
-    console.log("Clearing frequency selection");
-    selectedFrequency = null;
-  }
-
   let searchTimeout;
 
   function handleCallsignInput(event) {
@@ -1126,23 +1119,25 @@ async function handleClearForm() {
   function handleFrequencyInput(event) {
     const value = event.target.value;
     const newFreq = value && value.trim() !== "" ? parseFloat(value) : null;
-    const oldFreq = formData.frequency && formData.frequency.trim() !== "" ? parseFloat(formData.frequency) : null;
-    
-    formData.frequency = value; // Store the value as entered
+    const oldFreq =
+      formData.frequency && formData.frequency.trim() !== ""
+        ? parseFloat(formData.frequency)
+        : null;
 
-    // If the frequency field is not empty, update selectedFrequency
-    if (value && value.trim() !== "") {
-      if (!isNaN(newFreq)) {
-        selectedFrequency = newFreq;
-        updateFrequencyDisplay();
+    if (formData.callSign && newFreq !== oldFreq && formData.id == null) {
+      formData.frequency = value; // Store the value as entered
+
+      // If the frequency field is not empty, update selectedFrequency
+      if (value && value.trim() !== "") {
+        if (!isNaN(newFreq)) {
+          selectedFrequency = newFreq;
+          updateFrequencyDisplay();
+        }
+      } else {
+        // If the field is empty, clear the selection
+        selectedFrequency = null;
       }
-    } else {
-      // If the field is empty, clear the selection
-      selectedFrequency = null;
-    }
 
-    // Clear callsign data only when frequency is actually changed (to avoid conflicts)
-    if (formData.callSign && newFreq !== oldFreq) {
       clearCallsignData();
     }
   }
@@ -1199,7 +1194,9 @@ async function handleClearForm() {
       on:frequencySelected={(e) => {
         selectedFrequency = e.detail.frequency;
         formData.frequency = e.detail.frequency.toString();
+        formData.id =
         updateFrequencyDisplay();
+        clearCallsignData();
       }}
     />
 

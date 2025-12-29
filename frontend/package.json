@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "ol": "^10.7.0",
+    "suncalc": "^1.9.0",
     "tabulator-tables": "^6.3.1"
   }
 }

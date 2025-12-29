@@ -682,8 +682,8 @@
         dateHeard: formData.dateHeard,
         timeHeard: formData.timeHeard,
         notes: String(formData.notes || "").trim(),
-        latitude: String(formData.latitude || "").trim(),
-        longitude: String(formData.longitude || "").trim(),
+        latitude: formData.latitude ? parseFloat(formData.latitude).toFixed(4) : "",
+        longitude: formData.longitude ? parseFloat(formData.longitude).toFixed(4) : "",
         distance: String(formData.distance || "").trim(),
         bearing: String(formData.bearing || "").trim(),
         sunrise: String(formData.sunrise || "").trim(),
@@ -799,8 +799,8 @@
     formData.state = data.state || "";
     formData.country = data.country || "";
     formData.notes = data.notes || "";
-    formData.latitude = data.latitude || "";
-    formData.longitude = data.longitude || "";
+    formData.latitude = data.latitude ? parseFloat(data.latitude).toFixed(4) : "";
+    formData.longitude = data.longitude ? parseFloat(data.longitude).toFixed(4) : "";
     formData.distance = data.distance || "";
     formData.bearing = data.bearing || "";
     formData.sunrise = data.sunrise || "";
@@ -852,10 +852,10 @@
     formData.state = stationData.state || "";
     formData.country = stationData.country || "";
     formData.latitude = stationData.latitude
-      ? String(stationData.latitude)
+      ? parseFloat(stationData.latitude).toFixed(4)
       : "";
     formData.longitude = stationData.longitude
-      ? String(stationData.longitude)
+      ? parseFloat(stationData.longitude).toFixed(4)
       : "";
     formData.distance = stationData.distance
       ? String(stationData.distance)
@@ -1425,14 +1425,14 @@
                   <div class="location-pair">
                     <span class="location-label">Latitude: </span>
                     <span class="location-value location-number"
-                      >{locationDisplay.latitude}</span
+                      >{formData.latitude}</span
                     >
                     <span> </span>
                   </div>
                   <div class="location-pair">
                     <span class="location-label"> Longitude: </span>
                     <span class="location-value location-number"
-                      >{locationDisplay.longitude}</span
+                      >{formData.longitude}</span
                     >
                   </div>
                 </div>
@@ -1440,14 +1440,14 @@
                   <div class="location-pair">
                     <span class="location-label">Distance: </span>
                     <span class="location-value location-number"
-                      >{locationDisplay.distance}</span
+                      >{formData.distance + " km"}</span
                     >
                     <span> </span>
                   </div>
                   <div class="location-pair">
                     <span class="location-label">Bearing: </span>
                     <span class="location-value location-number"
-                      >{locationDisplay.bearing}</span
+                      >{formData.bearing + "°"}</span
                     >
                   </div>
                 </div>
@@ -1455,14 +1455,14 @@
                   <div class="location-pair">
                     <span class="location-label">Sunrise: </span>
                     <span class="location-value location-number"
-                      >{locationDisplay.sunrise}</span
+                      >{formData.sunrise}</span
                     >
                     <span> </span>
                   </div>
                   <div class="location-pair">
                     <span class="location-label">Sunset: </span>
                     <span class="location-value location-number"
-                      >{locationDisplay.sunset}</span
+                      >{formData.sunset}</span
                     >
                   </div>
                 </div>

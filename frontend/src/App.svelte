@@ -22,6 +22,7 @@
   let table;
   let tableInitialized = false;
   let autoUpdateEnabled = true;
+  let savedDateTime = null;
   let updateInterval;
   let fccTable;
   let fccList = [];
@@ -309,6 +310,9 @@
     // Temporarily disable reactive updates
     autoUpdateEnabled = false;
 
+    // If auto-update is disabled and we have saved date/time, restore it after reset
+    const shouldRestoreDateTime = !wasAutoUpdateEnabled && savedDateTime;
+
     // Completely reset all form data
     formData = {
       id: null,
@@ -345,17 +349,24 @@
     if (autoUpdateEnabled) {
       await loadCurrentDateTime();
     } else {
-      // If auto-update is disabled, we still need to set some default date/time
-      const now = new Date();
-      const year = now.getUTCFullYear();
-      const month = String(now.getUTCMonth() + 1).padStart(2, "0");
-      const day = String(now.getUTCDate()).padStart(2, "0");
-      formData.dateUTC = `${year}-${month}-${day}`;
+      if (shouldRestoreDateTime) {
+        // Restore the saved date/time
+        formData.dateUTC = savedDateTime.dateUTC;
+        formData.timeUTC = savedDateTime.timeUTC;
+        updateDateTimeFields();
+      } else {
+        // If auto-update is disabled and no saved date/time, set default
+        const now = new Date();
+        const year = now.getUTCFullYear();
+        const month = String(now.getUTCMonth() + 1).padStart(2, "0");
+        const day = String(now.getUTCDate()).padStart(2, "0");
+        formData.dateUTC = `${year}-${month}-${day}`;
 
-      const hours = String(now.getUTCHours()).padStart(2, "0");
-      const minutes = String(now.getUTCMinutes()).padStart(2, "0");
-      formData.timeUTC = `${hours}${minutes}`;
-      updateDateTimeFields();
+        const hours = String(now.getUTCHours()).padStart(2, "0");
+        const minutes = String(now.getUTCMinutes()).padStart(2, "0");
+        formData.timeUTC = `${hours}${minutes}`;
+        updateDateTimeFields();
+      }
     }
 
     // After clearing the form, refresh the logging list WITHOUT filtering
@@ -373,6 +384,10 @@
 
     // Store auto-update state
     const wasAutoUpdateEnabled = autoUpdateEnabled;
+
+    // If auto-update is disabled and we have saved date/time, restore it after reset
+    const shouldRestoreDateTime = !wasAutoUpdateEnabled && savedDateTime;
+
     autoUpdateEnabled = false;
 
     // Reset form data
@@ -408,17 +423,24 @@
     if (autoUpdateEnabled) {
       await loadCurrentDateTime();
     } else {
-      // Set default date/time even when auto-update is disabled
-      const now = new Date();
-      const year = now.getUTCFullYear();
-      const month = String(now.getUTCMonth() + 1).padStart(2, "0");
-      const day = String(now.getUTCDate()).padStart(2, "0");
-      formData.dateUTC = `${year}-${month}-${day}`;
+      if (shouldRestoreDateTime) {
+        // Restore the saved date/time
+        formData.dateUTC = savedDateTime.dateUTC;
+        formData.timeUTC = savedDateTime.timeUTC;
+        updateDateTimeFields();
+      } else {
+        // Set default date/time even when auto-update is disabled
+        const now = new Date();
+        const year = now.getUTCFullYear();
+        const month = String(now.getUTCMonth() + 1).padStart(2, "0");
+        const day = String(now.getUTCDate()).padStart(2, "0");
+        formData.dateUTC = `${year}-${month}-${day}`;
 
-      const hours = String(now.getUTCHours()).padStart(2, "0");
-      const minutes = String(now.getUTCMinutes()).padStart(2, "0");
-      formData.timeUTC = `${hours}${minutes}`;
-      updateDateTimeFields();
+        const hours = String(now.getUTCHours()).padStart(2, "0");
+        const minutes = String(now.getUTCMinutes()).padStart(2, "0");
+        formData.timeUTC = `${hours}${minutes}`;
+        updateDateTimeFields();
+      }
     }
 
     console.log("✅ Form reset to add mode (frequency selections preserved)");
@@ -752,6 +774,12 @@
   async function resetFormAfterSubmit() {
     console.log("🔄 Resetting form after submit...");
 
+    // Store auto-update state
+    const wasAutoUpdateEnabled = autoUpdateEnabled;
+
+    // If auto-update is disabled and we have saved date/time, restore it after reset
+    const shouldRestoreDateTime = !wasAutoUpdateEnabled && savedDateTime;
+
     if (autoUpdateEnabled) {
       await loadCurrentDateTime();
     } else {
@@ -778,6 +806,16 @@
     sunriseTime = "N/A";
     sunsetTime = "N/A";
 
+    // Restore auto-update state
+    autoUpdateEnabled = wasAutoUpdateEnabled;
+
+    // If auto-update is disabled and we have saved date/time, restore it
+    if (!autoUpdateEnabled && shouldRestoreDateTime) {
+      formData.dateUTC = savedDateTime.dateUTC;
+      formData.timeUTC = savedDateTime.timeUTC;
+      updateDateTimeFields();
+    }
+
     console.log(
       "✅ Form reset after submit" +
         (autoUpdateEnabled ? " with current UTC" : " (date/time preserved)")
@@ -786,6 +824,15 @@
 
   function handleEdit(data) {
     console.log("Editing data:", data);
+    
+    // If auto-update is disabled, save the current date/time before loading the edit data
+    if (!autoUpdateEnabled) {
+      savedDateTime = {
+        dateUTC: formData.dateUTC,
+        timeUTC: formData.timeUTC
+      };
+    }
+
     if (data.dateHeard && data.timeHeard) {
       formData.dateUTC = data.dateHeard;
       formData.timeUTC = data.timeHeard;

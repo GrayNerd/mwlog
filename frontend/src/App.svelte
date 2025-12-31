@@ -1487,14 +1487,14 @@
                   <div class="location-pair">
                     <span class="location-label">Distance: </span>
                     <span class="location-value location-number"
-                      >{formData.distanc + "km"}</span
+                      >{formData.distance ? formData.distance + "km" : formData.distance}</span
                     >
                     <span> </span>
                   </div>
                   <div class="location-pair">
                     <span class="location-label">Bearing: </span>
                     <span class="location-value location-number"
-                      >{formData.bearing}</span
+                      >{formData.bearing ? formData.bearing + "°" : formData.bearing}</span
                     >
                   </div>
                 </div>

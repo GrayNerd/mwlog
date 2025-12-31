@@ -33,7 +33,6 @@
   let reconnectionAttempts = 0;
   let maxReconnectionAttempts = 5;
   let pollingInterval = 2000;
-  let reconnectionInterval = 5000;
   let connectionEnabled = false;
 
   // MW frequencies array

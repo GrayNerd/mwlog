@@ -112,8 +112,8 @@
     country: "",
     dateHeard: "",
     timeHeard: "",
-    dateUTC: "",
-    timeUTC: "",
+    date: "",
+    time: "",
     notes: "",
     latitude: "",
     longitude: "",
@@ -131,11 +131,11 @@
 
   // Computed property for time validation
   $: isTimeValid = (() => {
-    if (!formData.timeUTC) return false;
-    if (!/^\d{4}$/.test(formData.timeUTC)) return false;
+    if (!formData.time) return false;
+    if (!/^\d{4}$/.test(formData.time)) return false;
 
-    const hours = parseInt(formData.timeUTC.substring(0, 2));
-    const minutes = parseInt(formData.timeUTC.substring(2, 4));
+    const hours = parseInt(formData.time.substring(0, 2));
+    const minutes = parseInt(formData.time.substring(2, 4));
 
     return (
       !isNaN(hours) &&
@@ -195,8 +195,6 @@
     "stack:",
     new Error().stack
   );
-
-
 
   function updateFrequencyDisplay() {
     console.log(
@@ -323,8 +321,8 @@
       country: "",
       dateHeard: "",
       timeHeard: "",
-      dateUTC: "",
-      timeUTC: "",
+      date: "",
+      time: "",
       notes: "",
       latitude: "",
       longitude: "",
@@ -351,20 +349,13 @@
     } else {
       if (shouldRestoreDateTime) {
         // Restore the saved date/time
-        formData.dateUTC = savedDateTime.dateUTC;
-        formData.timeUTC = savedDateTime.timeUTC;
+        formData.date = savedDateTime.date;
+        formData.time = savedDateTime.time;
         updateDateTimeFields();
       } else {
         // If auto-update is disabled and no saved date/time, set default
-        const now = new Date();
-        const year = now.getUTCFullYear();
-        const month = String(now.getUTCMonth() + 1).padStart(2, "0");
-        const day = String(now.getUTCDate()).padStart(2, "0");
-        formData.dateUTC = `${year}-${month}-${day}`;
-
-        const hours = String(now.getUTCHours()).padStart(2, "0");
-        const minutes = String(now.getUTCMinutes()).padStart(2, "0");
-        formData.timeUTC = `${hours}${minutes}`;
+        formData.date = getFormattedDate();
+        formData.time = getFormattedTime();
         updateDateTimeFields();
       }
     }
@@ -377,6 +368,21 @@
     }
 
     console.log("✅ Entry form cleared - showing ALL loggings");
+  }
+
+  function getFormattedDate() {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+
+  function getFormattedTime() {
+    const now = new Date();
+    const hours = String(now.getHours()).padStart(2, "0");
+    const minutes = String(now.getMinutes()).padStart(2, "0");
+    return `${hours}${minutes}`;
   }
 
   async function resetForm() {
@@ -400,8 +406,8 @@
       country: "",
       dateHeard: "",
       timeHeard: "",
-      dateUTC: "",
-      timeUTC: "",
+      date: "",
+      time: "",
       notes: "",
       latitude: "",
       longitude: "",
@@ -425,20 +431,20 @@
     } else {
       if (shouldRestoreDateTime) {
         // Restore the saved date/time
-        formData.dateUTC = savedDateTime.dateUTC;
-        formData.timeUTC = savedDateTime.timeUTC;
+        formData.date = savedDateTime.date;
+        formData.time = savedDateTime.time;
         updateDateTimeFields();
       } else {
         // Set default date/time even when auto-update is disabled
         const now = new Date();
-        const year = now.getUTCFullYear();
-        const month = String(now.getUTCMonth() + 1).padStart(2, "0");
-        const day = String(now.getUTCDate()).padStart(2, "0");
-        formData.dateUTC = `${year}-${month}-${day}`;
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, "0");
+        const day = String(now.getDate()).padStart(2, "0");
+        formData.date = `${year}-${month}-${day}`;
 
-        const hours = String(now.getUTCHours()).padStart(2, "0");
-        const minutes = String(now.getUTCMinutes()).padStart(2, "0");
-        formData.timeUTC = `${hours}${minutes}`;
+        const hours = String(now.getHours()).padStart(2, "0");
+        const minutes = String(now.getMinutes()).padStart(2, "0");
+        formData.time = `${hours}${minutes}`;
         updateDateTimeFields();
       }
     }
@@ -509,69 +515,21 @@
   });
 
   async function loadCurrentDateTime() {
-    if (!autoUpdateEnabled) {
-      console.log("Auto-update disabled - skipping date/time update");
-      return;
-    }
-
-    try {
-      const dateTimeString = await GetCurrentDateTime();
-      console.log("Received datetime from backend:", dateTimeString);
-
-      if (dateTimeString) {
-        const [datePart, timePart] = dateTimeString.split(",");
-
-        if (datePart && timePart) {
-          formData.dateUTC = datePart;
-          formData.timeUTC = timePart;
-          updateDateTimeFields();
-          return;
-        }
-      }
-
-      console.log("Using fallback datetime calculation");
-      const now = new Date();
-      const year = now.getUTCFullYear();
-      const month = String(now.getUTCMonth() + 1).padStart(2, "0");
-      const day = String(now.getUTCDate()).padStart(2, "0");
-      formData.dateUTC = `${year}-${month}-${day}`;
-
-      const hours = String(now.getUTCHours()).padStart(2, "0");
-      const minutes = String(now.getUTCMinutes()).padStart(2, "0");
-      formData.timeUTC = `${hours}${minutes}`;
-
+    if (autoUpdateEnabled) {
+      formData.date = getFormattedDate();
+      formData.time = getFormattedTime();
       updateDateTimeFields();
-    } catch (err) {
-      console.error("Error getting current datetime from backend:", err);
-
-      if (autoUpdateEnabled) {
-        const now = new Date();
-        const year = now.getUTCFullYear();
-        const month = String(now.getUTCMonth() + 1).padStart(2, "0");
-        const day = String(now.getUTCDate()).padStart(2, "0");
-        formData.dateUTC = `${year}-${month}-${day}`;
-
-        const hours = String(now.getUTCHours()).padStart(2, "0");
-        const minutes = String(now.getUTCMinutes()).padStart(2, "0");
-        formData.timeUTC = `${hours}${minutes}`;
-
-        updateDateTimeFields();
-      }
     }
   }
 
   function updateDateTimeFields() {
-    if (
-      formData.dateUTC &&
-      formData.timeUTC &&
-      /^\d{4}$/.test(formData.timeUTC)
-    ) {
-      const hours = parseInt(formData.timeUTC.substring(0, 2));
-      const minutes = parseInt(formData.timeUTC.substring(2, 4));
+    if (formData.date && formData.time && /^\d{4}$/.test(formData.time)) {
+      const hours = parseInt(formData.time.substring(0, 2));
+      const minutes = parseInt(formData.time.substring(2, 4));
 
       if (hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59) {
-        formData.dateHeard = formData.dateUTC;
-        formData.timeHeard = formData.timeUTC;
+        formData.dateHeard = formData.date;
+        formData.timeHeard = formData.time;
         return;
       }
     }
@@ -601,22 +559,22 @@
       throw new Error("Frequency must be between 530 and 1700 kHz");
     }
 
-    if (!formData.dateUTC) {
+    if (!formData.date) {
       throw new Error("Date is required");
     }
 
-    if (!formData.timeUTC) {
+    if (!formData.time) {
       throw new Error("Time is required");
     }
 
-    if (!/^\d{4}$/.test(formData.timeUTC)) {
+    if (!/^\d{4}$/.test(formData.time)) {
       throw new Error(
         "Time must be exactly 4 digits in HHMM format (e.g., 1430)"
       );
     }
 
-    const hours = parseInt(formData.timeUTC.substring(0, 2));
-    const minutes = parseInt(formData.timeUTC.substring(2, 4));
+    const hours = parseInt(formData.time.substring(0, 2));
+    const minutes = parseInt(formData.time.substring(2, 4));
 
     if (isNaN(hours) || isNaN(minutes)) {
       throw new Error("Time must contain only numbers");
@@ -704,8 +662,12 @@
         dateHeard: formData.dateHeard,
         timeHeard: formData.timeHeard,
         notes: String(formData.notes || "").trim(),
-        latitude: formData.latitude ? parseFloat(formData.latitude).toFixed(4) : "",
-        longitude: formData.longitude ? parseFloat(formData.longitude).toFixed(4) : "",
+        latitude: formData.latitude
+          ? parseFloat(formData.latitude).toFixed(4)
+          : "",
+        longitude: formData.longitude
+          ? parseFloat(formData.longitude).toFixed(4)
+          : "",
         distance: String(formData.distance || "").trim(),
         bearing: String(formData.bearing || "").trim(),
         sunrise: String(formData.sunrise || "").trim(),
@@ -811,31 +773,31 @@
 
     // If auto-update is disabled and we have saved date/time, restore it
     if (!autoUpdateEnabled && shouldRestoreDateTime) {
-      formData.dateUTC = savedDateTime.dateUTC;
-      formData.timeUTC = savedDateTime.timeUTC;
+      formData.date = savedDateTime.date;
+      formData.time = savedDateTime.time;
       updateDateTimeFields();
     }
 
     console.log(
       "✅ Form reset after submit" +
-        (autoUpdateEnabled ? " with current UTC" : " (date/time preserved)")
+        (autoUpdateEnabled ? " with current" : " (date/time preserved)")
     );
   }
 
   function handleEdit(data) {
     console.log("Editing data:", data);
-    
+
     // If auto-update is disabled, save the current date/time before loading the edit data
     if (!autoUpdateEnabled) {
       savedDateTime = {
-        dateUTC: formData.dateUTC,
-        timeUTC: formData.timeUTC
+        date: formData.date,
+        time: formData.time,
       };
     }
 
     if (data.dateHeard && data.timeHeard) {
-      formData.dateUTC = data.dateHeard;
-      formData.timeUTC = data.timeHeard;
+      formData.date = data.dateHeard;
+      formData.time = data.timeHeard;
       updateDateTimeFields();
     }
 
@@ -846,8 +808,12 @@
     formData.state = data.state || "";
     formData.country = data.country || "";
     formData.notes = data.notes || "";
-    formData.latitude = data.latitude ? parseFloat(data.latitude).toFixed(4) : "";
-    formData.longitude = data.longitude ? parseFloat(data.longitude).toFixed(4) : "";
+    formData.latitude = data.latitude
+      ? parseFloat(data.latitude).toFixed(4)
+      : "";
+    formData.longitude = data.longitude
+      ? parseFloat(data.longitude).toFixed(4)
+      : "";
     formData.distance = data.distance || "";
     formData.bearing = data.bearing || "";
     formData.sunrise = data.sunrise || "";
@@ -970,8 +936,8 @@
       console.log("❌ No selectedStationData");
       return "N/A";
     }
-    if (!formData.dateUTC) {
-      console.log("❌ No dateUTC");
+    if (!formData.date) {
+      console.log("❌ No date");
       return "N/A";
     }
     if (!selectedStationData.latitude || !selectedStationData.longitude) {
@@ -984,21 +950,21 @@
       const lon = parseFloat(selectedStationData.longitude);
 
       console.log("✅ Calculating sunrise with SunCalc:", {
-        date: formData.dateUTC,
+        date: formData.date,
         lat,
         lon,
       });
 
-      // Create a Date object from the UTC date
-      const date = new Date(formData.dateUTC + "T00:00:00Z");
+      // Create a Date object from the date
+      const date = new Date(formData.date + "T00:00:00Z");
 
       // Use SunCalc to get sunrise time
       const times = SunCalc.getTimes(date, lat, lon);
-      const sunriseUTC = times.sunrise; // This is a Date object in UTC
+      const sunrise = times.sunrise;
 
-      // Format as HHMM UTC
-      const hours = sunriseUTC.getUTCHours().toString().padStart(2, "0");
-      const minutes = sunriseUTC.getUTCMinutes().toString().padStart(2, "0");
+      // Format as HHMM
+      const hours = sunrise.getHours().toString().padStart(2, "0");
+      const minutes = sunrise.getMinutes().toString().padStart(2, "0");
       const sunriseFormatted = `${hours}${minutes}`;
 
       console.log("✅ Calculated sunrise:", sunriseFormatted);
@@ -1016,8 +982,8 @@
       console.log("❌ No selectedStationData");
       return "N/A";
     }
-    if (!formData.dateUTC) {
-      console.log("❌ No dateUTC");
+    if (!formData.date) {
+      console.log("❌ No date");
       return "N/A";
     }
     if (!selectedStationData.latitude || !selectedStationData.longitude) {
@@ -1030,21 +996,21 @@
       const lon = parseFloat(selectedStationData.longitude);
 
       console.log("✅ Calculating sunset with SunCalc:", {
-        date: formData.dateUTC,
+        date: formData.date,
         lat,
         lon,
       });
 
-      // Create a Date object from the UTC date
-      const date = new Date(formData.dateUTC + "T00:00:00Z");
+      // Create a Date object from the date
+      const date = new Date(formData.date + "T00:00:00Z");
 
       // Use SunCalc to get sunset time
       const times = SunCalc.getTimes(date, lat, lon);
-      const sunsetUTC = times.sunset; // This is a Date object in UTC
+      const sunset = times.sunset;
 
-      // Format as HHMM UTC
-      const hours = sunsetUTC.getUTCHours().toString().padStart(2, "0");
-      const minutes = sunsetUTC.getUTCMinutes().toString().padStart(2, "0");
+      // Format as HHMM
+      const hours = sunset.getHours().toString().padStart(2, "0");
+      const minutes = sunset.getMinutes().toString().padStart(2, "0");
       const sunsetFormatted = `${hours}${minutes}`;
 
       console.log("✅ Calculated sunset:", sunsetFormatted);
@@ -1057,7 +1023,7 @@
 
   // NEW: Function to update both sunrise and sunset times
   function updateSunTimes() {
-    if (!selectedStationData || !formData.dateUTC) {
+    if (!selectedStationData || !formData.date) {
       sunriseTime = "N/A";
       sunsetTime = "N/A";
       formData.sunrise = "";
@@ -1074,8 +1040,8 @@
       formData.sunset = sunset;
 
       // Update display variables
-      sunriseTime = sunrise !== "N/A" ? sunrise + " UTC" : "N/A";
-      sunsetTime = sunset !== "N/A" ? sunset + " UTC" : "N/A";
+      sunriseTime = sunrise !== "N/A" ? sunrise : "N/A";
+      sunsetTime = sunset !== "N/A" ? sunset : "N/A";
 
       console.log("✅ Updated sun times:", sunriseTime, sunsetTime);
     } catch (error) {
@@ -1088,7 +1054,7 @@
   }
 
   // Reactive statement to update sun times when station data or date changes
-  $: if (selectedStationData && formData.dateUTC) {
+  $: if (selectedStationData && formData.date) {
     updateSunTimes();
   }
 
@@ -1222,7 +1188,6 @@
   }
 </script>
 
-<!-- The rest of your template remains the same -->
 <div class="app">
   {#if error}
     <button
@@ -1241,33 +1206,28 @@
       on:frequencySelected={(e) => {
         selectedFrequency = e.detail.frequency;
         formData.frequency = e.detail.frequency.toString();
-        formData.id =
-        updateFrequencyDisplay();
+        formData.id = updateFrequencyDisplay();
         clearCallsignData();
       }}
     />
 
     <!-- Main Content Area - Right Side -->
     <div class="content-area">
-      <!-- LOGGING LIST - Now above the form -->
       <LoggingList
         {formData}
         {selectedFrequency}
         w
         bind:this={loggingListRef}
         on:tableInitialized={(e) => {
-          // Don't set the global table variable since it's managed in LoggingList
           tableInitialized = e.detail.tableInitialized;
         }}
         on:tableRef={(e) => {
-          // Receive the table reference from LoggingList component
           table = e.detail.tableRef;
         }}
         on:editLogging={(e) => handleEdit(e.detail)}
         on:deleteLogging={(e) => handleDelete(e.detail.id)}
       />
 
-      <!-- FORM CONTAINER - Now below the table -->
       <div class="form-container">
         <form on:submit={handleSubmit}>
           <!-- First Line: All fields except Notes -->
@@ -1353,32 +1313,32 @@
                     {/if}
                   </button>
                 </div>
-                <label for="dateUTC">Date (UTC)</label>
+                <label for="date">Date</label>
                 <input
-                  id="dateUTC"
+                  id="date"
                   type="date"
-                  bind:value={formData.dateUTC}
+                  bind:value={formData.date}
                   on:change={updateDateTimeFields}
                   required
-                  class:field-valid={formData.dateUTC}
-                  class:field-empty={!formData.dateUTC}
+                  class:field-valid={formData.date}
+                  class:field-empty={!formData.date}
                 />
               </div>
 
               <div class="input-group compact time-group">
-                <label for="timeUTC">Time (UTC)</label>
+                <label for="time">Time</label>
                 <input
-                  id="timeUTC"
+                  id="time"
                   type="text"
-                  bind:value={formData.timeUTC}
+                  bind:value={formData.time}
                   on:input={updateDateTimeFields}
                   required
                   pattern="([01][0-9]|2[0-3])[0-5][0-9]"
                   maxlength="4"
                   title="Enter time as HHMM (00-23 hours, 00-59 minutes)"
-                  class:field-valid={isTimeValid && formData.timeUTC}
-                  class:field-invalid={formData.timeUTC && !isTimeValid}
-                  class:field-empty={!formData.timeUTC}
+                  class:field-valid={isTimeValid && formData.time}
+                  class:field-invalid={formData.time && !isTimeValid}
+                  class:field-empty={!formData.time}
                 />
               </div>
 
@@ -1487,14 +1447,18 @@
                   <div class="location-pair">
                     <span class="location-label">Distance: </span>
                     <span class="location-value location-number"
-                      >{formData.distance ? formData.distance + "km" : formData.distance}</span
+                      >{formData.distance
+                        ? formData.distance + "km"
+                        : formData.distance}</span
                     >
                     <span> </span>
                   </div>
                   <div class="location-pair">
                     <span class="location-label">Bearing: </span>
                     <span class="location-value location-number"
-                      >{formData.bearing ? formData.bearing + "°" : formData.bearing}</span
+                      >{formData.bearing
+                        ? formData.bearing + "°"
+                        : formData.bearing}</span
                     >
                   </div>
                 </div>
@@ -2094,8 +2058,8 @@
       font-size: 12px;
     }
 
-    #dateUTC,
-    #timeUTC,
+    #date,
+    #time,
     #frequency,
     #callSign,
     #city,

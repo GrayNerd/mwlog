@@ -758,7 +758,7 @@ func (a *App) DeleteLogging(id int) error {
 }
 
 func (a *App) GetCurrentDateTime() string {
-	now := time.Now().UTC()
+	now := time.Now()
 	datePart := now.Format("2006-01-02")
 	timePart := now.Format("1504")
 	return fmt.Sprintf("%s,%s", datePart, timePart)

@@ -1216,7 +1216,7 @@
       <LoggingList
         {formData}
         {selectedFrequency}
-        w
+       
         bind:this={loggingListRef}
         on:tableInitialized={(e) => {
           tableInitialized = e.detail.tableInitialized;

@@ -20,6 +20,10 @@ export function GetCurrentFrequency():Promise<number>;
 
 export function GetFCCDataPath():Promise<string>;
 
+export function GetFormattedDate():Promise<string>;
+
+export function GetFormattedTime():Promise<string>;
+
 export function GetMode():Promise<string>;
 
 export function GetRigAddress():Promise<string>;

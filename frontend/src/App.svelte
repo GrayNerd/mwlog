@@ -1,6 +1,6 @@
 <script>
   import { onMount, onDestroy } from "svelte";
-  import SunCalc from "suncalc"; // Add this import
+  import SunCalc from "suncalc";
   import {
     GetAllLoggings,
     AddLogging,
@@ -14,6 +14,7 @@
   import FCCList from "./components/FCCList.svelte";
   import FreqList from "./components/FreqList.svelte";
   import LoggingList from "./components/LoggingList.svelte";
+  import LoggingForm from "./components/LoggingForm.svelte"; // Add this import
 
   import * as runtime from "../wailsjs/runtime/runtime.js";
 
@@ -30,78 +31,6 @@
   let selectedFrequency = null;
   let loggingListRef = null;
   let showSettings = false;
-
-  // Country mapping for states/provinces
-  const stateToCountry = {
-    // US States -> United States
-    AL: "United States",
-    AK: "United States",
-    AZ: "United States",
-    AR: "United States",
-    CA: "United States",
-    CO: "United States",
-    CT: "United States",
-    DE: "United States",
-    FL: "United States",
-    GA: "United States",
-    HI: "United States",
-    ID: "United States",
-    IL: "United States",
-    IN: "United States",
-    IA: "United States",
-    KS: "United States",
-    KY: "United States",
-    LA: "United States",
-    ME: "United States",
-    MD: "United States",
-    MA: "United States",
-    MI: "United States",
-    MN: "United States",
-    MS: "United States",
-    MO: "United States",
-    MT: "United States",
-    NE: "United States",
-    NV: "United States",
-    NH: "United States",
-    NJ: "United States",
-    NM: "United States",
-    NY: "United States",
-    NC: "United States",
-    ND: "United States",
-    OH: "United States",
-    OK: "United States",
-    OR: "United States",
-    PA: "United States",
-    RI: "United States",
-    SC: "United States",
-    SD: "United States",
-    TN: "United States",
-    TX: "United States",
-    UT: "United States",
-    VT: "United States",
-    VA: "United States",
-    WA: "United States",
-    WV: "United States",
-    WI: "United States",
-    WY: "United States",
-    // Canadian Provinces -> Canada
-    AB: "Canada",
-    BC: "Canada",
-    MB: "Canada",
-    NB: "Canada",
-    NL: "Canada",
-    NS: "Canada",
-    NT: "Canada",
-    NU: "Canada",
-    ON: "Canada",
-    PE: "Canada",
-    QC: "Canada",
-    SK: "Canada",
-    YT: "Canada",
-  };
-
-  const statesAndProvinces = Object.keys(stateToCountry);
-  const mwFrequencies = Array.from({ length: 118 }, (_, i) => 530 + i * 10);
 
   let formData = {
     id: null,
@@ -124,12 +53,11 @@
   };
 
   let stateValid = true;
-
-  // Initialize display variables
   let sunriseTime = "N/A";
   let sunsetTime = "N/A";
+  let selectedStationData = null;
 
-  // Computed property for time validation
+  // Computed property for time validation (moved to LoggingForm)
   $: isTimeValid = (() => {
     if (!formData.time) return false;
     if (!/^\d{4}$/.test(formData.time)) return false;
@@ -150,21 +78,18 @@
   // Update the table when filteredLoggings changes
   $: {
     if (formData.callSign && formData.callSign.trim() !== "") {
-      // Refresh the logging list with all loggings, allowing it to filter by callsign
       if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
         GetAllLoggings().then((allLoggings) => {
           loggingListRef.refreshTable(allLoggings);
         });
       }
     } else if (selectedFrequency !== null && selectedFrequency !== undefined) {
-      // Only filter by frequency if selectedFrequency is explicitly set
       if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
         GetAllLoggings().then((allLoggings) => {
           loggingListRef.refreshTable(allLoggings);
         });
       }
     } else if (formData.frequency && formData.frequency.trim() !== "") {
-      // Fallback to formData.frequency if selectedFrequency is not set
       const freq = parseFloat(formData.frequency);
       if (!isNaN(freq)) {
         if (
@@ -177,7 +102,6 @@
         }
       }
     } else {
-      // Show all loggings when no filters are active
       if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
         GetAllLoggings().then((allLoggings) => {
           loggingListRef.refreshTable(allLoggings);
@@ -185,8 +109,6 @@
       }
     }
   }
-
-  let selectedStationData = null;
 
   // Debug reactive statement to track selectedFrequency changes
   $: console.log(
@@ -201,18 +123,6 @@
       "App: updateFrequencyDisplay called with selectedFrequency:",
       selectedFrequency
     );
-  }
-
-  function validateFrequency() {
-    if (!formData.frequency) return false;
-    const freq = parseFloat(formData.frequency);
-    return !isNaN(freq) && freq >= 530 && freq <= 1700;
-  }
-
-  function validateState() {
-    if (!formData.state) return false;
-    const stateUpper = formData.state.toUpperCase().trim();
-    return statesAndProvinces.includes(stateUpper);
   }
 
   function toggleAutoUpdate() {
@@ -249,12 +159,10 @@
     if (value && stateToCountry[value]) {
       formData.country = stateToCountry[value];
 
-      // If state is selected and country is auto-filled, focus on notes
       setTimeout(() => {
         document.getElementById("notes").focus();
       }, 10);
     } else {
-      // If state is selected but no country auto-fill, focus on country field
       setTimeout(() => {
         document.getElementById("country").focus();
       }, 10);
@@ -265,11 +173,9 @@
     if (event.key === "Tab") {
       event.preventDefault();
 
-      // If state field is empty, tab to country field
       if (!formData.state || formData.state.trim() === "") {
         document.getElementById("country").focus();
       } else {
-        // If state has been entered, tab to notes field as before
         document.getElementById("notes").focus();
       }
     }
@@ -302,16 +208,11 @@
   async function handleClearForm() {
     console.log("🔄 Clearing entry form only...");
 
-    // Store auto-update state
     const wasAutoUpdateEnabled = autoUpdateEnabled;
-
-    // Temporarily disable reactive updates
-    autoUpdateEnabled = false;
-
-    // If auto-update is disabled and we have saved date/time, restore it after reset
     const shouldRestoreDateTime = !wasAutoUpdateEnabled && savedDateTime;
 
-    // Completely reset all form data
+    autoUpdateEnabled = false;
+
     formData = {
       id: null,
       callSign: "",
@@ -332,38 +233,30 @@
       sunset: "",
     };
 
-    // Reset form-specific states
     stateValid = true;
     selectedStationData = null;
     sunriseTime = "N/A";
     sunsetTime = "N/A";
     error = null;
+    selectedFrequency = null;
 
-    // CRITICAL: Clear ALL filtering variables
-    selectedFrequency = null; // This is the main filtering variable
-
-    // Restore auto-update and load current time if needed
     autoUpdateEnabled = wasAutoUpdateEnabled;
     if (autoUpdateEnabled) {
       await loadCurrentDateTime();
     } else {
       if (shouldRestoreDateTime) {
-        // Restore the saved date/time
         formData.date = savedDateTime.date;
         formData.time = savedDateTime.time;
         updateDateTimeFields();
       } else {
-        // If auto-update is disabled and no saved date/time, set default
         formData.date = getFormattedDate();
         formData.time = getFormattedTime();
         updateDateTimeFields();
       }
     }
 
-    // After clearing the form, refresh the logging list WITHOUT filtering
     if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
       const allLoggings = await GetAllLoggings();
-      // The formData is now empty, so refreshTable should show all loggings
       await loggingListRef.refreshTable(allLoggings);
     }
 
@@ -388,15 +281,11 @@
   async function resetForm() {
     console.log("🔄 Resetting form (cancel edit)...");
 
-    // Store auto-update state
     const wasAutoUpdateEnabled = autoUpdateEnabled;
-
-    // If auto-update is disabled and we have saved date/time, restore it after reset
     const shouldRestoreDateTime = !wasAutoUpdateEnabled && savedDateTime;
 
     autoUpdateEnabled = false;
 
-    // Reset form data
     formData = {
       id: null,
       callSign: "",
@@ -417,25 +306,21 @@
       sunset: "",
     };
 
-    // Reset form-specific states
     stateValid = true;
     selectedStationData = null;
     sunriseTime = "N/A";
     sunsetTime = "N/A";
     error = null;
 
-    // Restore auto-update and load current time
     autoUpdateEnabled = wasAutoUpdateEnabled;
     if (autoUpdateEnabled) {
       await loadCurrentDateTime();
     } else {
       if (shouldRestoreDateTime) {
-        // Restore the saved date/time
         formData.date = savedDateTime.date;
         formData.time = savedDateTime.time;
         updateDateTimeFields();
       } else {
-        // Set default date/time even when auto-update is disabled
         const now = new Date();
         const year = now.getFullYear();
         const month = String(now.getMonth() + 1).padStart(2, "0");
@@ -482,18 +367,16 @@
 
     console.log("🚀 Starting application initialization...");
 
-    // Load FCC data
     try {
       fccList = await LoadFCCList();
       console.log(`✅ Loaded ${fccList.length} FCC stations`);
 
-      // If no FCC stations were loaded, try to import them
       if (fccList.length === 0) {
         console.log(
           "⚠️ No FCC stations found, attempting to import FCC data..."
         );
         await ImportFCCData();
-        fccList = await LoadFCCList(); // Reload after import
+        fccList = await LoadFCCList();
         console.log(`✅ Reloaded FCC data, now has ${fccList.length} stations`);
       }
     } catch (err) {
@@ -501,7 +384,6 @@
       error = "Error loading FCC data: " + err.message;
     }
 
-    // Listen for the showSettingsDialog event
     runtime.EventsOn("showSettingsDialog", () => {
       showSettings = true;
     });
@@ -543,7 +425,6 @@
       throw new Error("Call sign is required");
     }
 
-    // For validation, we check the original input
     if (!shouldUppercaseCallsign(callSign)) {
       throw new Error(
         "Call sign must be 6 characters or less, contain only letters and numbers, and no spaces"
@@ -596,50 +477,26 @@
     updateDateTimeFields();
   }
 
-  function showEmptyTableState() {
-    if (!table || !tableInitialized) {
-      console.warn("⚠️ Cannot show empty table state - table not initialized");
-      return;
-    }
+  function validateState() {
+    if (!formData.state) return false;
+    const stateUpper = formData.state.toUpperCase().trim();
+    const statesAndProvinces = Object.keys(stateToCountry);
+    return statesAndProvinces.includes(stateUpper);
+  }
 
-    try {
-      console.log("📭 Showing empty table state");
+  function shouldUppercaseCallsign(callsign) {
+    if (!callsign || callsign.trim() === "") return false;
 
-      let notesMessage = "Add your first logging using the form below!";
+    const trimmed = callsign.trim();
 
-      if (formData.callSign && formData.callSign.trim() !== "") {
-        notesMessage = `No previous loggings for callsign: ${formData.callSign.toUpperCase()}`;
-      } else if (formData.frequency && formData.frequency.trim() !== "") {
-        notesMessage = `No previous loggings for frequency: ${formData.frequency} kHz`;
-      }
+    if (trimmed.includes(" ")) return false;
 
-      const emptyData = [
-        {
-          callSign: "No loggings found",
-          frequency: "",
-          city: "",
-          state: "",
-          country: "",
-          dateHeard: "",
-          timeHeard: "",
-          latitude: "",
-          longitude: "",
-          distance: "",
-          bearing: "",
-          sunrise: "",
-          sunset: "",
-          notes: notesMessage,
-        },
-      ];
+    if (trimmed.length > 6) return false;
 
-      table.setData(emptyData);
+    const validPattern = /^[A-Za-z]+[0-9]*$/;
+    if (!validPattern.test(trimmed)) return false;
 
-      table.emptyState = true;
-
-      console.log("✅ Empty table state shown");
-    } catch (err) {
-      console.error("❌ Error showing empty table state:", err);
-    }
+    return true;
   }
 
   async function handleSubmit(e) {
@@ -718,7 +575,6 @@
 
       await resetFormAfterSubmit();
 
-      // Call refreshTable on the LoggingList component instance
       if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
         const allLoggings = await GetAllLoggings();
         await loggingListRef.refreshTable(allLoggings);
@@ -736,10 +592,7 @@
   async function resetFormAfterSubmit() {
     console.log("🔄 Resetting form after submit...");
 
-    // Store auto-update state
     const wasAutoUpdateEnabled = autoUpdateEnabled;
-
-    // If auto-update is disabled and we have saved date/time, restore it after reset
     const shouldRestoreDateTime = !wasAutoUpdateEnabled && savedDateTime;
 
     if (autoUpdateEnabled) {
@@ -768,10 +621,8 @@
     sunriseTime = "N/A";
     sunsetTime = "N/A";
 
-    // Restore auto-update state
     autoUpdateEnabled = wasAutoUpdateEnabled;
 
-    // If auto-update is disabled and we have saved date/time, restore it
     if (!autoUpdateEnabled && shouldRestoreDateTime) {
       formData.date = savedDateTime.date;
       formData.time = savedDateTime.time;
@@ -787,7 +638,6 @@
   function handleEdit(data) {
     console.log("Editing data:", data);
 
-    // If auto-update is disabled, save the current date/time before loading the edit data
     if (!autoUpdateEnabled) {
       savedDateTime = {
         date: formData.date,
@@ -827,8 +677,6 @@
       ?.scrollIntoView({ behavior: "smooth" });
   }
 
-  let deleteInProgress = false;
-
   async function handleDelete(id) {
     try {
       await DeleteLogging(id);
@@ -848,17 +696,14 @@
   function handleLogStation(stationData) {
     console.log("Logging station:", stationData);
 
-    // Store the current frequency BEFORE anything else
     const currentFrequency = selectedFrequency;
     console.log("Current frequency before logging:", currentFrequency);
 
-    resetFormToAddMode(true); // Preserve station data when logging a station
+    resetFormToAddMode(true);
 
-    // IMPORTANT: Restore the frequency IMMEDIATELY after reset
     selectedFrequency = currentFrequency;
     console.log("Frequency restored after reset:", selectedFrequency);
 
-    // Populate form data
     formData.callSign = stationData.station || "";
     formData.frequency = stationData.khz ? stationData.khz.trim() : "";
     formData.city = stationData.city || "";
@@ -877,13 +722,10 @@
 
     selectedStationData = stationData;
 
-    // Calculate and update sunrise/sunset times
     updateSunTimes();
 
-    // Force update the FCC table with the preserved frequency
     if (fccTable && fccTableInitialized) {
       console.log("Updating FCC table with frequency:", selectedFrequency);
-      // Update display regardless
       updateFrequencyDisplay();
     }
 
@@ -928,7 +770,6 @@
     console.log("✅ Form reset to add mode");
   }
 
-  // NEW: Update calculateSunrise and calculateSunset using SunCalc
   function calculateSunrise() {
     console.log("=== SUNRISE CALCULATION with SunCalc ===");
 
@@ -955,14 +796,11 @@
         lon,
       });
 
-      // Create a Date object from the date
       const date = new Date(formData.date + "T00:00:00Z");
 
-      // Use SunCalc to get sunrise time
       const times = SunCalc.getTimes(date, lat, lon);
       const sunrise = times.sunrise;
 
-      // Format as HHMM
       const hours = sunrise.getHours().toString().padStart(2, "0");
       const minutes = sunrise.getMinutes().toString().padStart(2, "0");
       const sunriseFormatted = `${hours}${minutes}`;
@@ -1001,14 +839,11 @@
         lon,
       });
 
-      // Create a Date object from the date
       const date = new Date(formData.date + "T00:00:00Z");
 
-      // Use SunCalc to get sunset time
       const times = SunCalc.getTimes(date, lat, lon);
       const sunset = times.sunset;
 
-      // Format as HHMM
       const hours = sunset.getHours().toString().padStart(2, "0");
       const minutes = sunset.getMinutes().toString().padStart(2, "0");
       const sunsetFormatted = `${hours}${minutes}`;
@@ -1021,7 +856,6 @@
     }
   }
 
-  // NEW: Function to update both sunrise and sunset times
   function updateSunTimes() {
     if (!selectedStationData || !formData.date) {
       sunriseTime = "N/A";
@@ -1035,11 +869,9 @@
       const sunrise = calculateSunrise();
       const sunset = calculateSunset();
 
-      // Update form data
       formData.sunrise = sunrise;
       formData.sunset = sunset;
 
-      // Update display variables
       sunriseTime = sunrise !== "N/A" ? sunrise : "N/A";
       sunsetTime = sunset !== "N/A" ? sunset : "N/A";
 
@@ -1085,7 +917,6 @@
 
       selectedStationData = match;
 
-      // Calculate and update sunrise/sunset immediately
       updateSunTimes();
 
       if (match.khz) {
@@ -1110,7 +941,7 @@
 
   function handleCallsignInput(event) {
     const value = event.target.value;
-    formData.callSign = value; // Keep original case during typing
+    formData.callSign = value;
 
     if (shouldUppercaseCallsign(value)) {
       formData.callSign = value.toUpperCase();
@@ -1138,16 +969,14 @@
         : null;
 
     if (formData.callSign && newFreq !== oldFreq && formData.id == null) {
-      formData.frequency = value; // Store the value as entered
+      formData.frequency = value;
 
-      // If the frequency field is not empty, update selectedFrequency
       if (value && value.trim() !== "") {
         if (!isNaN(newFreq)) {
           selectedFrequency = newFreq;
           updateFrequencyDisplay();
         }
       } else {
-        // If the field is empty, clear the selection
         selectedFrequency = null;
       }
 
@@ -1155,37 +984,74 @@
     }
   }
 
-  $: locationDisplay = {
-    latitude: selectedStationData?.latitude?.toFixed(4) || "N/A",
-    longitude: selectedStationData?.longitude?.toFixed(4) || "N/A",
-    bearing: selectedStationData?.bearing
-      ? Math.round(selectedStationData.bearing) + "°"
-      : "N/A",
-    distance: selectedStationData?.distance
-      ? Math.round(selectedStationData.distance) + " km"
-      : "N/A",
-    sunrise: sunriseTime,
-    sunset: sunsetTime,
+  // Add stateToCountry back to app.svelte since it's used in handleStateInput
+  const stateToCountry = {
+    // US States -> United States
+    AL: "United States",
+    AK: "United States",
+    AZ: "United States",
+    AR: "United States",
+    CA: "United States",
+    CO: "United States",
+    CT: "United States",
+    DE: "United States",
+    FL: "United States",
+    GA: "United States",
+    HI: "United States",
+    ID: "United States",
+    IL: "United States",
+    IN: "United States",
+    IA: "United States",
+    KS: "United States",
+    KY: "United States",
+    LA: "United States",
+    ME: "United States",
+    MD: "United States",
+    MA: "United States",
+    MI: "United States",
+    MN: "United States",
+    MS: "United States",
+    MO: "United States",
+    MT: "United States",
+    NE: "United States",
+    NV: "United States",
+    NH: "United States",
+    NJ: "United States",
+    NM: "United States",
+    NY: "United States",
+    NC: "United States",
+    ND: "United States",
+    OH: "United States",
+    OK: "United States",
+    OR: "United States",
+    PA: "United States",
+    RI: "United States",
+    SC: "United States",
+    SD: "United States",
+    TN: "United States",
+    TX: "United States",
+    UT: "United States",
+    VT: "United States",
+    VA: "United States",
+    WA: "United States",
+    WV: "United States",
+    WI: "United States",
+    WY: "United States",
+    // Canadian Provinces -> Canada
+    AB: "Canada",
+    BC: "Canada",
+    MB: "Canada",
+    NB: "Canada",
+    NL: "Canada",
+    NS: "Canada",
+    NT: "Canada",
+    NU: "Canada",
+    ON: "Canada",
+    PE: "Canada",
+    QC: "Canada",
+    SK: "Canada",
+    YT: "Canada",
   };
-
-  function shouldUppercaseCallsign(callsign) {
-    if (!callsign || callsign.trim() === "") return false;
-
-    const trimmed = callsign.trim();
-
-    // Check if it's a single word (no spaces)
-    if (trimmed.includes(" ")) return false;
-
-    // Check length (6 or less characters)
-    if (trimmed.length > 6) return false;
-
-    // Check pattern: letters only, possibly followed by numbers
-    // Pattern: ^[A-Za-z]+[0-9]*$ - starts with letters, ends with optional numbers
-    const validPattern = /^[A-Za-z]+[0-9]*$/;
-    if (!validPattern.test(trimmed)) return false;
-
-    return true;
-  }
 </script>
 
 <div class="app">
@@ -1228,306 +1094,29 @@
         on:deleteLogging={(e) => handleDelete(e.detail.id)}
       />
 
-      <div class="form-container">
-        <form on:submit={handleSubmit}>
-          <!-- First Line: All fields except Notes -->
-          <div class="form-section">
-            <div class="form-row compact-line">
-              <div class="input-group compact date-time-group">
-                <div class="clock-container">
-                  <button
-                    type="button"
-                    class="clock-button {autoUpdateEnabled
-                      ? 'clock-enabled'
-                      : 'clock-disabled'}"
-                    on:click={toggleAutoUpdate}
-                    title={autoUpdateEnabled
-                      ? "Auto-update enabled - Click to disable"
-                      : "Auto-update disabled - Click to enable"}
-                  >
-                    <svg
-                      class="clock-face"
-                      width="24"
-                      height="24"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                    >
-                      <circle
-                        cx="12"
-                        cy="12"
-                        r="11"
-                        stroke="#00d9ff"
-                        stroke-width="2"
-                        fill="#16213e"
-                      />
-                      <circle cx="12" cy="12" r="1.5" fill="#00d9ff" />
-                      <line
-                        x1="12"
-                        y1="12"
-                        x2="12"
-                        y2="5"
-                        stroke="#00d9ff"
-                        stroke-width="2.5"
-                        stroke-linecap="round"
-                      />
-                      <line
-                        x1="12"
-                        y1="12"
-                        x2="16.5"
-                        y2="12"
-                        stroke="#00d9ff"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                      />
-                    </svg>
-
-                    {#if !autoUpdateEnabled}
-                      <svg
-                        class="not-symbol"
-                        width="24"
-                        height="24"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                      >
-                        <line
-                          x1="6"
-                          y1="6"
-                          x2="18"
-                          y2="18"
-                          stroke="#ff4444"
-                          stroke-width="3"
-                          stroke-linecap="round"
-                          opacity="0.7"
-                        />
-                        <line
-                          x1="18"
-                          y1="6"
-                          x2="6"
-                          y2="18"
-                          stroke="#ff4444"
-                          stroke-width="3"
-                          stroke-linecap="round"
-                          opacity="0.7"
-                        />
-                      </svg>
-                    {/if}
-                  </button>
-                </div>
-                <label for="date">Date</label>
-                <input
-                  id="date"
-                  type="date"
-                  bind:value={formData.date}
-                  on:change={updateDateTimeFields}
-                  required
-                  class:field-valid={formData.date}
-                  class:field-empty={!formData.date}
-                />
-              </div>
-
-              <div class="input-group compact time-group">
-                <label for="time">Time</label>
-                <input
-                  id="time"
-                  type="text"
-                  bind:value={formData.time}
-                  on:input={updateDateTimeFields}
-                  required
-                  pattern="([01][0-9]|2[0-3])[0-5][0-9]"
-                  maxlength="4"
-                  title="Enter time as HHMM (00-23 hours, 00-59 minutes)"
-                  class:field-valid={isTimeValid && formData.time}
-                  class:field-invalid={formData.time && !isTimeValid}
-                  class:field-empty={!formData.time}
-                />
-              </div>
-
-              <div class="input-group compact freq-group">
-                <label for="frequency">Freq (kHz)</label>
-                <input
-                  on:wheel={(e) => e.preventDefault()}
-                  on:blur={handleFrequencyInput}
-                  id="frequency"
-                  type="number"
-                  step="1"
-                  value={formData.frequency}
-                  required
-                  min="530"
-                  max="1700"
-                  class:field-valid={validateFrequency() && formData.frequency}
-                  class:field-invalid={formData.frequency &&
-                    !validateFrequency()}
-                  class:field-empty={!formData.frequency}
-                />
-              </div>
-
-              <div class="input-group compact callsign-group">
-                <label for="callSign">Callsign</label>
-                <input
-                  id="callSign"
-                  type="text"
-                  bind:value={formData.callSign}
-                  on:blur={handleCallsignInput}
-                  required
-                  class:field-valid={formData.callSign}
-                  class:field-empty={!formData.callSign}
-                />
-              </div>
-
-              <div class="input-group compact city-group">
-                <label for="city">City</label>
-                <input
-                  id="city"
-                  type="text"
-                  bind:value={formData.city}
-                  maxlength="50"
-                  class:field-valid={formData.city}
-                  class:field-empty={!formData.city}
-                />
-              </div>
-
-              <div class="input-group compact state-group">
-                <label for="state">State/Prov</label>
-                <div class="state-input-container">
-                  <input
-                    id="state"
-                    type="text"
-                    bind:value={formData.state}
-                    on:input={handleStateInput}
-                    on:keydown={handleStateKeydown}
-                    maxlength="2"
-                    style="text-transform: uppercase;"
-                    class:field-valid={stateValid && formData.state}
-                    class:field-invalid={formData.state && !stateValid}
-                    class:field-empty={!formData.state}
-                  />
-                  <select
-                    on:change={handleStateSelect}
-                    class="state-dropdown"
-                    tabindex="-1"
-                  >
-                    <option value="">Select...</option>
-                    {#each statesAndProvinces as state}
-                      <option value={state}>{state}</option>
-                    {/each}
-                  </select>
-                </div>
-              </div>
-
-              <div class="input-group compact country-group">
-                <label for="country">Country</label>
-                <input
-                  id="country"
-                  type="text"
-                  bind:value={formData.country}
-                  maxlength="50"
-                  class:field-valid={formData.country}
-                  class:field-empty={!formData.country}
-                />
-              </div>
-
-              <!-- Add location information display here -->
-              <div class="location-info">
-                <div class="location-row">
-                  <div class="location-pair">
-                    <span class="location-label">Latitude: </span>
-                    <span class="location-value location-number"
-                      >{formData.latitude}</span
-                    >
-                    <span> </span>
-                  </div>
-                  <div class="location-pair">
-                    <span class="location-label"> Longitude: </span>
-                    <span class="location-value location-number"
-                      >{formData.longitude}</span
-                    >
-                  </div>
-                </div>
-                <div class="location-row">
-                  <div class="location-pair">
-                    <span class="location-label">Distance: </span>
-                    <span class="location-value location-number"
-                      >{formData.distance
-                        ? formData.distance + "km"
-                        : formData.distance}</span
-                    >
-                    <span> </span>
-                  </div>
-                  <div class="location-pair">
-                    <span class="location-label">Bearing: </span>
-                    <span class="location-value location-number"
-                      >{formData.bearing
-                        ? formData.bearing + "°"
-                        : formData.bearing}</span
-                    >
-                  </div>
-                </div>
-                <div class="location-row">
-                  <div class="location-pair">
-                    <span class="location-label">Sunrise: </span>
-                    <span class="location-value location-number"
-                      >{formData.sunrise}</span
-                    >
-                    <span> </span>
-                  </div>
-                  <div class="location-pair">
-                    <span class="location-label">Sunset: </span>
-                    <span class="location-value location-number"
-                      >{formData.sunset}</span
-                    >
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Second Line: Notes Only -->
-          <div class="form-section">
-            <div class="form-row">
-              <div class="input-group notes-full-width">
-                <label for="notes">Notes</label>
-                <textarea
-                  id="notes"
-                  bind:value={formData.notes}
-                  rows="2"
-                  maxlength="500"
-                  class:field-valid={formData.notes}
-                  class:field-empty={!formData.notes}
-                />
-                <div class="char-count">{formData.notes.length}/500</div>
-              </div>
-            </div>
-          </div>
-
-          <div class="button-group">
-            {#if formData.id}
-              <button type="submit" class="update-btn" disabled={loading}>
-                {#if loading}Updating...{:else}Update Logging{/if}
-              </button>
-              <button
-                type="button"
-                on:click={resetForm}
-                class="cancel-btn"
-                disabled={loading}
-              >
-                Cancel
-              </button>
-            {:else}
-              <button type="submit" disabled={loading}>
-                {#if loading}Adding...{:else}Add Logging{/if}
-              </button>
-              <button
-                type="button"
-                on:click={handleClearForm}
-                class="clear-btn"
-                disabled={loading}
-              >
-                Clear
-              </button>
-            {/if}
-          </div>
-        </form>
-      </div>
+      <!-- Use the LoggingForm component -->
+      <LoggingForm
+        bind:formData
+        bind:stateValid
+        bind:autoUpdateEnabled
+        bind:loading
+        bind:selectedFrequency
+        bind:selectedStationData
+        bind:sunriseTime
+        bind:sunsetTime
+        {toggleAutoUpdate}
+        {handleStateInput}
+        {handleStateKeydown}
+        {handleStateSelect}
+        {handleCallsignInput}
+        {handleFrequencyInput}
+        {resetForm}
+        {handleClearForm}
+        {handleSubmit}
+        {loadCurrentDateTime}
+        {updateDateTimeFields}
+        {clearCallsignData}
+      />
 
       <!-- FCC LIST CONTAINER - Below the form -->
       <FCCList
@@ -1616,310 +1205,6 @@
     font-weight: bold;
   }
 
-  .form-container {
-    background: #16213e;
-    padding: 4px;
-    padding-bottom: 0px;
-    border-radius: 10px;
-    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
-    border: 2px solid #00d9ff;
-    flex: 0 0 auto;
-    min-width: 0;
-    height: 230px;
-    min-height: 230px;
-    max-height: 230px;
-    overflow: hidden;
-  }
-
-  .form-section {
-    margin-bottom: 8px;
-  }
-
-  .form-section:last-child {
-    margin-bottom: 0;
-  }
-
-  .input-group {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .input-group.compact {
-    margin-bottom: 0;
-  }
-
-  .input-group.compact label {
-    font-size: 0.8rem;
-    margin-bottom: 3px;
-  }
-
-  .input-group.compact input,
-  .input-group.compact select {
-    padding: 6px 8px;
-    font-size: 0.9rem;
-    height: 34px;
-  }
-
-  .input-group.notes-full-width {
-    width: 100%;
-    min-width: 200px;
-    flex: 1 1 auto;
-  }
-
-  .input-group.notes-full-width textarea {
-    height: 50px;
-    font-size: 0.9rem;
-    padding: 6px;
-    resize: vertical;
-    min-height: 50px;
-    max-height: 50px;
-  }
-
-  /* Clock button styles */
-  .date-time-group {
-    position: relative;
-    margin-left: 40px;
-    width: 110px;
-  }
-
-  .clock-container {
-    position: absolute;
-    left: -40px;
-    top: 17px;
-  }
-
-  .clock-button {
-    width: 34px;
-    height: 34px;
-    border: 2px solid #00d9ff;
-    border-radius: 50%;
-    background: #16213e;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.3s;
-    padding: 0;
-    position: relative;
-  }
-
-  .clock-button:hover {
-    background: #1a2540;
-    transform: scale(1.1);
-  }
-
-  .clock-enabled {
-    border-color: #00d9ff;
-    background: #0f3460;
-  }
-
-  .clock-disabled {
-    border-color: #ff4444;
-  }
-
-  .clock-face {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-  }
-
-  .not-symbol {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-  }
-
-  /* Tighter input field widths */
-  .time-group {
-    margin-left: 40px;
-    width: 70px;
-  }
-
-  .freq-group {
-    margin-left: 40px;
-    width: 70px;
-  }
-
-  .callsign-group {
-    margin-left: 40px;
-    width: 90px;
-  }
-
-  .city-group {
-    margin-left: 40px;
-    width: 110px;
-  }
-
-  .state-group {
-    margin-left: 40px;
-    width: 70px;
-  }
-
-  .country-group {
-    margin-left: 40px;
-    width: 110px;
-  }
-
-  .state-input-container {
-    position: relative;
-    display: flex;
-  }
-
-  .state-input-container input {
-    flex: 1;
-    padding-right: 30px;
-  }
-
-  .state-dropdown {
-    position: absolute;
-    right: 2px;
-    top: 2px;
-    bottom: 2px;
-    width: 26px;
-    background: #0f3460;
-    border: none;
-    border-left: 1px solid #1a1a2e;
-    color: #eee;
-    cursor: pointer;
-    font-size: 0.8rem;
-    padding: 0 4px;
-    max-height: 30px;
-    overflow: hidden;
-  }
-
-  .state-dropdown:hover {
-    background: #1a2540;
-  }
-
-  label {
-    margin-bottom: 4px;
-    font-weight: 300;
-    color: #00d9ff;
-    font-size: 0.9rem;
-  }
-
-  .form-row {
-    display: grid;
-    gap: 8px;
-    margin-bottom: 8px;
-  }
-
-  .form-row.compact-line {
-    grid-template-columns: 110px 70px 70px 90px 110px 70px 110px 1fr;
-    gap: 10px;
-    margin-bottom: 10px;
-    align-items: end;
-  }
-
-  input,
-  select,
-  textarea {
-    border: 1px solid #0f3460;
-    border-radius: 4px;
-    background: #0f3460;
-    color: #eee;
-    font-size: 14px;
-    transition: all 0.3s;
-  }
-
-  /* Remove spinner buttons from number input */
-  input[type="number"]::-webkit-outer-spin-button,
-  input[type="number"]::-webkit-inner-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
-  }
-
-  input[type="number"] {
-    appearance: textfield;
-    -moz-appearance: textfield;
-  }
-
-  /* Blue border for empty fields (same color as labels) */
-  .field-empty {
-    border-color: #00d9ff !important;
-  }
-
-  /* Green border for valid fields with content */
-  .field-valid {
-    border-color: #4caf50 !important;
-  }
-
-  /* Red border for invalid fields */
-  .field-invalid {
-    border-color: #f44336 !important;
-  }
-
-  input:focus,
-  select:focus,
-  textarea:focus {
-    outline: none;
-    border-color: #00d9ff;
-    box-shadow: 0 0 0 2px rgba(0, 217, 255, 0.2);
-  }
-
-  textarea {
-    width: 100%;
-    resize: vertical;
-    font-family: inherit;
-  }
-
-  .char-count {
-    text-align: right;
-    font-size: 0.7rem;
-    color: #a0a0a0;
-    margin-top: 2px;
-  }
-
-  .button-group {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-    margin-top: 8px;
-    margin-bottom: 0;
-    padding-top: 5px;
-  }
-
-  button {
-    padding: 5px 13px;
-    border: none;
-    border-radius: 4px;
-    background: #00d9ff;
-    color: #1a1a2e;
-    font-weight: bold;
-    cursor: pointer;
-    transition: all 0.3s;
-    font-size: 14px;
-  }
-
-  button:hover:not(:disabled) {
-    background: #00b8d4;
-    transform: translateY(-1px);
-  }
-
-  button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-    transform: none;
-  }
-
-  .update-btn {
-    background: #4caf50;
-  }
-
-  .update-btn:hover:not(:disabled) {
-    background: #45a049;
-  }
-
-  .cancel-btn {
-    background: #f44336;
-  }
-
-  .cancel-btn:hover:not(:disabled) {
-    background: #da190b;
-  }
-
   /* Tabulator styling */
   :global(#logging-table) {
     background: transparent;
@@ -2006,10 +1291,6 @@
     padding: 2px 4px !important;
   }
 
-  #state {
-    width: 100%;
-  }
-
   /* Responsive adjustments */
   @media (max-width: 1200px) {
     :global(body) {
@@ -2030,108 +1311,6 @@
       min-width: 1120px;
       padding: 10px;
     }
-
-    .form-row.compact-line {
-      grid-template-columns: 1fr;
-      gap: 10px;
-    }
-
-    .date-time-group {
-      margin-left: 0;
-    }
-
-    .clock-container {
-      position: static;
-      margin-bottom: 5px;
-      transform: none;
-    }
-
-    .button-group {
-      flex-direction: column;
-    }
-
-    button {
-      width: 100%;
-    }
-
-    :global(.tabulator) {
-      font-size: 12px;
-    }
-
-    #date,
-    #time,
-    #frequency,
-    #callSign,
-    #city,
-    #state,
-    #country {
-      width: 100%;
-    }
-  }
-
-  /* Location information styles */
-  .location-info {
-    margin-left: 40px;
-    padding: 8px;
-    background: #0f3460;
-    border-radius: 4px;
-    border: 1px solid #00d9ff;
-    font-size: 0.8rem;
-    min-width: 300px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  .location-row {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 1px;
-    line-height: 1.2;
-  }
-
-  .location-row:last-child {
-    margin-bottom: 0;
-  }
-
-  .location-pair {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex: 1;
-    min-width: 0;
-  }
-
-  .location-label {
-    color: #00d9ff;
-    font-weight: 300;
-    font-size: 0.7rem;
-    white-space: nowrap;
-    text-align: left;
-    min-width: 60px;
-  }
-
-  .location-value {
-    color: #eee;
-    font-weight: 400;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .location-number {
-    text-align: right;
-    min-width: 70px;
-  }
-
-  .clear-btn {
-    background: #f44336 !important;
-    color: white !important;
-  }
-
-  .clear-btn:hover:not(:disabled) {
-    background: #da190b !important;
-    transform: translateY(-1px);
   }
 
   /* Settings dialog styles */

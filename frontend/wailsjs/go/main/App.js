@@ -38,6 +38,14 @@ export function GetFCCDataPath() {
   return window['go']['main']['App']['GetFCCDataPath']();
 }
 
+export function GetFormattedDate() {
+  return window['go']['main']['App']['GetFormattedDate']();
+}
+
+export function GetFormattedTime() {
+  return window['go']['main']['App']['GetFormattedTime']();
+}
+
 export function GetMode() {
   return window['go']['main']['App']['GetMode']();
 }

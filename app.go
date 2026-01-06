@@ -348,9 +348,7 @@ CREATE TABLE IF NOT EXISTS loggings (
 // updateDatabaseSchema updates the database schema to add new columns if they don't exist
 func (a *App) updateDatabaseSchema() error {
 	// List of columns to add if they don't exist
-	columnsToAdd := []string{
-		"latitude", "longitude", "distance", "bearing", "sunrise", "sunset",
-	}
+	columnsToAdd := []string{}
 
 	for _, column := range columnsToAdd {
 		// Check if column exists
@@ -762,6 +760,16 @@ func (a *App) GetCurrentDateTime() string {
 	datePart := now.Format("2006-01-02")
 	timePart := now.Format("1504")
 	return fmt.Sprintf("%s,%s", datePart, timePart)
+}
+
+func (a *App) GetFormattedDate() string {
+    now := time.Now()
+    return now.Format("2006-01-02")
+}
+
+func (a *App) GetFormattedTime() string {
+    now := time.Now()
+    return now.Format("1504")
 }
 
 // Shutdown gracefully shuts down the application

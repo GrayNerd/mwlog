@@ -1,43 +1,44 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
 	"log"
 	"math"
-	"net"
 	"os"
-	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	_ "github.com/mattn/go-sqlite3"
-	"github.com/wailsapp/wails/v2/pkg/menu"
-	"github.com/wailsapp/wails/v2/pkg/menu/keys"
-	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // App struct
 type App struct {
-	ctx         context.Context
-	db          *sql.DB
-	rigAddress  string
-	isConnected bool
-	mu          sync.RWMutex
-	config      Config // Embedding the Config struct
-}
+	ctx context.Context
+	db  *sql.DB
 
-type RigControlConfig struct {
-	Host                 string `json:"host"`
-	Port                 int    `json:"port"`
-	PollingInterval      int    `json:"pollingInterval"`
-	ReconnectionAttempts int    `json:"reconnectionAttempts"`
-	ReconnectionInterval int    `json:"reconnectionInterval"`
+	// config holds the running rigctld endpoint every rig command is sent to.
+	config RadioConfig
+
+	// isConnected records whether the last rig command reached the daemon.
+	isConnected bool
+
+	// settings holds the persisted user preferences loaded from
+	// settings.json in the app-data directory at startup. settingsMu guards
+	// access from service calls and the poll goroutine.
+	settings   Settings
+	settingsMu sync.Mutex
+
+	// pollWake interrupts the frequency poll loop when the polling interval
+	// or the daemon changes, so new settings apply without waiting out the
+	// old interval.
+	pollWake chan struct{}
+
+	lastMode string
 }
 
 type LocationConfig struct {
@@ -53,13 +54,6 @@ type PropagationConfig struct {
 type EquipmentConfig struct {
 	Receiver string `json:"receiver"`
 	Antenna  string `json:"antenna"`
-}
-
-type Config struct {
-	RigControl  RigControlConfig  `json:"rigControl"`
-	Location    LocationConfig    `json:"location"`
-	Propagation PropagationConfig `json:"propagation"`
-	Equipment   EquipmentConfig   `json:"equipment"`
 }
 
 type Logging struct {
@@ -111,143 +105,85 @@ type FCCStation struct {
 	Status     string  `json:"status"`
 }
 
-func (a *App) LoadSettings() (Config, error) {
-	// Get the executable directory
-	exePath, err := os.Executable()
-	if err != nil {
-		return Config{}, fmt.Errorf("failed to get executable path: %v", err)
-	}
-	exeDir := filepath.Dir(exePath)
-
-	// Settings file path in the same directory as executable
-	settingsPath := filepath.Join(exeDir, "settings.json")
-
-	// Check if settings file exists
-	if _, err := os.Stat(settingsPath); os.IsNotExist(err) {
-		// Return default settings if file doesn't exist
-		s := Config{}
-		s.RigControl.Host = "localhost"
-		s.RigControl.Port = 4532
-		s.RigControl.PollingInterval = 2000
-		s.RigControl.ReconnectionAttempts = 5
-		s.RigControl.ReconnectionInterval = 5000
-		s.Location.Latitude = ""
-		s.Location.Longitude = ""
-		s.Location.Description = ""
-		s.Propagation.GreylineWidth = 1
-		s.Equipment.Receiver = "DefaultReceiver"
-		s.Equipment.Antenna = ""
-		return s, nil
-	}
-
-	// Read the settings file
-	data, err := os.ReadFile(settingsPath)
-	if err != nil {
-		return Config{}, fmt.Errorf("failed to read settings file: %v", err)
-	}
-
-	// Parse JSON data
-	var config Config
-	err = json.Unmarshal(data, &config)
-	if err != nil {
-		return Config{}, fmt.Errorf("failed to parse settings JSON: %v", err)
-	}
-
-	// Update the app config with loaded settings
-	a.config = config
-
-	return config, nil
-}
-
-func (a *App) SaveSettings(config Config) error {
-	// Get the executable directory
-	exePath, err := os.Executable()
-	if err != nil {
-		return fmt.Errorf("failed to get executable path: %v", err)
-	}
-	exeDir := filepath.Dir(exePath)
-
-	// Settings file path in the same directory as executable
-	settingsPath := filepath.Join(exeDir, "settings.json")
-
-	// Convert to JSON
-	data, err := json.MarshalIndent(config, "", "  ")
-	if err != nil {
-		return fmt.Errorf("failed to marshal settings: %v", err)
-	}
-
-	// Write to file
-	err = os.WriteFile(settingsPath, data, 0644)
-	if err != nil {
-		return fmt.Errorf("failed to write settings file: %v", err)
-	}
-
-	// Update the app config with saved settings
-	a.config = config
-
-	// If rig address changed, update and test connection
-	newRigAddress := fmt.Sprintf("%s:%d", config.RigControl.Host, config.RigControl.Port)
-	if a.rigAddress != newRigAddress {
-		a.rigAddress = newRigAddress
-		// Test the new connection
-		go a.testInitialConnection()
-	}
-
-	return nil
-}
-
-func (a *App) GetConfig() Config {
-	// Return a copy of the current config
-	return a.config
-}
-
+// ShowSettingsDialog opens the settings window (or focuses it if already open).
+// It is hooked up to the File > Settings menu item and its CmdOrCtrl+s accelerator.
 func (a *App) ShowSettingsDialog() {
-	// Emit an event to open the settings dialog in the frontend
-	runtime.EventsEmit(a.ctx, "showSettingsDialog", nil)
+	// If the settings window is already open, just focus it
+	if w, exists := application.Get().Window.GetByName("settings"); exists {
+		w.Focus()
+		return
+	}
+
+	// Create the settings window pointing at the "#settings" route
+	// (frontend/src/main.js renders the settings UI when that hash is present).
+	// Fixed size: the Radio tab is laid out for exactly this window, so
+	// neither resizing nor a different size can clip or force scrolling.
+	win := application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
+		Name:            "settings",
+		Title:           "Settings",
+		Width:           640,
+		Height:          640,
+		DisableResize:   true,
+		InitialPosition: application.WindowCentered,
+		URL:             "/#settings",
+		BackgroundColour: application.NewRGB(26, 26, 46),
+		// The Settings window is a dialog: it gets no menu of its own (an
+		// empty one, so it does not fall back to the application menu).
+		Linux: application.LinuxWindow{
+			Menu: application.NewMenu(),
+		},
+	})
+	// Force an initial resize so WebKit lays the fixed-size window out with
+	// the correct viewport before the frontend sizes it to its content.
+	go func() {
+		time.Sleep(150 * time.Millisecond)
+		win.SetSize(642, 642)
+		win.SetSize(640, 640)
+	}()
 }
 
 func NewApp() *App {
 	return &App{
-		config: Config{}, // Initialize with empty config, will be populated on startup
+		pollWake: make(chan struct{}, 1),
 	}
 }
 
-// startup is called when the app starts
-func (a *App) startup(ctx context.Context) {
+// ServiceStartup is called when the service starts. The context is saved
+// so the poll goroutine can watch for shutdown.
+//
+// The startup flow mirrors the Frequency Browser app: data files are
+// migrated into the per-user data directory, settings are loaded from
+// there, an already-running rigctld is adopted (or one is started from the
+// saved Radio settings), the log database is opened, and the backend radio
+// poll goroutine is started.
+func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOptions) error {
 	a.ctx = ctx
 
-	// Get the executable directory
-	exePath, err := os.Executable()
-	if err != nil {
-		panic(fmt.Sprintf("Failed to get executable path: %v", err))
-	}
-	exeDir := filepath.Dir(exePath)
+	// Migrate any data files from the old next-to-the-executable layout
+	// into the per-user data directory.
+	migrateLegacyData()
 
-	// Load settings first - this will update a.config directly
-	_, err = a.LoadSettings()
-	if err != nil {
-		log.Printf("⚠️  Warning: Failed to load settings: %v", err)
-		// Use default settings if loading fails - these will be in a.config
-		a.config.RigControl.Host = "localhost"
-		a.config.RigControl.Port = 4532
-		a.config.RigControl.PollingInterval = 2000
-		a.config.RigControl.ReconnectionAttempts = 5
-		a.config.RigControl.ReconnectionInterval = 5000
-		a.config.Location.Latitude = ""
-		a.config.Location.Longitude = ""
-		a.config.Location.Description = ""
-		a.config.Propagation.GreylineWidth = 1
-		a.config.Equipment.Receiver = "DefaultReceiver"
-		a.config.Equipment.Antenna = ""
-	} else {
-		log.Printf("✅ Settings loaded successfully")
+	// Load persisted settings before any window exists: the radio address
+	// configures the rigctld connection and the poll interval drives the
+	// radio poll goroutine. A missing file is created with defaults.
+	a.settings = loadSettings()
+	a.config.Address = a.settings.RadioAddress
+	a.config.Model = a.settings.RigModel
+	log.Printf("Settings: loaded (radio %s, rig model %d, poll %d ms)",
+		a.settings.RadioAddress, a.settings.RigModel, a.settings.PollIntervalMs)
+
+	// Adopt an already-running rigctld, or start one from the saved Radio
+	// settings. A failure here is not fatal: the app is still usable without
+	// a radio, and the Settings window reports what went wrong.
+	if err := a.ensureDaemon(); err != nil {
+		log.Printf("rigctld: %v", err)
 	}
 
-	// Set the rig address from loaded settings
-	a.rigAddress = fmt.Sprintf("%s:%d", a.config.RigControl.Host, a.config.RigControl.Port)
-
-	// Database file path in the same directory as executable
-	dbPath := filepath.Join(exeDir, "radio_log.db")
+	// Database file path in the per-user data directory.
+	dbPath, err := appDataPath("radio_log.db")
+	if err != nil {
+		return fmt.Errorf("failed to resolve database path: %w", err)
+	}
 
 	// Check if database file exists
 	dbExists := false
@@ -256,93 +192,74 @@ func (a *App) startup(ctx context.Context) {
 		fmt.Printf("✅ Database file exists: %s\n", dbPath)
 	} else if os.IsNotExist(err) {
 		fmt.Printf("📝 Database file does not exist, will create: %s\n", dbPath)
-	} else {
-		panic(fmt.Sprintf("Failed to check database file: %v", err))
 	}
 
 	// Initialize database
 	db, err := sql.Open("sqlite3", dbPath)
 	if err != nil {
-		panic(fmt.Sprintf("Failed to open database: %v", err))
+		return fmt.Errorf("failed to open database: %w", err)
+	}
+
+	// Test database connection
+	if err = db.Ping(); err != nil {
+		db.Close()
+		return fmt.Errorf("failed to connect to database: %w", err)
 	}
 	a.db = db
 
-	// Test database connection
-	err = db.Ping()
-	if err != nil {
-		panic(fmt.Sprintf("Failed to connect to database: %v", err))
-	}
-
 	// Create table if it doesn't exist
 	createTableSQL := `
-CREATE TABLE IF NOT EXISTS loggings (
-	id INTEGER PRIMARY KEY AUTOINCREMENT,
-	call_sign TEXT NOT NULL,
-	frequency TEXT NOT NULL,
-	city TEXT,
-	state TEXT,
-	country TEXT,
-	date_heard TEXT NOT NULL,
-	time_heard TEXT NOT NULL,
-	notes TEXT,
-	latitude TEXT,
-	longitude TEXT,
-	distance TEXT,
-	bearing TEXT,
-	sunrise TEXT,
-	sunset TEXT
-);`
+	CREATE TABLE IF NOT EXISTS loggings (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		call_sign TEXT NOT NULL,
+		frequency TEXT NOT NULL,
+		city TEXT,
+		state TEXT,
+		country TEXT,
+		date_heard TEXT NOT NULL,
+		time_heard TEXT NOT NULL,
+		notes TEXT,
+		latitude TEXT,
+		longitude TEXT,
+		distance TEXT,
+		bearing TEXT,
+		sunrise TEXT,
+		sunset TEXT
+	);`
 
 	_, err = db.Exec(createTableSQL)
 	if err != nil {
-		panic(fmt.Sprintf("Failed to create table: %v", err))
+		return fmt.Errorf("failed to create table: %w", err)
 	}
 
 	// Update database schema to ensure new columns exist
-	err = a.updateDatabaseSchema()
-	if err != nil {
+	if err = a.updateDatabaseSchema(); err != nil {
 		log.Printf("⚠️ Warning: Failed to update database schema: %v", err)
 	} else {
 		log.Printf("✅ Database schema updated successfully")
 	}
 
-	// Test rigctld connection (non-blocking)
-	go a.testInitialConnection()
-
 	// Log database status
 	if dbExists {
 		fmt.Printf("✅ Database opened successfully: %s\n", dbPath)
 
-		var tableExists bool
-		err = db.QueryRow(`
-			SELECT EXISTS (
-				SELECT 1 FROM sqlite_master
-				WHERE type='table' AND name='loggings'
-			)
-		`).Scan(&tableExists)
-
-		if err != nil {
-			fmt.Printf("⚠️ Warning: Could not verify table existence: %v\n", err)
-		} else if tableExists {
-			var count int
-			err = db.QueryRow("SELECT COUNT(*) FROM loggings").Scan(&count)
-			if err != nil {
-				fmt.Printf("📊 Table 'loggings' exists\n")
-			} else {
-				fmt.Printf("📊 Table 'loggings' exists with %d records\n", count)
-			}
+		var count int
+		if err := db.QueryRow("SELECT COUNT(*) FROM loggings").Scan(&count); err == nil {
+			fmt.Printf("📊 Table 'loggings' exists with %d records\n", count)
 		} else {
-			fmt.Printf("⚠️  Warning: Table 'loggings' does not exist, creating...\n")
-			_, err = db.Exec(createTableSQL)
-			if err != nil {
-				panic(fmt.Sprintf("Failed to create table: %v", err))
-			}
-			fmt.Printf("✅ Table 'loggings' created successfully\n")
+			fmt.Printf("📊 Table 'loggings' exists\n")
 		}
 	} else {
 		fmt.Printf("✅ New database created: %s\n", dbPath)
 		fmt.Printf("✅ Table 'loggings' created successfully\n")
 	}
+
+	// Start the backend radio poll loop: it reads the rig's frequency and
+	// mode at the configured interval and emits the events the windows
+	// listen for (frequencyUpdate, modeUpdate, connectionStatus).
+	go a.pollRadioFrequency()
+
+	return nil
 }
 
 // updateDatabaseSchema updates the database schema to add new columns if they don't exist
@@ -380,117 +297,6 @@ func (a *App) updateDatabaseSchema() error {
 	return nil
 }
 
-// testInitialConnection tests connection without blocking startup
-func (a *App) testInitialConnection() {
-	_, err := a.GetCurrentFrequency()
-	if err != nil {
-		log.Printf("⚠️  Could not connect to rigctld at %s: %v", a.rigAddress, err)
-	} else {
-		a.mu.Lock()
-		a.isConnected = true
-		a.mu.Unlock()
-		log.Printf("✅ Connected to rigctld at %s", a.rigAddress)
-	}
-}
-
-// Hamlib integration functions
-func (a *App) sendRigCommand(command string) (string, error) {
-	conn, err := net.Dial("tcp", a.rigAddress)
-	if err != nil {
-		a.mu.Lock()
-		a.isConnected = false
-		a.mu.Unlock()
-		return "", fmt.Errorf("failed to connect to rigctld: %v", err)
-	}
-	defer conn.Close()
-
-	// Set read timeout
-	conn.SetReadDeadline(time.Now().Add(2 * time.Second))
-
-	// Send command
-	_, err = conn.Write([]byte(command + "\n"))
-	if err != nil {
-		a.mu.Lock()
-		a.isConnected = false
-		a.mu.Unlock()
-		return "", fmt.Errorf("failed to send command: %v", err)
-	}
-
-	// Use bufio.Reader to read until newline
-	reader := bufio.NewReader(conn)
-	response, err := reader.ReadString('\n')
-	if err != nil {
-		a.mu.Lock()
-		a.isConnected = false
-		a.mu.Unlock()
-		return "", fmt.Errorf("failed to read response: %v", err)
-	}
-
-	// Trim whitespace/newline and mark as connected
-	response = strings.TrimSpace(response)
-	a.mu.Lock()
-	a.isConnected = true
-	a.mu.Unlock()
-
-	// Check for rigctl error response (starts with RPRT)
-	if strings.HasPrefix(response, "RPRT") {
-		parts := strings.Split(response, " ")
-		if len(parts) > 1 {
-			if errorCode, err := strconv.Atoi(parts[1]); err == nil && errorCode != 0 {
-				return "", fmt.Errorf("rig error: %d", errorCode)
-			}
-		}
-	}
-
-	return response, nil
-}
-
-func (a *App) getFrequency() (float64, error) {
-	response, err := a.sendRigCommand("f")
-	if err != nil {
-		return 0, err
-	}
-
-	// Parse frequency response (in Hz)
-	frequencyHz, err := strconv.ParseFloat(response, 64)
-	if err != nil {
-		return 0, fmt.Errorf("failed to parse frequency: %v", err)
-	}
-
-	// Convert Hz to kHz
-	frequencykHz := frequencyHz / 1000.0
-
-	return frequencykHz, nil
-}
-
-func (a *App) getMode() (string, error) {
-	response, err := a.sendRigCommand("m")
-	if err != nil {
-		return "", err
-	}
-
-	// Mode response format: "MODE PASSBAND"
-	parts := strings.Split(response, " ")
-	if len(parts) > 0 {
-		return parts[0], nil
-	}
-
-	return response, nil
-}
-
-// GetCurrentFrequency returns the current frequency from the radio in kHz
-func (a *App) GetCurrentFrequency() (float64, error) {
-	return a.getFrequency()
-}
-
-// SetFrequency sets the radio to a specific frequency (in kHz)
-func (a *App) SetFrequency(frequencykHz float64) error {
-	// Convert kHz to Hz
-	frequencyHz := int(frequencykHz * 1000)
-	_, err := a.sendRigCommand(fmt.Sprintf("F %d", frequencyHz))
-	return err
-}
-
 // FindClosestMWFrequency finds the closest MW frequency to the radio's current frequency
 func (a *App) FindClosestMWFrequency() (float64, error) {
 	currentFreq, err := a.GetCurrentFrequency()
@@ -519,74 +325,6 @@ func generateMWFrequencies() []float64 {
 		freqs = append(freqs, float64(i))
 	}
 	return freqs
-}
-
-// GetRigStatus returns the connection status of the rig
-func (a *App) GetRigStatus() bool {
-	a.mu.RLock()
-	defer a.mu.RUnlock()
-	return a.isConnected
-}
-
-// GetRigAddress returns the current rigctld address
-func (a *App) GetRigAddress() string {
-	return a.rigAddress
-}
-
-// SetRigAddress sets a new rigctld address and tests the connection
-func (a *App) SetRigAddress(address string) error {
-	oldAddress := a.rigAddress
-	a.rigAddress = address
-
-	// Test connection with new address
-	_, err := a.GetCurrentFrequency()
-	if err != nil {
-		// Revert if new address fails
-		a.rigAddress = oldAddress
-		return fmt.Errorf("failed to connect to %s: %v", address, err)
-	}
-
-	a.mu.Lock()
-	a.isConnected = true
-	a.mu.Unlock()
-	return nil
-}
-
-// TestRigConnection tests the connection to rigctld
-func (a *App) TestRigConnection() (bool, error) {
-	_, err := a.GetCurrentFrequency()
-	if err != nil {
-		a.mu.Lock()
-		a.isConnected = false
-		a.mu.Unlock()
-		return false, err
-	}
-	a.mu.Lock()
-	a.isConnected = true
-	a.mu.Unlock()
-	return true, nil
-}
-
-// AttemptReconnection attempts to reconnect to the radio
-func (a *App) AttemptReconnection() (bool, error) {
-	log.Printf("Attempting to reconnect to rigctld at %s...", a.rigAddress)
-	connected, err := a.TestRigConnection()
-	if connected {
-		log.Printf("✅ Successfully reconnected to rigctld at %s", a.rigAddress)
-	} else {
-		log.Printf("❌ Failed to reconnect to rigctld at %s: %v", a.rigAddress, err)
-	}
-	return connected, err
-}
-
-// GetMode returns the current radio mode
-func (a *App) GetMode() (string, error) {
-	return a.getMode()
-}
-
-// SendCustomCommand sends a custom command to rigctld
-func (a *App) SendCustomCommand(command string) (string, error) {
-	return a.sendRigCommand(command)
 }
 
 // Database functions
@@ -777,52 +515,50 @@ func (a *App) Shutdown() {
 	if a.db != nil {
 		a.db.Close()
 	}
-	runtime.Quit(a.ctx)
+	application.Get().Quit()
 }
 
 // ImportFCCData is the wrapper function for the menu item
 func (a *App) ImportFCCData() {
-	data, err := ImportFCC(a.ctx)
+	data, err := ImportFCC()
 	if err != nil {
-		runtime.MessageDialog(a.ctx, runtime.MessageDialogOptions{
-			Type:    runtime.ErrorDialog,
-			Title:   "Import Error",
-			Message: fmt.Sprintf("Failed to import FCC data: %v", err),
-		})
+		application.Get().Dialog.Error().
+			SetTitle("Import Error").
+			SetMessage(fmt.Sprintf("Failed to import FCC data: %v", err)).
+			Show()
 		return
 	}
 
 	if data != nil {
-		runtime.MessageDialog(a.ctx, runtime.MessageDialogOptions{
-			Type:    runtime.InfoDialog,
-			Title:   "Import Successful",
-			Message: fmt.Sprintf("Successfully imported %d FCC stations", len(data)),
-		})
+		application.Get().Dialog.Info().
+			SetTitle("Import Successful").
+			SetMessage(fmt.Sprintf("Successfully imported %d FCC stations", len(data))).
+			Show()
 
 		// Emit event to notify frontend about new FCC data
-		runtime.EventsEmit(a.ctx, "fccDataImported", data)
+		application.Get().Event.Emit("fccDataImported", data)
 	}
 }
 
-// shutdown is called when the app is closing
-func (a *App) shutdown(ctx context.Context) {
+// ServiceShutdown stops the rigctld daemon when this app started it (a
+// daemon that was already running is left alone), and closes the log
+// database.
+func (a *App) ServiceShutdown() error {
+	a.stopDaemon()
 	if a.db != nil {
 		a.db.Close()
 		fmt.Println("Database connection closed")
 	}
+	return nil
 }
 
-// LoadFCCList loads FCC data from a JSON file
+// LoadFCCList loads FCC data from a JSON file in the per-user data
+// directory.
 func (a *App) LoadFCCList() ([]FCCStation, error) {
-	// Get the executable directory
-	exePath, err := os.Executable()
+	fccDataPath, err := appDataPath("FCCData.json")
 	if err != nil {
-		return nil, fmt.Errorf("failed to get executable path: %v", err)
+		return nil, fmt.Errorf("failed to resolve FCC data path: %v", err)
 	}
-	exeDir := filepath.Dir(exePath)
-
-	// Look for FCC data file in the same directory as executable - CORRECTED FILENAME
-	fccDataPath := filepath.Join(exeDir, "FCCData.json")
 
 	// Check if file exists
 	if _, err := os.Stat(fccDataPath); os.IsNotExist(err) {
@@ -847,17 +583,12 @@ func (a *App) LoadFCCList() ([]FCCStation, error) {
 	return fccStations, nil
 }
 
-// SaveFCCList saves FCC data to a JSON file
+// SaveFCCList saves FCC data to a JSON file in the per-user data directory.
 func (a *App) SaveFCCList(stations []FCCStation) error {
-	// Get the executable directory
-	exePath, err := os.Executable()
+	fccDataPath, err := appDataPath("FCCData.json")
 	if err != nil {
-		return fmt.Errorf("failed to get executable path: %v", err)
+		return fmt.Errorf("failed to resolve FCC data path: %v", err)
 	}
-	exeDir := filepath.Dir(exePath)
-
-	// Save FCC data file in the same directory as executable - CORRECTED FILENAME
-	fccDataPath := filepath.Join(exeDir, "FCCData.json")
 
 	// Convert to JSON
 	data, err := json.MarshalIndent(stations, "", "  ")
@@ -875,38 +606,41 @@ func (a *App) SaveFCCList(stations []FCCStation) error {
 	return nil
 }
 
-// GetFCCDataPath returns the path to the FCC data file
+// GetFCCDataPath returns the path to the FCC data file in the per-user data
+// directory.
 func (a *App) GetFCCDataPath() (string, error) {
-	exePath, err := os.Executable()
-	if err != nil {
-		return "", fmt.Errorf("failed to get executable path: %v", err)
-	}
-	exeDir := filepath.Dir(exePath)
-	return filepath.Join(exeDir, "FCCData.json"), nil // CORRECTED FILENAME
+	return appDataPath("FCCData.json")
 }
 
-func (a *App) setupMenu() *menu.Menu {
-	appMenu := menu.NewMenu()
+func (a *App) setupMenu() *application.Menu {
+	appMenu := application.NewMenu()
 
 	// File menu
 	fileMenu := appMenu.AddSubmenu("File")
-	fileMenu.AddText("Import FCC Data", keys.CmdOrCtrl("i"), func(_ *menu.CallbackData) {
-		go a.ImportFCCData()
-	})
-	fileMenu.AddText("Settings", keys.CmdOrCtrl("s"), func(_ *menu.CallbackData) {
-		a.ShowSettingsDialog()
-	})
+	fileMenu.Add("Import FCC Data").
+		SetAccelerator("CmdOrCtrl+i").
+		OnClick(func(ctx *application.Context) {
+			go a.ImportFCCData()
+		})
+	fileMenu.Add("Settings").
+		SetAccelerator("CmdOrCtrl+s").
+		OnClick(func(ctx *application.Context) {
+			a.ShowSettingsDialog()
+		})
 	fileMenu.AddSeparator()
-	fileMenu.AddText("Exit", keys.CmdOrCtrl("q"), func(_ *menu.CallbackData) {
-		a.Shutdown()
-	})
+	fileMenu.Add("Exit").
+		SetAccelerator("CmdOrCtrl+q").
+		OnClick(func(ctx *application.Context) {
+			a.Shutdown()
+		})
 
 	// View menu
 	viewMenu := appMenu.AddSubmenu("View")
-	viewMenu.AddText("Refresh", keys.CmdOrCtrl("r"), func(_ *menu.CallbackData) {
-		// You can add refresh functionality here
-		runtime.EventsEmit(a.ctx, "refresh")
-	})
+	viewMenu.Add("Refresh").
+		SetAccelerator("CmdOrCtrl+r").
+		OnClick(func(ctx *application.Context) {
+			application.Get().Event.Emit("refresh")
+		})
 
 	return appMenu
 }

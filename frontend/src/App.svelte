@@ -9,14 +9,11 @@
     GetCurrentDateTime,
     LoadFCCList,
     ImportFCCData,
-  } from "../wailsjs/go/main/App";
-  import SettingsDialog from "./components/SettingsDialog.svelte";
+  } from "../bindings/mwlog/app.js";
   import FCCList from "./components/FCCList.svelte";
   import FreqList from "./components/FreqList.svelte";
   import LoggingList from "./components/LoggingList.svelte";
   import LoggingForm from "./components/LoggingForm.svelte"; // Add this import
-
-  import * as runtime from "../wailsjs/runtime/runtime.js";
 
   let loading = false;
   let error = null;
@@ -30,7 +27,6 @@
   let fccTableInitialized = false;
   let selectedFrequency = null;
   let loggingListRef = null;
-  let showSettings = false;
 
   let formData = {
     id: null,
@@ -383,10 +379,6 @@
       console.error("❌ Error loading FCC data:", err);
       error = "Error loading FCC data: " + err.message;
     }
-
-    runtime.EventsOn("showSettingsDialog", () => {
-      showSettings = true;
-    });
 
     setTimeout(async () => {
       if (autoUpdateEnabled) {
@@ -1128,33 +1120,6 @@
   </div>
 </div>
 
-{#if showSettings}
-  <div
-    class="settings-overlay"
-    on:click={() => (showSettings = false)}
-    on:keydown={(e) => e.key === "Escape" && (showSettings = false)}
-  >
-    <div
-      class="settings-dialog-container"
-      on:click={(e) => e.stopPropagation()}
-      on:keydown={(e) => {
-        if (e.key === "Escape") {
-          e.stopPropagation();
-          showSettings = false;
-        }
-      }}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="settings-dialog-title"
-    >
-      <SettingsDialog
-        onCloseSettings={() => (showSettings = false)}
-        on:closeSettings={() => (showSettings = false)}
-      />
-    </div>
-  </div>
-{/if}
-
 <style>
   :global(*) {
     margin: 0;
@@ -1311,30 +1276,5 @@
       min-width: 1120px;
       padding: 10px;
     }
-  }
-
-  /* Settings dialog styles */
-  .settings-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: rgba(0, 0, 0, 0.7);
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    z-index: 1000;
-  }
-
-  .settings-dialog-container {
-    background: #16213e;
-    border: 2px solid #00d9ff;
-    border-radius: 10px;
-    padding: 20px;
-    min-width: 400px;
-    max-width: 600px;
-    max-height: 80vh;
-    overflow-y: auto;
   }
 </style>

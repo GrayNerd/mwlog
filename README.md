@@ -15,8 +15,10 @@ MW Log is a desktop application for logging medium wave (MW) radio contacts, bui
 
 ## Prerequisites
 
-- Go 1.16 or higher
+- Go 1.26 or higher
 - Node.js and npm
+- Wails3 CLI: `go install github.com/wailsapp/wails/v3/cmd/wails3@latest`
+- A C compiler (GCC/Clang — used by CGO for the SQLite driver; for cross-compilation see `wails3 task setup:docker`)
 - Hamlib (for radio control, optional)
 
 ## Installation
@@ -29,29 +31,23 @@ git clone https://github.com/your-username/mwlog.git
 cd mwlog
 ```
 
-2. Install dependencies:
+2. Build the application (installs frontend dependencies, generates bindings and icons, and compiles the Go binary automatically):
 ```bash
-# Install frontend dependencies
-cd frontend
-npm install
-cd ..
-
-# Install Go dependencies
-go mod tidy
+wails3 build
 ```
 
-3. Build the application:
+The executable will be created in the `bin/` directory.
+
+### Build tasks
+
+Wails 3 uses a `Taskfile.yml`-based build system:
+
 ```bash
-wails build
-```
-
-The executable will be created in the project root directory.
-
-### Using Wails CLI
-
-If you have Wails installed globally:
-```bash
-wails build
+wails3 build            # Build the production binary for your platform
+wails3 dev              # Run in development mode (hot reload)
+wails3 task run         # Run the built binary
+wails3 task package     # Package the build (AppImage/deb/rpm on Linux, .app/dmg on macOS, NSIS installer on Windows)
+wails3 build GOOS=windows   # Cross-compile (see Windows taskfile; CGO/sqlite needs `wails3 task setup:docker`)
 ```
 
 ## Usage
@@ -100,32 +96,44 @@ The application includes functionality to import FCC MW station data. The first 
 
 ### Prerequisites
 
-- Go 1.16+
+- Go 1.26+
 - Node.js 14+
-- Wails CLI: `go install github.com/wailsapp/wails/v2/cmd/wails@latest`
+- Wails3 CLI: `go install github.com/wailsapp/wails/v3/cmd/wails3@latest`
 
 ### Running in Development Mode
 
 ```bash
-wails dev
+wails3 dev
 ```
 
 This will start a development server with hot reloading for the frontend.
+
+### Regenerating Frontend Bindings
+
+The frontend calls the Go backend through generated bindings in `frontend/bindings/`.
+After changing exported methods on the `App` service in Go, regenerate them:
+
+```bash
+wails3 task generate:bindings
+```
 
 ### Project Structure
 
 ```
 mwlog/
-├── app.go              # Main Go application logic
+├── app.go              # Main Go application logic (Wails v3 service)
 ├── importFCC.go        # FCC data import functionality
 ├── main.go             # Wails application entry point
+├── Taskfile.yml        # Build system entry point (wails3 build / wails3 task ...)
 ├── frontend/           # Svelte frontend code
 │   ├── src/
 │   │   ├── App.svelte
 │   │   ├── components/
 │   │   └── style.css
+│   ├── bindings/       # Generated Wails v3 JS bindings (wails3 task generate:bindings)
 │   └── package.json
-└── wails.json          # Wails project configuration
+└── build/              # Build configuration, icons and platform packaging assets
+    └── config.yml      # Project metadata used to generate platform build assets
 ```
 
 ## Configuration

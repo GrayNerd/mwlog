@@ -1,0 +1,393 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+)
+
+// settingsFileName is the name of the persisted settings file. It lives in
+// the per-user data directory (on Linux ~/.local/share/mwlog/), as resolved
+// by go-app-paths.
+const settingsFileName = "settings.json"
+
+// Defaults for settings the config file may not specify.
+const (
+	// defaultRadioAddress is the rigctld endpoint this app talks to: its own
+	// loopback daemon, or one adopted from whatever is already listening.
+	defaultRadioAddress = "localhost:4532"
+
+	// defaultRemoteAddress is what the Network Address field is pre-filled
+	// with for a network backend (hamlib's "NET rigctl"). It uses the name
+	// "localhost" rather than this machine's IP: a network rig usually runs
+	// on the same host, and localhost keeps working when the machine's
+	// address changes.
+	defaultRemoteAddress = "localhost:4532"
+
+	// First-run defaults for the radio tab.
+	defaultBaudRate       = 19200
+	defaultPollIntervalMs = 2000
+)
+
+// baudRateChoices are the serial speeds offered in the Radio tab.
+var baudRateChoices = []int{1200, 2400, 4800, 9600, 14400, 19200, 28800, 38400, 57600, 76800, 115200}
+
+// pollIntervalChoices are the rig polling speeds offered in the Radio tab, in
+// milliseconds. A stored value of 0 means "Never": the rig is not polled.
+var pollIntervalChoices = []int{250, 500, 1000, 2000, 5000}
+
+// Settings holds every persisted user preference. The Radio fields mirror the
+// Frequency Browser application so both apps configure hamlib identically;
+// the Location, Propagation and Equipment sections are MW Log's own.
+type Settings struct {
+	// RadioAddress is the host:port of the rigctld daemon spoken to through
+	// hamlib's "hamlib net rigctl" client protocol. The app adopts a daemon
+	// already listening there, or starts one of its own on that endpoint.
+	RadioAddress string `json:"radioAddress"`
+
+	// RigModel is hamlib's internal model number for the attached radio, the
+	// value rigctld's -m option takes (3078 is the Icom IC-7610). Zero means
+	// the radio has not been configured yet, in which case no daemon is
+	// started and the app only adopts one that is already running.
+	RigModel int `json:"rigModel"`
+
+	// RemoteAddress is the host:port of a rigctld daemon to control when the
+	// chosen rig model is hamlib's "NET rigctl" backend. That backend has no
+	// serial port: its -r argument is the address of the remote daemon.
+	RemoteAddress string `json:"remoteAddress"`
+
+	// SerialPort and the parameters below are passed straight through to
+	// rigctld. An empty value means "Default": that option is left off the
+	// command line so hamlib's own default applies.
+	SerialPort string `json:"serialPort"` // e.g. /dev/ttyUSB0
+	BaudRate   int    `json:"baudRate"`   // one of baudRateChoices
+	DataBits   string `json:"dataBits"`   // "" (default) | "7" | "8"
+	StopBits   string `json:"stopBits"`   // "" (default) | "1" | "2"
+	Handshake  string `json:"handshake"`  // "" (default) | "None" | "XONXOFF" | "Hardware"
+	DTR        string `json:"dtr"`        // "" (blank) | "High" | "Low"
+	RTS        string `json:"rts"`        // "" (blank) | "High" | "Low"
+
+	// PollIntervalMs is how often the rig frequency is read: one of
+	// pollIntervalChoices, or 0 for "Never" (no polling at all).
+	PollIntervalMs int `json:"pollIntervalMs"`
+
+	// MW Log's own settings sections.
+	Location     LocationConfig     `json:"location"`
+	Propagation  PropagationConfig  `json:"propagation"`
+	Equipment    EquipmentConfig    `json:"equipment"`
+}
+
+// legacyConfig is the shape of the settings file MW Log wrote before the
+// hamlib rework. It is only read for migration into Settings.
+type legacyConfig struct {
+	RigControl struct {
+		Host                 string `json:"host"`
+		Port                 int    `json:"port"`
+		PollingInterval      int    `json:"pollingInterval"`
+		ReconnectionAttempts int    `json:"reconnectionAttempts"`
+		ReconnectionInterval int    `json:"reconnectionInterval"`
+	} `json:"rigControl"`
+	Location    LocationConfig    `json:"location"`
+	Propagation PropagationConfig `json:"propagation"`
+	Equipment   EquipmentConfig   `json:"equipment"`
+}
+
+// defaultSettings returns the settings used on first run and as the fallback
+// for values missing from the file.
+func defaultSettings() Settings {
+	return Settings{
+		RadioAddress:   defaultRadioAddress,
+		RigModel:       0,
+		RemoteAddress:  defaultRemoteAddress,
+		BaudRate:       defaultBaudRate,
+		PollIntervalMs: defaultPollIntervalMs,
+		Location: LocationConfig{
+			// Empty coordinates mean "not set"; the logging features treat
+			// them accordingly.
+			Description: "",
+			Latitude:    "",
+			Longitude:   "",
+		},
+		Propagation: PropagationConfig{GreylineWidth: 1},
+		Equipment:   EquipmentConfig{Receiver: "DefaultReceiver", Antenna: ""},
+	}
+}
+
+var (
+	settingsPathOnce  sync.Once
+	settingsPathValue string
+	settingsPathErr   error
+)
+
+// settingsPath resolves the settings file location once per process, from the
+// per-user data directory resolved by go-app-paths.
+func settingsPath() (string, error) {
+	settingsPathOnce.Do(func() {
+		p, err := appDataPath(settingsFileName)
+		if err != nil {
+			settingsPathErr = fmt.Errorf("could not resolve settings path: %w", err)
+			return
+		}
+		settingsPathValue = p
+	})
+	return settingsPathValue, settingsPathErr
+}
+
+// applyLegacyConfig folds the old rigControl section (host, port and a raw
+// polling interval) into the new settings, so an existing settings.json keeps
+// working after the migration to the app-data directory and the new Radio
+// tab.
+func applyLegacyConfig(s Settings, legacy legacyConfig) Settings {
+	if s.RadioAddress == defaultRadioAddress &&
+		legacy.RigControl.Host != "" && legacy.RigControl.Port > 0 {
+		s.RadioAddress = fmt.Sprintf("%s:%d", legacy.RigControl.Host, legacy.RigControl.Port)
+	}
+	if containsInt(pollIntervalChoices, legacy.RigControl.PollingInterval) {
+		s.PollIntervalMs = legacy.RigControl.PollingInterval
+	}
+	return s
+}
+
+// normalized repairs values that are absent or nonsensical, so a hand-edited
+// or partially written config still yields a usable result.
+func (s Settings) normalized() Settings {
+	if s.RadioAddress == "" {
+		s.RadioAddress = defaultRadioAddress
+	}
+	s = normalizeRadio(s)
+	if s.Propagation.GreylineWidth <= 0 {
+		s.Propagation.GreylineWidth = 1
+	}
+	if s.Equipment.Receiver == "" {
+		s.Equipment.Receiver = "DefaultReceiver"
+	}
+	return s
+}
+
+// normalizeRadio repairs the Radio tab's values, so a hand-edited config or a
+// version of hamlib without a given option still yields a usable daemon
+// command line. Unknown choices fall back to "Default" (the option is
+// omitted).
+func normalizeRadio(s Settings) Settings {
+	if s.RigModel < 0 {
+		s.RigModel = 0
+	}
+	if !containsInt(baudRateChoices, s.BaudRate) {
+		s.BaudRate = defaultBaudRate
+	}
+	if !validOrDefault(s.DataBits, "7", "8") {
+		s.DataBits = ""
+	}
+	if !validOrDefault(s.StopBits, "1", "2") {
+		s.StopBits = ""
+	}
+	if !validOrDefault(s.Handshake, "None", "XONXOFF", "Hardware") {
+		s.Handshake = ""
+	}
+	if !validOrDefault(s.DTR, "High", "Low") {
+		s.DTR = ""
+	}
+	if !validOrDefault(s.RTS, "High", "Low") {
+		s.RTS = ""
+	}
+	s.RemoteAddress = strings.TrimSpace(s.RemoteAddress)
+	if s.PollIntervalMs != 0 && !containsInt(pollIntervalChoices, s.PollIntervalMs) {
+		s.PollIntervalMs = defaultPollIntervalMs
+	}
+	return s
+}
+
+func containsInt(values []int, want int) bool {
+	for _, v := range values {
+		if v == want {
+			return true
+		}
+	}
+	return false
+}
+
+// validOrDefault reports whether v is empty ("Default") or one of allowed.
+func validOrDefault(v string, allowed ...string) bool {
+	if v == "" {
+		return true
+	}
+	for _, a := range allowed {
+		if v == a {
+			return true
+		}
+	}
+	return false
+}
+
+// radioChanged reports whether any Radio tab field differs, which is what
+// decides if the daemon has to be restarted.
+func radioChanged(before, after Settings) bool {
+	return before.RigModel != after.RigModel ||
+		before.RemoteAddress != after.RemoteAddress ||
+		before.SerialPort != after.SerialPort ||
+		before.BaudRate != after.BaudRate ||
+		before.DataBits != after.DataBits ||
+		before.StopBits != after.StopBits ||
+		before.Handshake != after.Handshake ||
+		before.DTR != after.DTR ||
+		before.RTS != after.RTS
+}
+
+// loadSettings reads the settings file, creating it with defaults when it
+// does not exist. A missing, unreadable, or malformed file never stops
+// startup: the defaults are used instead.
+func loadSettings() Settings {
+	path, err := settingsPath()
+	if err != nil {
+		log.Println("Settings:", err)
+		return defaultSettings()
+	}
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			def := defaultSettings()
+			if saveErr := saveSettings(def); saveErr != nil {
+				log.Printf("Settings: could not create %s: %v", path, saveErr)
+			} else {
+				log.Printf("Settings: created %s with defaults", path)
+			}
+			return def
+		}
+		log.Printf("Settings: could not read %s: %v", path, err)
+		return defaultSettings()
+	}
+
+	loaded := defaultSettings()
+	if err := json.Unmarshal(data, &loaded); err != nil {
+		log.Printf("Settings: could not parse %s: %v", path, err)
+		return defaultSettings()
+	}
+
+	// The pre-hamlib-rework file carried a "rigControl" section instead of
+	// the flat Radio fields; fold it in so an old settings.json continues to
+	// point the app at the same daemon, polled at the same rate.
+	var legacy legacyConfig
+	if legacyErr := json.Unmarshal(data, &legacy); legacyErr == nil {
+		loaded = applyLegacyConfig(loaded, legacy)
+	}
+
+	return loaded.normalized()
+}
+
+// saveSettings writes the settings atomically: a temporary file in the same
+// directory is renamed over the target, so an interrupted write cannot leave
+// a truncated file behind.
+func saveSettings(s Settings) error {
+	path, err := settingsPath()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return fmt.Errorf("could not create settings directory: %w", err)
+	}
+
+	data, err := json.MarshalIndent(s.normalized(), "", "  ")
+	if err != nil {
+		return fmt.Errorf("could not encode settings: %w", err)
+	}
+	data = append(data, '\n')
+
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		return fmt.Errorf("could not write settings: %w", err)
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		os.Remove(tmp)
+		return fmt.Errorf("could not save settings: %w", err)
+	}
+	return nil
+}
+
+// emitEvent sends a backend event to the open windows. It is a no-op when no
+// application exists yet, so service methods stay usable from tests.
+func emitEvent(name string, data any) {
+	app := application.Get()
+	if app == nil {
+		return
+	}
+	app.Event.Emit(name, data)
+}
+
+// currentSettings returns a copy of the live settings.
+func (a *App) currentSettings() Settings {
+	a.settingsMu.Lock()
+	defer a.settingsMu.Unlock()
+	return a.settings
+}
+
+// GetSettings returns the current settings for the Settings window.
+func (a *App) GetSettings() Settings {
+	return a.currentSettings()
+}
+
+// SaveSettings validates and applies new settings from the Settings window and
+// persists them.
+//
+// When a Radio field changed the rigctld daemon is restarted with the new
+// options, and the save only takes effect once that daemon is up: a rejected
+// command line (wrong rig for the port, unplugged adapter) reverts everything
+// and returns hamlib's own message, which the dialog shows verbatim.
+func (a *App) SaveSettings(s Settings) error {
+	s = s.normalized()
+
+	a.settingsMu.Lock()
+	previous := a.settings
+	a.settings = s
+	a.settingsMu.Unlock()
+	// The rig client always talks to the address in the settings, whether or
+	// not this save touched the Radio tab.
+	a.config.Address = s.RadioAddress
+
+	// Pressing Save must leave a working daemon behind: restart it when the
+	// options changed, and start one if none is running (for example on a
+	// first run, or after it failed to come up). A daemon that was not
+	// started by this app is never restarted.
+	needDaemon := radioChanged(previous, s) ||
+		(s.RigModel > 0 && !a.probeDaemon(s.RadioAddress))
+
+	if needDaemon {
+		if err := a.restartDaemon(s); err != nil {
+			// The old daemon is already gone, so put the previous settings
+			// back in force and restart from them: a rejected change must not
+			// leave the app with no radio at all.
+			a.settingsMu.Lock()
+			a.settings = previous
+			a.config.Address = previous.RadioAddress
+			a.settingsMu.Unlock()
+			if restoreErr := a.restartDaemon(previous); restoreErr != nil {
+				log.Printf("rigctld: could not restore the previous daemon: %v", restoreErr)
+			}
+			return err
+		}
+	}
+
+	if err := saveSettings(s); err != nil {
+		a.settingsMu.Lock()
+		a.settings = previous
+		a.settingsMu.Unlock()
+		return err
+	}
+
+	if needDaemon || previous.PollIntervalMs != s.PollIntervalMs {
+		// Wake the poll loop so a changed interval (or "Never") applies at
+		// once.
+		a.wakePolling()
+	}
+	if needDaemon {
+		emitEvent("radioRestarted", true)
+	}
+
+	return nil
+}

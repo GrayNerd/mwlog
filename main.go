@@ -2,39 +2,77 @@ package main
 
 import (
 	"embed"
+	"log"
 
-	"github.com/wailsapp/wails/v2"
-	"github.com/wailsapp/wails/v2/pkg/options"
-	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
+// Wails uses Go's `embed` package to embed the frontend files into the binary.
+// Any files in the frontend/dist folder will be embedded into the binary and
+// made available to the frontend.
+//
 //go:embed all:frontend/dist
 var assets embed.FS
 
+// Register the events the backend emits with their data types. This is not
+// required, but the binding generator picks up registered events and provides
+// a typed JS API for them.
+func init() {
+	application.RegisterEvent[float64]("frequencyUpdate")
+	application.RegisterEvent[string]("modeUpdate")
+	application.RegisterEvent[bool]("connectionStatus")
+	application.RegisterEvent[bool]("radioRestarted")
+}
+
+// main function serves as the application's entry point. It initializes the
+// application, creates a window, and runs the application.
 func main() {
 	// Create an instance of the app structure (app.go is in the same package)
 	app := NewApp()
 
-	// Create application with options
-	err := wails.Run(&options.App{
-		Title:     "MW Log",
-		Width:     1200,
-		Height:    800,
-		Menu:      app.setupMenu(),
-		MinWidth:  1200,
-		MinHeight: 768,
-		AssetServer: &assetserver.Options{
-			Assets: assets,
+	// Create a new Wails application by providing the necessary options.
+	// 'Name' and 'Description' are for application metadata.
+	// 'Assets' configures the asset server with the 'assets' variable pointing
+	// to the embedded frontend files.
+	// 'Services' is a list of Go struct instances: the frontend has access to
+	// the exported methods of these instances.
+	// Mac options tailor the application when running on macOS.
+	wailsApp := application.New(application.Options{
+		Name:        "mwlog",
+		Description: "AM/MW Radio DX Logger",
+		Services: []application.Service{
+			application.NewService(app),
 		},
-		BackgroundColour: &options.RGBA{R: 27, G: 38, B: 54, A: 1},
-		OnStartup:        app.startup,
-		OnShutdown:       app.shutdown,
-		Bind: []interface{}{
-			app,
+		Assets: application.AssetOptions{
+			Handler: application.AssetFileServerFS(assets),
+		},
+		Mac: application.MacOptions{
+			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
 	})
 
+	// Set the application menu (shown in the menu bar on macOS and as the
+	// window menu on Windows/Linux via UseApplicationMenu below).
+	wailsApp.Menu.SetApplicationMenu(app.setupMenu())
+
+	// Create a new window with the necessary options.
+	wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
+		Title:     "MW Log",
+		Width:     1200,
+		Height:    800,
+		MinWidth:  1200,
+		MinHeight: 768,
+		// Show the application menu in the window on Windows/Linux.
+		// On macOS the menu bar belongs to the application and this is ignored.
+		UseApplicationMenu: true,
+		BackgroundColour:   application.NewRGB(27, 38, 54),
+		URL:                "/",
+	})
+
+	// Run the application. This blocks until the application has been exited.
+	err := wailsApp.Run()
+
 	if err != nil {
-		println("Error:", err.Error())
+		log.Fatal(err)
 	}
 }

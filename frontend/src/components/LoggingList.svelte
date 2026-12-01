@@ -1,6 +1,6 @@
 <script>
   import { onMount } from "svelte";
-  import { GetAllLoggings } from "../../wailsjs/go/main/App";
+  import { GetAllLoggings } from "../../bindings/mwlog/app.js";
   import { TabulatorFull as Tabulator } from "tabulator-tables";
 
   // Props

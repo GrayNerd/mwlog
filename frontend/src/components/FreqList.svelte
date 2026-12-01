@@ -1,80 +1,85 @@
 <script>
   import { onMount, onDestroy } from "svelte";
-  import {
-    GetCurrentFrequency,
-    FindClosestMWFrequency,
-    GetRigStatus,
-    GetRigAddress,
-    SetRigAddress,
-    TestRigConnection,
-    AttemptReconnection,
-    GetMode,
-    SetFrequency,
-  } from "../../wailsjs/go/main/App";
+  import { createEventDispatcher } from "svelte";
+  import { SetFrequency, GetRadioStatus } from "../../bindings/mwlog/app.js";
+  import { Events } from "@wailsio/runtime";
   import { TabulatorFull as Tabulator } from "tabulator-tables";
 
   // Props
   export let selectedFrequency = null;
 
   // Events
-  import * as runtime from "../../wailsjs/runtime/runtime.js";
-  import { createEventDispatcher } from "svelte";
   const dispatch = createEventDispatcher();
 
-  // State variables
+  // State variables. The backend owns the polling loop: it reads the rig at
+  // the configured interval and emits frequencyUpdate / connectionStatus /
+  // modeUpdate events, the way the Frequency Browser app does. This window
+  // only listens - there is no JavaScript polling or reconnection backoff
+  // here any more.
   let freqTable;
   let currentRadioFrequency = 0;
-  let closestMWFrequency = 0;
   let isRigConnected = false;
-  let rigStatusMessage = "Disconnected";
-  let rigAddress = "localhost:4532";
   let radioMode = "";
-  let frequencyPollInterval;
-  let reconnectionAttempts = 0;
-  let maxReconnectionAttempts = 5;
-  let pollingInterval = 2000;
-  let connectionEnabled = false;
+  let tuneError = "";
+  // connectionEnabled gates whether selecting a row tunes the radio.
+  let connectionEnabled = true;
+
+  let unsubscribers = [];
 
   // MW frequencies array
   const mwFrequencies = Array.from({ length: 118 }, (_, i) => 530 + i * 10);
+
+  // Reactive status message built from the backend-driven state
+  $: rigStatusMessage = !connectionEnabled
+    ? "Not Connected"
+    : isRigConnected
+      ? `Connected ${currentRadioFrequency ? currentRadioFrequency + " kHz" : ""}${radioMode ? " " + radioMode : ""}`.trim()
+      : tuneError
+        ? `Disconnected - ${tuneError}`
+        : "Disconnected";
 
   // Reactive statement for selectedFrequency changes
   $: {
     if (freqTable && selectedFrequency) {
       updateFrequencySelection(selectedFrequency);
     }
-    console.log(
-      "🔍 FreqList.svelte: selectedFrequency changed to:",
-      selectedFrequency,
-      "stack:",
-      new Error().stack
-    );
   }
 
-  async function handleFrequencySelect(freq, row) {
-    console.log("Frequency selected:", freq);
+  // nearestMW returns the MW channel nearest to the reported (possibly
+  // off-channel) rig frequency
+  function nearestMWFrequency(freq) {
+    let closest = mwFrequencies[0];
+    let best = Math.abs(freq - closest);
+    for (const f of mwFrequencies) {
+      const diff = Math.abs(freq - f);
+      if (diff < best) {
+        best = diff;
+        closest = f;
+      }
+    }
+    return closest;
+  }
 
+  async function handleFrequencySelect(freq) {
     selectedFrequency = freq;
     updateFrequencySelection(freq);
 
-    if (isRigConnected && connectionEnabled) {
-      await setRadioFrequency(freq);
-    } else if (!connectionEnabled) {
-      console.log(
-        "Frequency selected but radio connection is manually disabled"
-      );
-    } else {
-      handleRadioDisconnection(
-        new Error("Radio is disconnected - cannot set frequency")
-      );
+    if (connectionEnabled && isRigConnected) {
+      try {
+        await SetFrequency(freq);
+        tuneError = "";
+        // The backend poll loop reports the new frequency shortly; nothing
+        // else to do here.
+      } catch (error) {
+        console.error("Failed to set frequency:", error);
+        tuneError = error.message || String(error);
+      }
     }
 
     dispatch("frequencySelected", { frequency: freq });
   }
 
   function updateFrequencySelection(freq) {
-    console.log("Updating frequency selection:", freq);
-
     if (freqTable) {
       const rows = freqTable.getRows();
       rows.forEach((row) => {
@@ -84,243 +89,58 @@
       const targetRow = rows.find((row) => row.getData().frequency === freq);
       if (targetRow) {
         targetRow.getElement().classList.add("frequency-selected");
-        console.log("Found and highlighted frequency row");
-      } else {
-        console.log("Frequency row not found for:", freq);
       }
     }
   }
 
-  function clearFrequencySelection() {
-    if (freqTable) {
-      const rows = freqTable.getRows();
-      rows.forEach((row) => {
-        row.getElement().classList.remove("frequency-selected");
-      });
-    }
-    selectedFrequency = null;
-  }
+  // The rig reported a new frequency: track it and highlight the nearest
+  // MW channel, so the row selection follows the radio's VFO.
+  function onFrequencyUpdate(ev) {
+    const frequency = ev.data;
+    if (typeof frequency !== "number") return;
+    currentRadioFrequency = Math.round(frequency);
 
-  async function readRadioFrequency() {
-    if (!connectionEnabled) return;
-
-    try {
-      const freq = await GetCurrentFrequency();
-      currentRadioFrequency = Math.round(freq);
-      await findClosestFrequency();
-
-      try {
-        radioMode = await GetMode();
-      } catch (modeErr) {
-        radioMode = "Unknown";
-      }
-
-      if (!isRigConnected) {
-        console.log("✅ Radio reconnected successfully");
-        reconnectionAttempts = 0;
-      }
-      isRigConnected = true;
-      rigStatusMessage = `Connected ${currentRadioFrequency} kHz`;
-    } catch (error) {
-      console.error("Failed to read radio frequency:", error);
-      handleRadioDisconnection(error);
+    const closest = nearestMWFrequency(frequency);
+    if (closest !== selectedFrequency) {
+      selectedFrequency = closest;
+      updateFrequencySelection(closest);
     }
   }
 
-  async function findClosestFrequency() {
-    try {
-      const freq = await FindClosestMWFrequency();
-      closestMWFrequency = freq;
-
-      if (freqTable) {
-        const rows = freqTable.getRows();
-        rows.forEach((row) => {
-          const rowFreq = row.getData().frequency;
-          if (rowFreq === closestMWFrequency) {
-            row.getElement().classList.add("frequency-selected");
-            selectedFrequency = rowFreq;
-          } else {
-            row.getElement().classList.remove("frequency-selected");
-          }
-        });
-      }
-    } catch (error) {
-      console.error("Failed to find closest frequency:", error);
-    }
-  }
-
-  async function setRadioFrequency(freq) {
-    try {
-      await SetFrequency(freq);
-      await readRadioFrequency();
-    } catch (error) {
-      console.error("Failed to set frequency:", error);
-      handleRadioDisconnection(error);
-    }
-  }
-
-  function handleRadioDisconnection(error) {
+  function onConnectionStatus(ev) {
+    isRigConnected = Boolean(ev.data);
     if (isRigConnected) {
-      console.log("📻 Radio disconnected:", error.message);
-      isRigConnected = false;
-      rigStatusMessage = `Disconnected - ${error.message}`;
+      tuneError = "";
+    } else {
       radioMode = "";
-
-      attemptReconnection();
-    } else {
-      rigStatusMessage = `Disconnected - ${error.message}`;
     }
   }
 
-  async function attemptReconnection() {
-    if (reconnectionAttempts >= maxReconnectionAttempts) {
-      console.log("Max reconnection attempts reached, giving up");
-      rigStatusMessage = "Disconnected - Max reconnection attempts reached";
-      return;
-    }
+  function onModeUpdate(ev) {
+    radioMode = ev.data || "";
+  }
 
-    reconnectionAttempts++;
-    console.log(
-      `Attempting reconnection (${reconnectionAttempts}/${maxReconnectionAttempts})...`
-    );
-
+  // The daemon was restarted with new Radio settings: re-read the rig
+  // state at once instead of waiting for the next poll.
+  async function onRadioRestarted() {
     try {
-      const reconnected = await AttemptReconnection();
-      if (reconnected) {
-        console.log("✅ Successfully reconnected to radio");
-        isRigConnected = true;
-        reconnectionAttempts = 0;
-        await readRadioFrequency();
-      } else {
-        console.log(`❌ Reconnection attempt ${reconnectionAttempts} failed`);
-        const backoffTime = Math.min(
-          1000 * Math.pow(2, reconnectionAttempts),
-          30000
-        );
-        setTimeout(attemptReconnection, backoffTime);
+      const status = await GetRadioStatus();
+      isRigConnected = Boolean(status.connected);
+      if (typeof status.frequency === "number") {
+        currentRadioFrequency = Math.round(status.frequency);
+      }
+      if (status.mode) {
+        radioMode = String(status.mode);
       }
     } catch (err) {
-      console.log(
-        `❌ Reconnection attempt ${reconnectionAttempts} failed:`,
-        err
-      );
-      const backoffTime = Math.min(
-        1000 * Math.pow(2, reconnectionAttempts),
-        30000
-      );
-      setTimeout(attemptReconnection, backoffTime);
+      console.warn("Could not read radio status after restart:", err);
     }
   }
 
-  async function toggleRigConnection() {
+  // Toggles whether clicking a frequency row tunes the rig. The backend
+  // keeps polling either way, so the status line stays live.
+  function toggleRigConnection() {
     connectionEnabled = !connectionEnabled;
-
-    if (!connectionEnabled) {
-      isRigConnected = false;
-      rigStatusMessage = "Not Connected";
-
-      if (frequencyPollInterval) {
-        clearInterval(frequencyPollInterval);
-        frequencyPollInterval = null;
-      }
-
-      reconnectionAttempts = 0;
-
-      console.log("📻 Manual disconnect - connection disabled");
-    } else {
-      reconnectionAttempts = 0;
-      rigStatusMessage = "Connecting...";
-
-      try {
-        const connected = await TestRigConnection();
-        if (connected) {
-          await checkRigStatus();
-        } else {
-          startFrequencyPolling();
-          attemptReconnection();
-        }
-      } catch (err) {
-        console.error("Initial connection test failed:", err);
-        startFrequencyPolling();
-        attemptReconnection();
-      }
-
-      console.log("📻 Manual connect - connection enabled");
-    }
-  }
-
-  async function checkRigStatus() {
-    if (!connectionEnabled) {
-      isRigConnected = false;
-      rigStatusMessage = "Not Connected";
-      return;
-    }
-
-    try {
-      const status = await GetRigStatus();
-      const address = await GetRigAddress();
-      rigAddress = address;
-
-      if (status) {
-        isRigConnected = true;
-        reconnectionAttempts = 0;
-        await readRadioFrequency();
-      } else {
-        isRigConnected = false;
-        rigStatusMessage = "Disconnected - rigctld not available";
-        attemptReconnection();
-      }
-    } catch (error) {
-      console.error("Failed to check rig status:", error);
-      isRigConnected = false;
-      rigStatusMessage = "Disconnected - rigctld not available";
-      attemptReconnection();
-    }
-  }
-
-  async function updateRigAddress() {
-    try {
-      await SetRigAddress(rigAddress);
-      reconnectionAttempts = 0;
-      await checkRigStatus();
-    } catch (err) {
-      console.error("Failed to update rig address:", err);
-      handleRadioDisconnection(err);
-    }
-  }
-
-  async function testRigConnection() {
-    try {
-      const connected = await TestRigConnection();
-      if (connected) {
-        reconnectionAttempts = 0;
-        await checkRigStatus();
-      } else {
-        handleRadioDisconnection(new Error("Test connection failed"));
-      }
-    } catch (err) {
-      handleRadioDisconnection(err);
-    }
-  }
-
-  async function manualReconnect() {
-    console.log("Manual reconnection requested");
-    reconnectionAttempts = 0;
-    await attemptReconnection();
-  }
-
-  function startFrequencyPolling() {
-    if (frequencyPollInterval) {
-      clearInterval(frequencyPollInterval);
-    }
-
-    frequencyPollInterval = setInterval(async () => {
-      if (isRigConnected && connectionEnabled) {
-        await readRadioFrequency();
-      } else if (connectionEnabled && reconnectionAttempts === 0) {
-        attemptReconnection();
-      }
-    }, pollingInterval);
   }
 
   async function initFrequencyTable() {
@@ -331,8 +151,6 @@
           "Frequency list element #frequency-list not found in DOM"
         );
       }
-
-      console.log("Initializing frequency table...");
 
       const freqData = mwFrequencies.map((freq) => ({
         frequency: freq,
@@ -368,9 +186,8 @@
       });
 
       freqTable.on("rowClick", function (e, row) {
-        console.log("Frequency table row clicked:", row.getData());
         const freq = row.getData().frequency;
-        handleFrequencySelect(freq, row);
+        handleFrequencySelect(freq);
       });
 
       console.log("Frequency table initialized successfully");
@@ -381,13 +198,37 @@
 
   onMount(async () => {
     await initFrequencyTable();
-    await checkRigStatus();
+
+    // The backend polls the rig and emits the events; this window only
+    // listens, the same way the Frequency Browser main window does.
+    unsubscribers.push(Events.On("frequencyUpdate", onFrequencyUpdate));
+    unsubscribers.push(Events.On("connectionStatus", onConnectionStatus));
+    unsubscribers.push(Events.On("modeUpdate", onModeUpdate));
+    unsubscribers.push(Events.On("radioRestarted", onRadioRestarted));
+
+    // One direct read at startup so the widget shows real state without
+    // waiting for the first poll event.
+    try {
+      const status = await GetRadioStatus();
+      isRigConnected = Boolean(status.connected);
+      if (typeof status.frequency === "number") {
+        onFrequencyUpdate({ data: status.frequency });
+      }
+      if (status.mode) {
+        onModeUpdate({ data: status.mode });
+      }
+    } catch (err) {
+      console.warn("Could not read initial radio status:", err);
+    }
   });
 
   onDestroy(() => {
-    if (frequencyPollInterval) {
-      clearInterval(frequencyPollInterval);
+    for (const off of unsubscribers) {
+      if (typeof off === "function") {
+        off();
+      }
     }
+    unsubscribers = [];
   });
 </script>
 
@@ -397,39 +238,29 @@
       class="rig-status {isRigConnected && connectionEnabled
         ? 'connected'
         : 'disconnected'}
-      {connectionEnabled ? 'enabled' : 'disabled'}"
+        {connectionEnabled ? 'enabled' : 'disabled'}"
       on:click={toggleRigConnection}
       on:keydown={(e) =>
         (e.key === "Enter" || e.key === " ") && toggleRigConnection()}
       style="cursor: pointer;"
-      title={connectionEnabled ? "Click to disconnect" : "Click to connect"}
+      title={connectionEnabled ? "Click to stop tuning the radio" : "Click to enable tuning the radio"}
     >
       {#if connectionEnabled}
         {isRigConnected ? "📻 " : "❌ "}{rigStatusMessage}
-        {#if !isRigConnected && reconnectionAttempts > 0}
-          <div class="reconnection-info">
-            Reconnecting... ({reconnectionAttempts}/{maxReconnectionAttempts})
-          </div>
-        {/if}
       {:else}
         ⚫ Not Connected
       {/if}
     </div>
 
-    <div class="rig-address-control">
-      {#if !isRigConnected && connectionEnabled && reconnectionAttempts === 0}
-        <button on:click={manualReconnect} class="small-btn reconnect-btn"
-          >Reconnect</button
-        >
-      {/if}
-    </div>
+    {#if isRigConnected && !connectionEnabled}
+      <div class="unmuted-status">📻 {currentRadioFrequency} kHz {radioMode}</div>
+    {/if}
   </div>
   <!-- Close rig-controls div -->
   <div id="frequency-list" class="frequency-list"></div>
 </div>
 
 <!-- Close frequency-panel div -->
-
 <style>
   .frequency-panel {
     width: 90px;
@@ -480,6 +311,15 @@
     display: flex;
     gap: 4px;
     align-items: center;
+  }
+
+  .unmuted-status {
+    padding: 4px;
+    font-size: 0.5rem;
+    text-align: center;
+    color: #a5d6a7;
+    opacity: 0.85;
+    word-break: break-word;
   }
 
   .rig-status.connected.enabled {

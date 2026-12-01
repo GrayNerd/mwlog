@@ -2,7 +2,7 @@
   import { onMount, onDestroy } from "svelte";
   import { createEventDispatcher } from "svelte";
 
-  import { LoadFCCList, GetFCCDataPath } from "../../wailsjs/go/main/App.js";
+  import { LoadFCCList, GetFCCDataPath } from "../../bindings/mwlog/app.js";
   import { TabulatorFull as Tabulator } from "tabulator-tables";
 
   export let selectedFrequency = null;

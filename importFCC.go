@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
@@ -13,7 +12,7 @@ import (
 
 	"golang.org/x/text/encoding/charmap"
 
-	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // Your location coordinates - update these to your actual location
@@ -36,17 +35,17 @@ type stationPowerInfo struct {
 }
 
 // ImportFCC imports a pipe-delimited CSV file and saves it to FCCData.json
-func ImportFCC(ctx context.Context) ([]CSVRow, error) {
+func ImportFCC() ([]CSVRow, error) {
 	// Open file dialog
-	filePath, err := runtime.OpenFileDialog(ctx, runtime.OpenDialogOptions{
+	filePath, err := application.Get().Dialog.OpenFileWithOptions(&application.OpenFileDialogOptions{
 		Title: "Select FCC CSV File",
-		Filters: []runtime.FileFilter{
+		Filters: []application.FileFilter{
 			{
 				DisplayName: "CSV Files (*.csv)",
 				Pattern:     "*.csv",
 			},
 		},
-	})
+	}).PromptForSingleSelection()
 	if err != nil {
 		return nil, fmt.Errorf("error opening file dialog: %w", err)
 	}
@@ -273,15 +272,16 @@ func processFCCRecords(records [][]string) ([]CSVRow, error) {
 	return data, nil
 }
 
-// saveFCCData saves the FCC data to FCCData.json in the executable directory
+// saveFCCData saves the FCC data to FCCData.json in the per-user data
+// directory.
 func saveFCCData(data []CSVRow) error {
-	// Get the executable directory
-	exePath, err := os.Executable()
+	jsonPath, err := appDataPath("FCCData.json")
 	if err != nil {
-		return fmt.Errorf("error getting executable path: %w", err)
+		return fmt.Errorf("error getting FCC data path: %w", err)
 	}
-	dir := filepath.Dir(exePath)
-	jsonPath := filepath.Join(dir, "FCCData.json")
+	if err := os.MkdirAll(filepath.Dir(jsonPath), 0o755); err != nil {
+		return fmt.Errorf("error creating data directory: %w", err)
+	}
 
 	// Convert to JSON
 	jsonData, err := json.MarshalIndent(data, "", "  ")

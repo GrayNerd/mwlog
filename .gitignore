@@ -1,3 +1,6 @@
-build/bin
+.task
+bin
 node_modules
 frontend/dist
+build/bin
+/mwlog

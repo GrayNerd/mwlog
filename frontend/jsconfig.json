@@ -23,8 +23,8 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
-      "../wailsjs/*": ["./wailsjs/*"],
-      "wailsjs/*": ["./wailsjs/*"]
+      "../bindings/*": ["./bindings/*"],
+      "bindings/*": ["./bindings/*"]
     },
     /**
      * Typecheck JS in `.svelte` and `.js` files by default.
@@ -40,7 +40,7 @@
     "src/**/*.d.ts",
     "src/**/*.js",
     "src/**/*.svelte",
-    "wailsjs/**/*.d.ts",
-    "wailsjs/**/*.js"
+    "bindings/**/*.d.ts",
+    "bindings/**/*.js"
   ]
 }

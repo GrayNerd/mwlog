@@ -1,69 +1,308 @@
 <script>
-  import { createEventDispatcher } from "svelte";
-  import { GetConfig, SaveSettings } from "../../wailsjs/go/main/App.js";
-  import { main } from "../../wailsjs/go/models";
+  // Settings window logic. Four tabs (Radio, Location, Equipment, Propagation)
+  // over the shared Cancel/Save footer. The Radio tab mirrors the Frequency
+  // Browser application: the rig is described completely and the backend
+  // starts or restarts the rigctld daemon from these values when Save is
+  // pressed, reporting hamlib's own error when it refuses.
+  import {
+    GetSettings,
+    SaveSettings,
+    GetRigModels,
+    GetSerialPorts,
+    GetDaemonStatus,
+    GetRigctlVersion,
+  } from "../../bindings/mwlog/app.js";
+  import { Window } from "@wailsio/runtime";
+  import { onMount, tick } from "svelte";
 
-  const dispatch = createEventDispatcher();
-
-  // Settings state
-  let settings = {
-    rigControl: {
-      host: "localhost",
-      port: 4532,
-      pollingInterval: 2000,
-      reconnectionAttempts: 5,
-      reconnectionInterval: 5000,
-    },
-    location: {
-      description: "",
-      latitude: "",
-      longitude: "",
-    },
-    propagation: {
-      greylineWidth: 1,
-    },
-    equipment: {
-      receiver: "DefaultReceiver",
-      antenna: "",
-    },
-  };
+  const DEFAULT_REMOTE_ADDRESS = "localhost:4532";
+  const pollChoices = [250, 500, 1000, 2000, 5000];
+  const baudChoices = [
+    1200, 2400, 4800, 9600, 14400, 19200, 28800, 38400, 57600, 76800, 115200,
+  ];
 
   let loading = true;
-  let activeTab = "rigControl"; // Default to Rig Control tab
+  let saving = false;
+  let settingsWindow;
+  let layoutReady = false;
+  let windowSized = false;
+  let fitAttempts = 0;
+  let message = "";
+  let messageIsError = false;
+  let activeTab = "radio"; // Default to Radio tab
 
-  // Load settings from app config when component mounts
-  (async () => {
+  // The settings as last loaded or saved; the form edits `settings` and Save
+  // sends the whole object back.
+  let clean = null;
+  let settings = {
+    radioAddress: "localhost:4532",
+    rigModel: 0,
+    remoteAddress: DEFAULT_REMOTE_ADDRESS,
+    serialPort: "",
+    baudRate: 19200,
+    dataBits: "",
+    stopBits: "",
+    handshake: "",
+    dtr: "",
+    rts: "",
+    pollIntervalMs: 2000,
+    location: { description: "", latitude: "", longitude: "" },
+    propagation: { greylineWidth: 1 },
+    equipment: { receiver: "", antenna: "" },
+  };
+
+  // Rig list grouped by manufacturer: [{ mfg, models: [{id, model, portType}] }]
+  let rigGroups = [];
+  // Port type per rig model ("RS-232", "Network link", "None", ...), from the
+  // rig list. A backend with no serial port must not be given one: rigctld
+  // would start and then never answer, which shows up as an i/o timeout on
+  // every tune.
+  let rigPortTypes = new Map();
+  let savedModelMissing = 0; // keep a saved rig selectable when hamlib dropped it
+
+  let serialPorts = [];
+  let hamlibVersion = "";
+  let daemonHint = ""; // tooltip on the Save button
+
+  function show(text, isError) {
+    message = text;
+    messageIsError = isError;
+  }
+
+  // A network backend (hamlib's NET rigctl, or any other network link) is
+  // driven by the address of another rigctld rather than by a serial device,
+  // so the CAT control box swaps its serial controls for a host:port field.
+  $: networkBackend =
+    rigPortTypes.get(Number(settings.rigModel)) === "Network link";
+
+  // A backend with no port at all ("None") cannot take a serial port either,
+  // but it does not take a network address: it has nothing to configure.
+  $: noPortBackend = rigPortTypes.get(Number(settings.rigModel)) === "None";
+
+  // Fills the Rig dropdown from Hamlib's own model list, grouped by
+  // manufacturer. The option value is hamlib's internal model number, which is
+  // exactly what rigctld's -m option takes.
+  async function loadRigModels() {
+    let models = [];
     try {
-      const currentConfig = await GetConfig();
-      if (currentConfig) {
-        settings = currentConfig;
-      }
-    } catch (error) {
-      console.error("Error loading config:", error);
-    } finally {
-      loading = false;
+      models = (await GetRigModels()) || [];
+    } catch (err) {
+      show(`Could not read the rig list from hamlib: ${err.message || err}`, true);
     }
-  })();
 
-  export let onCloseSettings;
+    const portTypes = new Map();
+    for (const model of models) {
+      if (model && model.portType) {
+        portTypes.set(Number(model.id), model.portType);
+      }
+    }
+    rigPortTypes = portTypes;
 
-  export function closeSettings() {
-    if (onCloseSettings) {
-      onCloseSettings();
+    const groups = [];
+    const byMfg = new Map();
+    for (const model of models) {
+      const mfg = model.mfg || "Other";
+      if (!byMfg.has(mfg)) {
+        const group = { mfg, models: [] };
+        byMfg.set(mfg, group);
+        groups.push(group);
+      }
+      byMfg.get(mfg).models.push(model);
+    }
+
+    // Keep the saved rig selectable even when this hamlib build no longer
+    // lists it, so saving another field cannot silently drop it.
+    savedModelMissing = 0;
+    if (
+      settings.rigModel > 0 &&
+      !models.some((m) => Number(m.id) === Number(settings.rigModel))
+    ) {
+      savedModelMissing = settings.rigModel;
+      groups.push({
+        mfg: "Saved (not in this hamlib build)",
+        models: [{ id: settings.rigModel, model: `Model ${settings.rigModel}`, portType: "" }],
+      });
+    }
+
+    rigGroups = groups;
+  }
+
+  // Fills the Serial Port dropdown from the devices this machine exposes,
+  // keeping a saved port that is currently unplugged so the setting is not
+  // lost.
+  async function loadSerialPorts() {
+    let ports = [];
+    try {
+      ports = (await GetSerialPorts()) || [];
+    } catch (err) {
+      console.warn("Could not list serial ports:", err);
+    }
+    if (
+      settings.serialPort &&
+      !ports.some((p) => p.path === settings.serialPort)
+    ) {
+      ports = [
+        { path: settings.serialPort, label: `${settings.serialPort} (not connected)` },
+        ...ports,
+      ];
+    }
+    serialPorts = ports;
+  }
+
+  // Shows which Hamlib is installed, from `rigctl -V`. This is the hamlib the
+  // daemon will be started from, so it explains which rig models are
+  // available.
+  async function loadHamlibVersion() {
+    try {
+      hamlibVersion = (await GetRigctlVersion()) || "";
+    } catch (err) {
+      hamlibVersion = "Hamlib version unavailable";
+      console.warn("Could not read the rigctl version:", err);
     }
   }
 
-  async function saveSettings() {
+  // The Save button carries the daemon state as a tooltip, so the "external
+  // daemon is not restarted" warning is visible where it matters.
+  async function refreshDaemonStatus() {
     try {
-      // Convert the settings object to a Config instance to satisfy TypeScript requirements
-      const configInstance = new main.Config(settings);
-      await SaveSettings(configInstance);
-      dispatch("closeSettings");
-      if (onCloseSettings) {
-        onCloseSettings();
+      const status = await GetDaemonStatus();
+      if (!status || !status.running) {
+        daemonHint =
+          "No rigctld daemon is running. Save starts one with these settings.";
+        return;
       }
-    } catch (error) {
-      console.error("Error saving settings:", error);
+      const owner = status.owned
+        ? `started by this app (pid ${status.pid})`
+        : "already running, not started by this app";
+      daemonHint =
+        `rigctld is listening on ${status.address} - ${owner}.` +
+        (status.note ? ` ${status.note}` : "");
+    } catch (err) {
+      daemonHint = "";
+      console.warn("Could not read the daemon status:", err);
+    }
+  }
+
+  // Loads the persisted settings into the form and fills every dropdown.
+  async function loadCurrent() {
+    try {
+      const current = await GetSettings();
+      clean = current;
+      settings = { ...current };
+      if (!settings.remoteAddress) {
+        settings.remoteAddress = DEFAULT_REMOTE_ADDRESS;
+      }
+      await loadRigModels();
+      await loadSerialPorts();
+      show("", false);
+      refreshDaemonStatus();
+      await loadHamlibVersion();
+    } catch (err) {
+      show(`Failed to load current settings: ${err.message || err}`, true);
+    } finally {
+      loading = false;
+      fitWindowToContent();
+    }
+  }
+
+  // Reads the editable fields, clearing the serial/network values that do not
+  // apply to the chosen backend so they are not persisted stale.
+  function collect() {
+    const network = networkBackend;
+    const noPort = noPortBackend;
+    return {
+      ...settings,
+      serialPort: network || noPort ? "" : settings.serialPort,
+      remoteAddress: network ? (settings.remoteAddress || "").trim() : "",
+    };
+  }
+
+  // SaveSettings restarts the daemon and reverts everything when it cannot
+  // start, so hamlib's own explanation can be shown as-is.
+  async function saveSettings() {
+    if (saving) return;
+    if (!settings.rigModel) {
+      show("Choose your rig before saving.", true);
+      return;
+    }
+    saving = true;
+    show("", false);
+    try {
+      const saved = collect();
+      await SaveSettings(saved);
+      clean = saved;
+      closeWindow();
+    } catch (err) {
+      show(err.message || String(err), true);
+      refreshDaemonStatus();
+    } finally {
+      saving = false;
+    }
+  }
+
+  // When the rig changes, make sure the CAT control box swaps serial and
+  // network controls immediately, and pre-fill the network address once.
+  function onRigChange() {
+    const network =
+      rigPortTypes.get(Number(settings.rigModel)) === "Network link";
+    const noPort = rigPortTypes.get(Number(settings.rigModel)) === "None";
+    if (network) {
+      settings.serialPort = "";
+      if (!(settings.remoteAddress || "").trim()) {
+        settings.remoteAddress = DEFAULT_REMOTE_ADDRESS;
+      }
+    } else if (noPort) {
+      settings.serialPort = "";
+      settings.remoteAddress = "";
+    }
+  }
+
+  // Close the native window this component is running in
+  function closeWindow() {
+    Window.Close();
+  }
+
+  // Size the window once to the Radio tab, the longest tab, so there is no
+  // empty space above the buttons there and the window stays put as the user
+  // switches tabs.
+  async function fitWindowToContent() {
+    await tick();
+    if (!settingsWindow || loading || !layoutReady || windowSized) return;
+    // Release the viewport-filling height briefly so the content's natural
+    // height can be measured.
+    settingsWindow.style.height = "auto";
+    const height = Math.ceil(settingsWindow.getBoundingClientRect().height);
+    settingsWindow.style.height = "";
+    if (!height) {
+      // The webview may not have laid the content out yet; retry.
+      if (fitAttempts++ < 20) {
+        setTimeout(fitWindowToContent, 50);
+      }
+      return;
+    }
+    windowSized = true;
+    try {
+      // Wails/GTK sizes the window by its content area, so no window-frame
+      // chrome needs to be added here.
+      const targetHeight = height;
+      await Window.SetSize(640, targetHeight);
+      // Lock the size so moving the window to a monitor with a different
+      // scale/reflow cannot change it again.
+      await Window.SetMinSize(640, targetHeight);
+      await Window.SetMaxSize(640, targetHeight);
+      // Keep the content invisible until the resize has actually been applied,
+      // then reveal it.
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      settingsWindow.style.opacity = "1";
+    } catch (err) {
+      console.warn("Could not resize the settings window:", err);
+    }
+  }
+
+  // Handle Escape key to close the settings window
+  function handleKeydown(event) {
+    if (event.key === "Escape") {
+      closeWindow();
     }
   }
 
@@ -71,12 +310,31 @@
   function changeTab(tabName) {
     activeTab = tabName;
   }
+
+  // The Go side nudges the window once to force the initial WebKit layout;
+  // after that has settled, size the window to the visible tab.
+  onMount(() => {
+    setTimeout(() => {
+      layoutReady = true;
+      fitWindowToContent();
+    }, 350);
+    // Never leave the dialog invisible if sizing failed for any reason.
+    setTimeout(() => {
+      if (settingsWindow) {
+        settingsWindow.style.opacity = "1";
+      }
+    }, 3000);
+  });
+
+  loadCurrent();
 </script>
 
-<div class="settings-dialog" role="document">
+<svelte:window on:keydown={handleKeydown} />
+
+<div class="settings-window" bind:this={settingsWindow}>
   {#if loading}
-    <div>Loading settings...</div>
- {:else}
+    <div class="settings-loading">Loading settings...</div>
+  {:else}
     <div class="settings-header">
       <h2 id="settings-dialog-title">Settings</h2>
     </div>
@@ -84,10 +342,10 @@
     <!-- Tab Navigation -->
     <div class="tab-navigation">
       <button
-        class="tab-button {activeTab === 'rigControl' ? 'active' : ''}"
-        on:click={() => changeTab("rigControl")}
+        class="tab-button {activeTab === 'radio' ? 'active' : ''}"
+        on:click={() => changeTab("radio")}
       >
-        Rig Control
+        Radio
       </button>
       <button
         class="tab-button {activeTab === 'location' ? 'active' : ''}"
@@ -110,84 +368,145 @@
     </div>
 
     <form class="settings-form" on:submit|preventDefault={saveSettings}>
-      <!-- Rig Control Tab -->
-      {#if activeTab === "rigControl"}
+      <div class="settings-body">
+      <!-- Radio tab: the rig is described completely, and the app starts (or
+           restarts) the rigctld daemon from these values when Save is
+           pressed. -->
+      {#if activeTab === "radio"}
         <div class="tab-content">
-          <div class="input-group">
-            <label for="host" class="input-label">Host:</label>
-            <input
-              id="host"
-              type="text"
-              bind:value={settings.rigControl.host}
-              placeholder="e.g., localhost"
-              class="input-field"
-            />
+          <!-- Rig list and polling share one line: the rig needs room for
+               long model names, polling only needs a few characters. -->
+          <div class="rig-row">
+            <div class="input-group rig-field">
+              <label for="rig" class="input-label">Rig:</label>
+              <select id="rig" class="input-field" bind:value={settings.rigModel}
+                      on:change={onRigChange}>
+                <option value={0}>Select a rig...</option>
+                {#each rigGroups as group (group.mfg)}
+                  <optgroup label={group.mfg}>
+                    {#each group.models as model (model.id)}
+                      <option value={Number(model.id)}>{model.model}</option>
+                    {/each}
+                  </optgroup>
+                {/each}
+              </select>
+            </div>
+            <div class="input-group poll-field">
+              <label for="poll-interval" class="input-label">Polling:</label>
+              <select id="poll-interval" class="input-field"
+                      bind:value={settings.pollIntervalMs}>
+                {#each pollChoices as choice (choice)}
+                  <option value={choice}>{choice} ms</option>
+                {/each}
+                <option value={0}>Never</option>
+              </select>
+            </div>
           </div>
-          <div class="input-group">
-            <label for="port" class="input-label">Port:</label>
-            <input
-              id="port"
-              type="number"
-              bind:value={settings.rigControl.port}
-              placeholder="e.g., 4532"
-              min="1"
-              max="65535"
-              on:input={(e) => {
-                const target = e.target;
-                if (target instanceof HTMLInputElement) {
-                  let value = parseInt(target.value);
-                  if (value < 1) {
-                    settings.rigControl.port = 1;
-                  } else if (value > 65535) {
-                    settings.rigControl.port = 65535;
-                  } else if (!isNaN(value)) {
-                    settings.rigControl.port = value;
-                  } else if (target.value === "") {
-                    settings.rigControl.port = 1;
-                  }
-                }
-              }}
-              class="input-field appearance-textfield"
-            />
-          </div>
-          <div class="input-group">
-            <label for="pollingInterval" class="input-label">Polling Interval:</label>
-            <input
-              id="pollingInterval"
-              type="number"
-              bind:value={settings.rigControl.pollingInterval}
-              placeholder="e.g., 2000"
-              min="100"
-              max="10000"
-              class="input-field appearance-textfield"
-            />
-            <span>ms</span>
-          </div>
-          <div class="input-group">
-            <label for="reconnectionAttempts" class="input-label">Reconnection Attempts:</label>
-            <input
-              id="reconnectionAttempts"
-              type="number"
-              bind:value={settings.rigControl.reconnectionAttempts}
-              placeholder="e.g., 5"
-              min="1"
-              max="20"
-              class="input-field"
-            />
-          </div>
-          <div class="input-group">
-            <label for="reconnectionInterval" class="input-label">Reconnection Interval:</label>
-            <input
-              id="reconnectionInterval"
-              type="number"
-              bind:value={settings.rigControl.reconnectionInterval}
-              placeholder="e.g., 5000"
-              min="1000"
-              max="60000"
-              class="input-field"
-            />
-            <span>ms</span>
-          </div>
+
+          <fieldset class="settings-group">
+            <legend>CAT control</legend>
+
+            <!-- Serial rigs get a device list; a network backend (hamlib's
+                 NET rigctl) gets the address of the daemon it controls.
+                 Only one of the two is ever shown. -->
+            {#if !networkBackend && !noPortBackend}
+              <div class="input-group">
+                <label for="serial-port" class="input-label">Serial Port:</label>
+                <select id="serial-port" class="input-field"
+                        bind:value={settings.serialPort}>
+                  <option value="">None (network or virtual rig)</option>
+                  {#each serialPorts as port (port.path)}
+                    <option value={port.path}>{port.label || port.path}</option>
+                  {/each}
+                </select>
+              </div>
+            {/if}
+
+            {#if networkBackend}
+              <div class="input-group">
+                <label for="network-address" class="input-label">Network Server:</label>
+                <input
+                  id="network-address"
+                  class="input-field"
+                  type="text"
+                  placeholder="localhost:4532"
+                  spellcheck="false"
+                  bind:value={settings.remoteAddress}
+                />
+              </div>
+              <p class="hint">host:port of the rigctld daemon to control</p>
+            {/if}
+
+            {#if !networkBackend && !noPortBackend}
+              <fieldset class="settings-group">
+                <legend>Serial Port Parameters</legend>
+
+                <div class="input-group">
+                  <label for="baud-rate" class="input-label">Baud Rate:</label>
+                  <select id="baud-rate" class="input-field"
+                          bind:value={settings.baudRate}>
+                    {#each baudChoices as choice (choice)}
+                      <option value={choice}>{choice}</option>
+                    {/each}
+                  </select>
+                </div>
+
+                <fieldset class="settings-group">
+                  <legend>Data Bits</legend>
+                  <div class="radio-row">
+                    <label><input type="radio" name="data-bits" value="" bind:group={settings.dataBits} /><span>Default</span></label>
+                    <label><input type="radio" name="data-bits" value="7" bind:group={settings.dataBits} /><span>Seven</span></label>
+                    <label><input type="radio" name="data-bits" value="8" bind:group={settings.dataBits} /><span>Eight</span></label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="settings-group">
+                  <legend>Stop Bits</legend>
+                  <div class="radio-row">
+                    <label><input type="radio" name="stop-bits" value="" bind:group={settings.stopBits} /><span>Default</span></label>
+                    <label><input type="radio" name="stop-bits" value="1" bind:group={settings.stopBits} /><span>One</span></label>
+                    <label><input type="radio" name="stop-bits" value="2" bind:group={settings.stopBits} /><span>Two</span></label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="settings-group">
+                  <legend>Handshake</legend>
+                  <div class="radio-row">
+                    <label><input type="radio" name="handshake" value="" bind:group={settings.handshake} /><span>Default</span></label>
+                    <label><input type="radio" name="handshake" value="None" bind:group={settings.handshake} /><span>None</span></label>
+                    <label><input type="radio" name="handshake" value="XONXOFF" bind:group={settings.handshake} /><span>XON/XOFF</span></label>
+                    <label><input type="radio" name="handshake" value="Hardware" bind:group={settings.handshake} /><span>Hardware</span></label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="settings-group">
+                  <legend>Force Control Lines</legend>
+                  <div class="control-lines-row">
+                    <div class="input-group">
+                      <label for="dtr" class="control-label">DTR:</label>
+                      <select id="dtr" class="input-field" bind:value={settings.dtr}>
+                        <option value=""></option>
+                        <option value="High">High</option>
+                        <option value="Low">Low</option>
+                      </select>
+                    </div>
+                    <div class="input-group">
+                      <label for="rts" class="control-label">RTS:</label>
+                      <select id="rts" class="input-field" bind:value={settings.rts}>
+                        <option value=""></option>
+                        <option value="High">High</option>
+                        <option value="Low">Low</option>
+                      </select>
+                    </div>
+                  </div>
+                </fieldset>
+              </fieldset>
+            {/if}
+          </fieldset>
+
+          <p class="hint hamlib-version" title="Hamlib (rigctl) version">
+            {hamlibVersion}
+          </p>
         </div>
       {/if}
 
@@ -199,9 +518,9 @@
             <input
               id="description"
               type="text"
+              class="input-field"
               bind:value={settings.location.description}
               placeholder="e.g., Home station location"
-              class="input-field"
             />
           </div>
           <div class="input-group">
@@ -209,9 +528,9 @@
             <input
               id="latitude"
               type="text"
+              class="input-field"
               bind:value={settings.location.latitude}
               placeholder="e.g., 45.4215"
-              class="input-field"
             />
           </div>
           <div class="input-group">
@@ -219,9 +538,9 @@
             <input
               id="longitude"
               type="text"
+              class="input-field"
               bind:value={settings.location.longitude}
               placeholder="e.g., -75.6972"
-              class="input-field"
             />
           </div>
         </div>
@@ -235,9 +554,9 @@
             <input
               id="receiver"
               type="text"
+              class="input-field"
               bind:value={settings.equipment.receiver}
               placeholder="e.g., SDR Receiver"
-              class="input-field"
             />
           </div>
           <div class="input-group">
@@ -245,9 +564,9 @@
             <input
               id="antenna"
               type="text"
+              class="input-field"
               bind:value={settings.equipment.antenna}
               placeholder="e.g., Dipole, Vertical, etc."
-              class="input-field"
             />
           </div>
         </div>
@@ -261,64 +580,115 @@
             <input
               id="greylineWidth"
               type="number"
+              class="input-field"
               bind:value={settings.propagation.greylineWidth}
               min="1"
               max="10"
-              class="input-field"
             />
           </div>
         </div>
       {/if}
 
+      {#if message}
+        <p class="message {messageIsError ? 'error' : ''}" role="alert">{message}</p>
+      {/if}
+      </div>
+
       <div class="button-group">
-        <button type="submit" class="save-button">Save Settings</button>
-        <button type="button" on:click={closeSettings} class="cancel-button">Cancel</button>
+        <button type="button" on:click={closeWindow} class="cancel-button">Cancel</button>
+        <button type="submit" class="save-button" disabled={saving}
+                title={daemonHint}>
+          {saving ? "Saving..." : "Save Settings"}
+        </button>
       </div>
     </form>
   {/if}
 </div>
 
 <style>
+  /* Full-window layout for the standalone settings window */
+  :global(html),
+  :global(body) {
+    height: 100%;
+    min-height: 100%;
+    margin: 0;
+  }
+
+  :global(body) {
+    display: block;
+    min-width: 0;
+  }
+
+  :global(#app) {
+    height: 100%;
+  }
+
+  .settings-window {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    padding: 14px 20px 10px;
+    box-sizing: border-box;
+    color: #eee;
+    background-color: #1a1a2e;
+    /* Hidden until the one-time content-based resize has completed. */
+    opacity: 0;
+  }
+
+  .settings-loading {
+    margin: auto;
+    font-size: 14pt;
+  }
+
   .settings-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 15px;
+    margin-bottom: 12px;
   }
 
   .tab-navigation {
     display: flex;
-    border-bottom: 1px solid #ddd;
-    margin-bottom: 15px;
+    border-bottom: 1px solid #4a90e2;
+    margin-bottom: 14px;
   }
 
   .tab-button {
-    padding: 10px 15px;
+    padding: 9px 14px;
     border: none;
-    background: #f5f5f5;
+    background: #1f2d4a;
+    color: #eee;
     cursor: pointer;
     border-radius: 4px 4px 0 0;
     margin-right: 2px;
     font-weight: bold;
-    font-size: 12pt;
-    color: black;
- }
+    font-size: 11pt;
+  }
 
   .tab-button.active {
-    background: #888;
+    background: #0f3460;
+    color: #00d9ff;
   }
 
   .settings-form {
     display: flex;
     flex-direction: column;
-    gap: 15px;
+    gap: 12px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .settings-body {
+    flex: 1;
+    overflow-y: auto;
+    min-height: 0;
   }
 
   .tab-content {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    min-height: 200px;
+    gap: 10px;
   }
 
   .input-group {
@@ -328,20 +698,132 @@
   }
 
   .input-label {
-    min-width: 80px;
+    min-width: 110px;
+  }
+
+  .control-label {
+    min-width: 32px;
   }
 
   .input-field {
     flex: 1;
-    padding: 8px;
+    padding: 7px;
     box-sizing: border-box;
-    font-size: 12pt;
+    font-size: 11pt;
+    color: #eee;
+    background: #1f2d4a;
+    border: 1px solid #0f3460;
+    min-width: 0;
+  }
+
+  select.input-field {
+    height: 2.2rem;
+  }
+
+  #baud-rate {
+    flex: 0 0 auto;
+    width: auto;
+  }
+
+  .settings-group {
+    border: 1px solid #4a90e0;
+    border-radius: 6px;
+    padding: 6px 12px 8px;
+    margin: 3px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .settings-group legend {
+    /* A fieldset with display:flex makes its legend a flex item; default
+     * align-items:stretch would stretch it full-width and erase the top
+     * border (the legend's width is gapped out of the border by spec). */
+    font-weight: bold;
+    color: #00d9ff;
+    font-size: 10pt;
+    padding: 0 4px;
+    display: inline-block;
+    width: auto;
+    align-self: flex-start;
+  }
+
+  .rig-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .rig-row .rig-field {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .rig-row .rig-field .input-label {
+    min-width: auto;
+  }
+
+  .rig-row .poll-field {
+    flex: 0 0 auto;
+  }
+
+  .rig-row .poll-field .input-label {
+    min-width: auto;
+  }
+
+  .rig-row .poll-field .input-field {
+    flex: 0 0 auto;
+    width: auto;
+  }
+
+  .radio-row {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .radio-row label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+  }
+
+  .control-lines-row {
+    display: flex;
+    gap: 16px;
+  }
+
+  .control-lines-row .input-group {
+    flex: 1;
+  }
+
+  .hint {
+    font-size: 9pt;
+    opacity: 0.75;
+    margin: 2px 0 0 122px;
+    overflow-wrap: anywhere;
+  }
+
+  .hamlib-version {
+    margin: 2px 0 0 0;
+  }
+
+  .message {
+    font-weight: bold;
+    margin: 6px 0 0 0;
+    min-height: 1.2em;
+  }
+
+  .message.error {
+    color: #f44336;
   }
 
   .button-group {
     display: flex;
+    justify-content: flex-end;
     gap: 10px;
-    margin-top: 15px;
+    margin-top: 0;
   }
 
   .save-button {
@@ -350,6 +832,13 @@
     border: none;
     border-radius: 4px;
     cursor: pointer;
+    color: white;
+    font-weight: bold;
+  }
+
+  .save-button:disabled {
+    background: #2e5b31;
+    cursor: wait;
   }
 
   .cancel-button {
@@ -358,6 +847,8 @@
     border: none;
     border-radius: 4px;
     cursor: pointer;
+    color: white;
+    font-weight: bold;
   }
 
   input[type="number"]::-webkit-outer-spin-button,
@@ -369,10 +860,5 @@
   input[type="number"] {
     -moz-appearance: textfield;
     appearance: textfield;
-  }
-
-  .input-field.appearance-textfield {
-    appearance: textfield;
-    -moz-appearance: textfield;
   }
 </style>

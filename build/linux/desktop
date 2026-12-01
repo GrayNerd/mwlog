@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=MW Log
+Comment=AM/MW Radio DX Logger
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/mwlog %u
+Terminal=false
+Type=Application
+Icon=mwlog
+Categories=Utility;
+StartupWMClass=mwlog
+
+ 

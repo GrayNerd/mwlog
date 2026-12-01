@@ -10,6 +10,8 @@
     LoadFCCList,
     ImportFCCData,
   } from "../bindings/mwlog/app.js";
+  import { Events } from "@wailsio/runtime";
+  import { applyTheme } from "./theme.js";
   import FCCList from "./components/FCCList.svelte";
   import FreqList from "./components/FreqList.svelte";
   import LoggingList from "./components/LoggingList.svelte";
@@ -27,6 +29,7 @@
   let fccTableInitialized = false;
   let selectedFrequency = null;
   let loggingListRef = null;
+  let unsubscribeTheme = null;
 
   let formData = {
     id: null,
@@ -353,6 +356,12 @@
   }
 
   onMount(async () => {
+    // main.js applies the saved theme before first paint; follow later
+    // changes when the Settings window saves a different one.
+    unsubscribeTheme = Events.On("themeChanged", (event) => {
+      applyTheme(event.data);
+    });
+
     const backendConnected = await testBackendConnection();
 
     if (!backendConnected) {
@@ -386,6 +395,13 @@
       }
       updateFrequencyDisplay();
     }, 500);
+  });
+
+  onDestroy(() => {
+    if (unsubscribeTheme) {
+      unsubscribeTheme();
+      unsubscribeTheme = null;
+    }
   });
 
   async function loadCurrentDateTime() {
@@ -1128,11 +1144,11 @@
   }
 
   :global(body) {
-    background: #1a1a2e;
+    background: var(--bg);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto",
       sans-serif;
     line-height: 1;
-    color: #eee;
+    color: var(--fg);
     min-width: 1120px;
     overflow-x: auto;
   }
@@ -1162,7 +1178,7 @@
   }
 
   .error-message:hover {
-    background: #da190b;
+    background: var(--danger-dark);
   }
 
   .close-btn {
@@ -1202,37 +1218,37 @@
   }
 
   :global(.tabulator-header) {
-    background: #0f3460 !important;
-    color: #00d9ff;
+    background: var(--bg-header) !important;
+    color: var(--accent);
     border: none;
     font-weight: 600;
     padding: 0 !important;
   }
 
   :global(.tabulator-col) {
-    border-right: 1px solid #1a1a2e;
-    background: #0f3460 !important;
+    border-right: 1px solid var(--border);
+    background: var(--bg-header) !important;
     padding: 0 !important;
   }
 
   :global(.tabulator-row) {
-    background: #16213e;
-    color: #eee;
-    border-bottom: 1px solid #0f3460;
+    background: var(--bg-alt);
+    color: var(--fg);
+    border-bottom: 1px solid var(--border);
     padding: 0 !important;
     height: 25px !important;
   }
 
   :global(.tabulator-row:hover) {
-    background: #1f2d4a !important;
+    background: var(--bg-panel) !important;
   }
 
   :global(.tabulator-row.tabulator-row-even) {
-    background: #1a2540;
+    background: var(--bg-hover);
   }
 
   :global(.tabulator-cell) {
-    border-right: 1px solid #0f3460;
+    border-right: 1px solid var(--border);
     padding: 2px 8px !important;
     line-height: 1.2 !important;
     vertical-align: middle !important;

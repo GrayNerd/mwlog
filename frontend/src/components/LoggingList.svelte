@@ -77,7 +77,7 @@
               data.callSign === "No loggings found" ||
               data.callSign === "No loggings yet"
             ) {
-              return '<div style="color: #666; font-style: italic;">N/A</div>';
+              return '<div style="color: var(--fg-dim); font-style: italic;">N/A</div>';
             }
             return '<button class="edit-btn">Edit</button><button class="delete-btn">Delete</button>';
           },
@@ -279,7 +279,7 @@
                 data.callSign === "No loggings found" ||
                 data.callSign === "No loggings yet"
               ) {
-                return '<div style="color: #666; font-style: italic;">N/A</div>';
+                return '<div style="color: var(--fg-dim); font-style: italic;">N/A</div>';
               }
               return (
                 '<button class="edit-btn" data-id="' +
@@ -552,11 +552,11 @@
 
 <style>
   .logging-list {
-    background: #16213e;
+    background: var(--bg-alt);
     border-radius: 10px;
     overflow: hidden;
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
-    border: 2px solid #00d9ff;
+    border: 2px solid var(--accent);
     flex: 1 1 auto;
     min-height: 200px;
     height: 200px;
@@ -564,24 +564,24 @@
 
   .table-header {
     padding: 10px 15px;
-    background: #0f3460;
-    border-bottom: 1px solid #00d9ff;
+    background: var(--bg-header);
+    border-bottom: 1px solid var(--accent);
   }
 
   .table-header h3 {
-    color: #00d9ff;
+    color: var(--accent);
     font-size: 1rem;
     margin: 0;
     font-weight: 600;
   }
 
   .callsign-filter {
-    color: #4caf50;
+    color: var(--success);
     font-weight: bold;
   }
 
   .frequency-display {
-    color: #4caf50;
+    color: var(--success);
     font-weight: bold;
   }
 
@@ -593,13 +593,13 @@
   .loading {
     padding: 40px;
     text-align: center;
-    color: #00d9ff;
+    color: var(--accent);
     font-size: 1.1rem;
   }
 
   .loading-details {
     font-size: 0.9rem;
-    color: #a0a0a0;
+    color: var(--fg-dim);
     margin-top: 5px;
   }
 
@@ -622,37 +622,37 @@
   }
 
   :global(.tabulator-header) {
-    background: #0f3460 !important;
-    color: #00d9ff;
+    background: var(--bg-header) !important;
+    color: var(--accent);
     border: none;
     font-weight: 600;
     padding: 0 !important;
   }
 
   :global(.tabulator-col) {
-    border-right: 1px solid #1a1a2e;
-    background: #0f3460 !important;
+    border-right: 1px solid var(--border);
+    background: var(--bg-header) !important;
     padding: 0 !important;
   }
 
   :global(.tabulator-row) {
-    background: #16213e;
-    color: #eee;
-    border-bottom: 1px solid #0f3460;
+    background: var(--bg-alt);
+    color: var(--fg);
+    border-bottom: 1px solid var(--border);
     padding: 0 !important;
     height: 25px !important;
   }
 
   :global(.tabulator-row:hover) {
-    background: #1f2d4a !important;
+    background: var(--bg-panel) !important;
   }
 
   :global(.tabulator-row.tabulator-row-even) {
-    background: #1a2540;
+    background: var(--bg-hover);
   }
 
   :global(.tabulator-cell) {
-    border-right: 1px solid #0f3460;
+    border-right: 1px solid var(--border);
     padding: 2px 8px !important;
     line-height: 1.2 !important;
     vertical-align: middle !important;
@@ -703,12 +703,12 @@
   }
 
   :global(.delete-btn) {
-    background: #f44336;
+    background: var(--danger);
     color: white;
   }
 
   :global(.delete-btn:hover) {
-    background: #da190b;
+    background: var(--danger-dark);
   }
 
   /* Remove extra padding from action column cells */

@@ -35,6 +35,12 @@ const (
 	defaultPollIntervalMs = 2000
 )
 
+// Theme values accepted by Settings.Theme.
+const (
+	ThemeLight = "light"
+	ThemeDark  = "dark"
+)
+
 // baudRateChoices are the serial speeds offered in the Radio tab.
 var baudRateChoices = []int{1200, 2400, 4800, 9600, 14400, 19200, 28800, 38400, 57600, 76800, 115200}
 
@@ -77,10 +83,15 @@ type Settings struct {
 	// pollIntervalChoices, or 0 for "Never" (no polling at all).
 	PollIntervalMs int `json:"pollIntervalMs"`
 
+	// Theme is the window colour scheme: "dark" (the original dark palette)
+	// or "light". Both windows read it, and the main window switches live
+	// when a saved change emits themeChanged.
+	Theme string `json:"theme"`
+
 	// MW Log's own settings sections.
-	Location     LocationConfig     `json:"location"`
-	Propagation  PropagationConfig  `json:"propagation"`
-	Equipment    EquipmentConfig    `json:"equipment"`
+	Location    LocationConfig    `json:"location"`
+	Propagation PropagationConfig `json:"propagation"`
+	Equipment   EquipmentConfig   `json:"equipment"`
 }
 
 // legacyConfig is the shape of the settings file MW Log wrote before the
@@ -107,6 +118,7 @@ func defaultSettings() Settings {
 		RemoteAddress:  defaultRemoteAddress,
 		BaudRate:       defaultBaudRate,
 		PollIntervalMs: defaultPollIntervalMs,
+		Theme:          ThemeDark,
 		Location: LocationConfig{
 			// Empty coordinates mean "not set"; the logging features treat
 			// them accordingly.
@@ -159,6 +171,9 @@ func applyLegacyConfig(s Settings, legacy legacyConfig) Settings {
 func (s Settings) normalized() Settings {
 	if s.RadioAddress == "" {
 		s.RadioAddress = defaultRadioAddress
+	}
+	if s.Theme != ThemeLight && s.Theme != ThemeDark {
+		s.Theme = ThemeDark
 	}
 	s = normalizeRadio(s)
 	if s.Propagation.GreylineWidth <= 0 {
@@ -223,6 +238,30 @@ func validOrDefault(v string, allowed ...string) bool {
 		}
 	}
 	return false
+}
+
+// themeBackground returns the native window background colour matching the
+// theme, so a window does not flash the wrong colour before the webview
+// paints.
+func themeBackground(theme string) application.RGBA {
+	if theme == ThemeLight {
+		return application.NewRGB(244, 246, 249)
+	}
+	return application.NewRGB(26, 26, 46)
+}
+
+// applyThemeBackground repaints every open window's native background to
+// match the theme, so resizing or loading the webview never exposes a flash
+// of the other palette. It is a no-op before the application exists.
+func applyThemeBackground(theme string) {
+	app := application.Get()
+	if app == nil {
+		return
+	}
+	background := themeBackground(theme)
+	for _, w := range app.Window.GetAll() {
+		w.SetBackgroundColour(background)
+	}
 }
 
 // radioChanged reports whether any Radio tab field differs, which is what
@@ -387,6 +426,12 @@ func (a *App) SaveSettings(s Settings) error {
 	}
 	if needDaemon {
 		emitEvent("radioRestarted", true)
+	}
+	if previous.Theme != s.Theme {
+		// Tell the open main window about the new theme so it switches
+		// immediately instead of waiting for a restart.
+		applyThemeBackground(s.Theme)
+		emitEvent("themeChanged", s.Theme)
 	}
 
 	return nil

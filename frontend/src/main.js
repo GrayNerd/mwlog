@@ -1,7 +1,9 @@
+import './theme.css'
 import './style.css'
 // Remove Tabulator CSS import here - we'll use CDN in index.html
 import App from './App.svelte'
 import SettingsWindow from './components/SettingsDialog.svelte'
+import { loadTheme } from './theme.js'
 
 // The Go backend opens the settings in a separate window using the
 // "#settings" URL fragment (see App.ShowSettingsDialog in app.go).
@@ -12,5 +14,8 @@ const isSettingsWindow = window.location.hash === '#settings'
 const app = new (isSettingsWindow ? SettingsWindow : App)({
   target: document.getElementById('app'),
 })
+
+// Apply the saved theme before the window renders its first frame.
+loadTheme()
 
 export default app

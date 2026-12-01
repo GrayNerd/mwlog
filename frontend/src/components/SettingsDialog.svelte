@@ -14,6 +14,7 @@
   } from "../../bindings/mwlog/app.js";
   import { Window } from "@wailsio/runtime";
   import { onMount, tick } from "svelte";
+  import { applyTheme, THEME_DARK } from "../theme.js";
 
   const DEFAULT_REMOTE_ADDRESS = "localhost:4532";
   const pollChoices = [250, 500, 1000, 2000, 5000];
@@ -46,6 +47,7 @@
     dtr: "",
     rts: "",
     pollIntervalMs: 2000,
+    theme: THEME_DARK,
     location: { description: "", latitude: "", longitude: "" },
     propagation: { greylineWidth: 1 },
     equipment: { receiver: "", antenna: "" },
@@ -75,9 +77,28 @@
   $: networkBackend =
     rigPortTypes.get(Number(settings.rigModel)) === "Network link";
 
+  // When measuring the window height the Radio tab is forced into its
+  // tallest form (serial port controls plus every serial parameter), so the
+  // fixed-size window is tall enough whichever backend is saved. Otherwise a
+  // network rig would measure a short tab and leave the serial layout clipped
+  // after the rig is changed.
+  let measuringRadio = false;
+
   // A backend with no port at all ("None") cannot take a serial port either,
   // but it does not take a network address: it has nothing to configure.
   $: noPortBackend = rigPortTypes.get(Number(settings.rigModel)) === "None";
+
+  // Which CAT-control fields to render. During the one-time height
+  // measurement the serial form is shown even when the saved rig is a
+  // network backend.
+  $: showSerialControls =
+    measuringRadio || (!networkBackend && !noPortBackend);
+  $: showNetworkControls = !measuringRadio && networkBackend;
+
+  // Preview the theme as soon as it is picked, so the window shows the
+  // choice before it is saved. The main window follows the saved value when
+  // Save is pressed (the backend emits themeChanged).
+  $: if (!loading) applyTheme(settings.theme);
 
   // Fills the Rig dropdown from Hamlib's own model list, grouped by
   // manufacturer. The option value is hamlib's internal model number, which is
@@ -268,11 +289,18 @@
   async function fitWindowToContent() {
     await tick();
     if (!settingsWindow || loading || !layoutReady || windowSized) return;
+    // Measure the Radio tab in its tallest form: serial port settings are
+    // shown even when the saved rig is a network or port-less backend, so the
+    // locked window can display them if the user picks a serial rig later.
+    measuringRadio = true;
+    await tick();
     // Release the viewport-filling height briefly so the content's natural
     // height can be measured.
     settingsWindow.style.height = "auto";
     const height = Math.ceil(settingsWindow.getBoundingClientRect().height);
     settingsWindow.style.height = "";
+    measuringRadio = false;
+    await tick();
     if (!height) {
       // The webview may not have laid the content out yet; retry.
       if (fitAttempts++ < 20) {
@@ -335,10 +363,6 @@
   {#if loading}
     <div class="settings-loading">Loading settings...</div>
   {:else}
-    <div class="settings-header">
-      <h2 id="settings-dialog-title">Settings</h2>
-    </div>
-
     <!-- Tab Navigation -->
     <div class="tab-navigation">
       <button
@@ -364,6 +388,12 @@
         on:click={() => changeTab("propagation")}
       >
         Propagation
+      </button>
+      <button
+        class="tab-button {activeTab === 'appearance' ? 'active' : ''}"
+        on:click={() => changeTab("appearance")}
+      >
+        Appearance
       </button>
     </div>
 
@@ -409,7 +439,7 @@
             <!-- Serial rigs get a device list; a network backend (hamlib's
                  NET rigctl) gets the address of the daemon it controls.
                  Only one of the two is ever shown. -->
-            {#if !networkBackend && !noPortBackend}
+            {#if showSerialControls}
               <div class="input-group">
                 <label for="serial-port" class="input-label">Serial Port:</label>
                 <select id="serial-port" class="input-field"
@@ -422,7 +452,7 @@
               </div>
             {/if}
 
-            {#if networkBackend}
+            {#if showNetworkControls}
               <div class="input-group">
                 <label for="network-address" class="input-label">Network Server:</label>
                 <input
@@ -437,7 +467,7 @@
               <p class="hint">host:port of the rigctld daemon to control</p>
             {/if}
 
-            {#if !networkBackend && !noPortBackend}
+            {#if showSerialControls}
               <fieldset class="settings-group">
                 <legend>Serial Port Parameters</legend>
 
@@ -589,6 +619,22 @@
         </div>
       {/if}
 
+      <!-- Appearance Tab -->
+      {#if activeTab === "appearance"}
+        <div class="tab-content">
+          <div class="input-group">
+            <label for="theme" class="input-label">Theme:</label>
+            <select id="theme" class="input-field" bind:value={settings.theme}>
+              <option value="light">Light Mode</option>
+              <option value="dark">Dark Mode</option>
+            </select>
+          </div>
+          <p class="hint appearance-hint">
+            Applies to the main window when the settings are saved.
+          </p>
+        </div>
+      {/if}
+
       {#if message}
         <p class="message {messageIsError ? 'error' : ''}" role="alert">{message}</p>
       {/if}
@@ -630,8 +676,8 @@
     height: 100%;
     padding: 14px 20px 10px;
     box-sizing: border-box;
-    color: #eee;
-    background-color: #1a1a2e;
+    color: var(--fg);
+    background-color: var(--bg);
     /* Hidden until the one-time content-based resize has completed. */
     opacity: 0;
   }
@@ -641,24 +687,17 @@
     font-size: 14pt;
   }
 
-  .settings-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 12px;
-  }
-
   .tab-navigation {
     display: flex;
-    border-bottom: 1px solid #4a90e2;
+    border-bottom: 1px solid var(--border-strong);
     margin-bottom: 14px;
   }
 
   .tab-button {
     padding: 9px 14px;
     border: none;
-    background: #1f2d4a;
-    color: #eee;
+    background: var(--bg-panel);
+    color: var(--fg);
     cursor: pointer;
     border-radius: 4px 4px 0 0;
     margin-right: 2px;
@@ -667,8 +706,8 @@
   }
 
   .tab-button.active {
-    background: #0f3460;
-    color: #00d9ff;
+    background: var(--bg-header);
+    color: var(--accent);
   }
 
   .settings-form {
@@ -710,9 +749,9 @@
     padding: 7px;
     box-sizing: border-box;
     font-size: 11pt;
-    color: #eee;
-    background: #1f2d4a;
-    border: 1px solid #0f3460;
+    color: var(--fg);
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
     min-width: 0;
   }
 
@@ -726,7 +765,7 @@
   }
 
   .settings-group {
-    border: 1px solid #4a90e0;
+    border: 1px solid var(--border-strong);
     border-radius: 6px;
     padding: 6px 12px 8px;
     margin: 3px 0;
@@ -740,7 +779,7 @@
      * align-items:stretch would stretch it full-width and erase the top
      * border (the legend's width is gapped out of the border by spec). */
     font-weight: bold;
-    color: #00d9ff;
+    color: var(--accent);
     font-size: 10pt;
     padding: 0 4px;
     display: inline-block;
@@ -816,7 +855,7 @@
   }
 
   .message.error {
-    color: #f44336;
+    color: var(--danger);
   }
 
   .button-group {
@@ -827,7 +866,7 @@
   }
 
   .save-button {
-    background: #4caf50;
+    background: var(--success);
     padding: 8px 16px;
     border: none;
     border-radius: 4px;
@@ -837,12 +876,12 @@
   }
 
   .save-button:disabled {
-    background: #2e5b31;
+    background: var(--success-dark);
     cursor: wait;
   }
 
   .cancel-button {
-    background: #f44336;
+    background: var(--danger);
     padding: 8px 16px;
     border: none;
     border-radius: 4px;

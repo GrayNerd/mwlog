@@ -95,7 +95,7 @@ onMount(() => {
 
 <style>
   #map {
-    border: 1px solid #ccc;
+    border: 1px solid var(--fg-muted);
     border-radius: 4px;
     overflow: hidden;
   }

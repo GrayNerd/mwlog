@@ -12,6 +12,7 @@ declare module "@wailsio/runtime" {
             "frequencyUpdate": number;
             "modeUpdate": string;
             "radioRestarted": boolean;
+            "themeChanged": string;
         }
     }
 }

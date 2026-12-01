@@ -265,9 +265,9 @@
   .frequency-panel {
     width: 90px;
     min-width: 80px;
-    background: #16213e;
+    background: var(--bg-alt);
     border-radius: 10px;
-    border: 2px solid #00d9ff;
+    border: 2px solid var(--accent);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -275,8 +275,8 @@
 
   .rig-controls {
     padding: 8px;
-    background: #0f3460;
-    border-bottom: 1px solid #00d9ff;
+    background: var(--bg-header);
+    border-bottom: 1px solid var(--accent);
   }
 
   .rig-status {
@@ -290,14 +290,14 @@
 
   .rig-status.connected {
     background: #1b5e20;
-    color: #a5d6a7;
-    border: 1px solid #4caf50;
+    color: var(--success-fg);
+    border: 1px solid var(--success);
   }
 
   .rig-status.disconnected {
     background: #b71c1c;
     color: #ffcdd2;
-    border: 1px solid #f44336;
+    border: 1px solid var(--danger);
   }
 
   .reconnection-info {
@@ -317,25 +317,25 @@
     padding: 4px;
     font-size: 0.5rem;
     text-align: center;
-    color: #a5d6a7;
+    color: var(--success-fg);
     opacity: 0.85;
     word-break: break-word;
   }
 
   .rig-status.connected.enabled {
-    background: #4caf50 !important;
+    background: var(--success) !important;
     font-size: 0.67rem;
     color: #000 !important;
     border: 1px solid #81c784 !important;
   }
 
   .rig-status.connected.enabled:hover {
-    background: #45a049 !important;
+    background: var(--success-dark) !important;
     border: 1px solid #66bb6a !important;
   }
 
   .rig-status.disconnected.enabled {
-    background: #f44336 !important;
+    background: var(--danger) !important;
     color: #ffebee !important;
     border: 1px solid #ef9a9a !important;
   }
@@ -348,7 +348,7 @@
   .rig-status.disabled {
     background: #d4bb1b !important;
     color: #0c0d0c !important;
-    border: 1px solid #4caf50 !important;
+    border: 1px solid var(--success) !important;
   }
 
   .rig-status.disabled:hover {
@@ -364,12 +364,12 @@
   }
 
   .reconnect-btn {
-    background: #ff9800;
+    background: var(--warning);
     color: #1a2e;
   }
 
   .reconnect-btn:hover {
-    background: #f57c00;
+    background: var(--warning-dark);
   }
 
   .frequency-list {
@@ -407,9 +407,9 @@
   }
 
   :global(#frequency-list .tabulator-row) {
-    background: #16213e;
-    color: #eee;
-    border-bottom: 1px solid #0f3460;
+    background: var(--bg-alt);
+    color: var(--fg);
+    border-bottom: 1px solid var(--border);
     cursor: pointer;
     height: 24px !important;
     min-height: 24px !important;
@@ -418,24 +418,24 @@
   }
 
   :global(#frequency-list .tabulator-row:hover) {
-    background: #1f2d4a !important;
+    background: var(--bg-panel) !important;
   }
 
   :global(#frequency-list .tabulator-row.tabulator-row-even) {
-    background: #1a2540;
+    background: var(--bg-hover);
   }
 
   :global(#frequency-list .tabulator-row.frequency-selected) {
-    background: #0f3460 !important;
-    color: #00d9ff !important;
+    background: var(--bg-header) !important;
+    color: var(--accent) !important;
     font-weight: bold;
-    border: 1px solid #00d9ff !important;
+    border: 1px solid var(--accent) !important;
     box-shadow: 0 0 5px rgba(0, 217, 255, 0.5);
   }
 
   :global(#frequency-list .frequency-cell.frequency-selected) {
-    background: #0f3460 !important;
-    color: #00d9ff !important;
+    background: var(--bg-header) !important;
+    color: var(--accent) !important;
     font-weight: bold;
   }
 

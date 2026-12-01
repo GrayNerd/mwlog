@@ -119,14 +119,14 @@ func (a *App) ShowSettingsDialog() {
 	// Fixed size: the Radio tab is laid out for exactly this window, so
 	// neither resizing nor a different size can clip or force scrolling.
 	win := application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
-		Name:            "settings",
-		Title:           "Settings",
-		Width:           640,
-		Height:          640,
-		DisableResize:   true,
-		InitialPosition: application.WindowCentered,
-		URL:             "/#settings",
-		BackgroundColour: application.NewRGB(26, 26, 46),
+		Name:             "settings",
+		Title:            "Settings",
+		Width:            640,
+		Height:           640,
+		DisableResize:    true,
+		InitialPosition:  application.WindowCentered,
+		URL:              "/#settings",
+		BackgroundColour: themeBackground(a.currentSettings().Theme),
 		// The Settings window is a dialog: it gets no menu of its own (an
 		// empty one, so it does not fall back to the application menu).
 		Linux: application.LinuxWindow{
@@ -169,6 +169,7 @@ func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOpt
 	a.settings = loadSettings()
 	a.config.Address = a.settings.RadioAddress
 	a.config.Model = a.settings.RigModel
+	applyThemeBackground(a.settings.Theme)
 	log.Printf("Settings: loaded (radio %s, rig model %d, poll %d ms)",
 		a.settings.RadioAddress, a.settings.RigModel, a.settings.PollIntervalMs)
 
@@ -501,13 +502,13 @@ func (a *App) GetCurrentDateTime() string {
 }
 
 func (a *App) GetFormattedDate() string {
-    now := time.Now()
-    return now.Format("2006-01-02")
+	now := time.Now()
+	return now.Format("2006-01-02")
 }
 
 func (a *App) GetFormattedTime() string {
-    now := time.Now()
-    return now.Format("1504")
+	now := time.Now()
+	return now.Format("1504")
 }
 
 // Shutdown gracefully shuts down the application

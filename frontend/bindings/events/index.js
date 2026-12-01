@@ -26,3 +26,8 @@ export const ModeUpdate = "modeUpdate";
  */
 export const RadioRestarted = "radioRestarted";
 
+/**
+ * Name of the custom event "themeChanged".
+ */
+export const ThemeChanged = "themeChanged";
+

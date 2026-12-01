@@ -199,17 +199,17 @@
                   cx="12"
                   cy="12"
                   r="11"
-                  stroke="#00d9ff"
+                  stroke="var(--accent)"
                   stroke-width="2"
-                  fill="#16213e"
+                  fill="var(--bg-alt)"
                 />
-                <circle cx="12" cy="12" r="1.5" fill="#00d9ff" />
+                <circle cx="12" cy="12" r="1.5" fill="var(--accent)" />
                 <line
                   x1="12"
                   y1="12"
                   x2="12"
                   y2="5"
-                  stroke="#00d9ff"
+                  stroke="var(--accent)"
                   stroke-width="2.5"
                   stroke-linecap="round"
                 />
@@ -218,7 +218,7 @@
                   y1="12"
                   x2="16.5"
                   y2="12"
-                  stroke="#00d9ff"
+                  stroke="var(--accent)"
                   stroke-width="2"
                   stroke-linecap="round"
                 />
@@ -474,12 +474,12 @@
 
 <style>
   .form-container {
-    background: #16213e;
+    background: var(--bg-alt);
     padding: 4px;
     padding-bottom: 0px;
     border-radius: 10px;
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
-    border: 2px solid #00d9ff;
+    border: 2px solid var(--accent);
     flex: 0 0 auto;
     min-width: 0;
     height: 230px;
@@ -548,9 +548,9 @@
   .clock-button {
     width: 34px;
     height: 34px;
-    border: 2px solid #00d9ff;
+    border: 2px solid var(--accent);
     border-radius: 50%;
-    background: #16213e;
+    background: var(--bg-alt);
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -561,17 +561,17 @@
   }
 
   .clock-button:hover {
-    background: #1a2540;
+    background: var(--bg-hover);
     transform: scale(1.1);
   }
 
   .clock-enabled {
-    border-color: #00d9ff;
-    background: #0f3460;
+    border-color: var(--accent);
+    background: var(--bg-header);
   }
 
   .clock-disabled {
-    border-color: #ff4444;
+    border-color: var(--danger);
   }
 
   .clock-face {
@@ -579,6 +579,23 @@
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
+  }
+
+  /* The SVG geometry uses presentation attributes for the dark palette; these
+   * rules let the shared theme colours win instead. */
+  .clock-face circle:first-child {
+    stroke: var(--accent);
+    fill: var(--bg-alt);
+  }
+
+  .clock-face circle:nth-child(2),
+  .clock-face line {
+    stroke: var(--accent);
+    fill: var(--accent);
+  }
+
+  .not-symbol line {
+    stroke: var(--danger);
   }
 
   .not-symbol {
@@ -635,10 +652,10 @@
     top: 2px;
     bottom: 2px;
     width: 26px;
-    background: #0f3460;
+    background: var(--bg-header);
     border: none;
-    border-left: 1px solid #1a1a2e;
-    color: #eee;
+    border-left: 1px solid var(--border);
+    color: var(--fg);
     cursor: pointer;
     font-size: 0.8rem;
     padding: 0 4px;
@@ -647,13 +664,13 @@
   }
 
   .state-dropdown:hover {
-    background: #1a2540;
+    background: var(--bg-hover);
   }
 
   label {
     margin-bottom: 4px;
     font-weight: 300;
-    color: #00d9ff;
+    color: var(--accent);
     font-size: 0.9rem;
   }
 
@@ -673,10 +690,10 @@
   input,
   select,
   textarea {
-    border: 1px solid #0f3460;
+    border: 1px solid var(--border);
     border-radius: 4px;
-    background: #0f3460;
-    color: #eee;
+    background: var(--bg-header);
+    color: var(--fg);
     font-size: 14px;
     transition: all 0.3s;
   }
@@ -695,24 +712,24 @@
 
   /* Blue border for empty fields (same color as labels) */
   .field-empty {
-    border-color: #00d9ff !important;
+    border-color: var(--accent) !important;
   }
 
   /* Green border for valid fields with content */
   .field-valid {
-    border-color: #4caf50 !important;
+    border-color: var(--success) !important;
   }
 
   /* Red border for invalid fields */
   .field-invalid {
-    border-color: #f44336 !important;
+    border-color: var(--danger) !important;
   }
 
   input:focus,
   select:focus,
   textarea:focus {
     outline: none;
-    border-color: #00d9ff;
+    border-color: var(--accent);
     box-shadow: 0 0 0 2px rgba(0, 217, 255, 0.2);
   }
 
@@ -725,7 +742,7 @@
   .char-count {
     text-align: right;
     font-size: 0.7rem;
-    color: #a0a0a0;
+    color: var(--fg-dim);
     margin-top: 2px;
   }
 
@@ -742,8 +759,8 @@
     padding: 5px 13px;
     border: none;
     border-radius: 4px;
-    background: #00d9ff;
-    color: #1a1a2e;
+    background: var(--accent);
+    color: var(--bg);
     font-weight: bold;
     cursor: pointer;
     transition: all 0.3s;
@@ -751,7 +768,7 @@
   }
 
   button:hover:not(:disabled) {
-    background: #00b8d4;
+    background: var(--accent-strong);
     transform: translateY(-1px);
   }
 
@@ -762,19 +779,19 @@
   }
 
   .update-btn {
-    background: #4caf50;
+    background: var(--success);
   }
 
   .update-btn:hover:not(:disabled) {
-    background: #45a049;
+    background: var(--success-dark);
   }
 
   .cancel-btn {
-    background: #f44336;
+    background: var(--danger);
   }
 
   .cancel-btn:hover:not(:disabled) {
-    background: #da190b;
+    background: var(--danger-dark);
   }
 
   #state {
@@ -785,9 +802,9 @@
   .location-info {
     margin-left: 40px;
     padding: 8px;
-    background: #0f3460;
+    background: var(--bg-header);
     border-radius: 4px;
-    border: 1px solid #00d9ff;
+    border: 1px solid var(--accent);
     font-size: 0.8rem;
     min-width: 300px;
     display: flex;
@@ -815,7 +832,7 @@
   }
 
   .location-label {
-    color: #00d9ff;
+    color: var(--accent);
     font-weight: 300;
     font-size: 0.7rem;
     white-space: nowrap;
@@ -824,7 +841,7 @@
   }
 
   .location-value {
-    color: #eee;
+    color: var(--fg);
     font-weight: 400;
     white-space: nowrap;
     overflow: hidden;
@@ -837,12 +854,12 @@
   }
 
   .clear-btn {
-    background: #f44336 !important;
+    background: var(--danger) !important;
     color: white !important;
   }
 
   .clear-btn:hover:not(:disabled) {
-    background: #da190b !important;
+    background: var(--danger-dark) !important;
     transform: translateY(-1px);
   }
 

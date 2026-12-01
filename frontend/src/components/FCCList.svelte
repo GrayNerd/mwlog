@@ -489,24 +489,24 @@
 
 <style>
   .fcc-container {
-    background: #16213e;
+    background: var(--bg-alt);
     padding: 0px;
     border-radius: 10px;
     overflow: hidden;
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
-    border: 2px solid #00d9ff;
+    border: 2px solid var(--accent);
     flex: 1 1 auto;
     min-height: 200px;
   }
 
   .fcc-container .table-header {
     padding: 10px 15px;
-    background: #0f3460;
-    border-bottom: 1px solid #00d9ff;
+    background: var(--bg-header);
+    border-bottom: 1px solid var(--accent);
   }
 
   .fcc-container .table-header h3 {
-    color: #00d9ff;
+    color: var(--accent);
     font-size: 1rem;
     margin: 0;
     font-weight: 600;
@@ -514,7 +514,7 @@
 
   .table-info {
     font-size: 0.8rem;
-    color: #a0a0a0;
+    color: var(--fg-dim);
     margin-top: 2px;
   }
 
@@ -525,13 +525,13 @@
   .loading {
     padding: 40px;
     text-align: center;
-    color: #00d9ff;
+    color: var(--accent);
     font-size: 1.1rem;
   }
 
   .loading-details {
     font-size: 0.9rem;
-    color: #a0a0a0;
+    color: var(--fg-dim);
     margin-top: 5px;
   }
 
@@ -549,7 +549,7 @@
   }
 
   :global(.log-btn) {
-    background: #4caf50 !important;
+    background: var(--success) !important;
     color: white !important;
     border: none !important;
     border-radius: 3px !important;
@@ -564,7 +564,7 @@
   }
 
   :global(.log-btn:hover) {
-    background: #45a049 !important;
+    background: var(--success-dark) !important;
     transform: translateY(-1px) !important;
   }
 </style>

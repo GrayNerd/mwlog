@@ -5,6 +5,7 @@ import (
 	"log"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 // Wails uses Go's `embed` package to embed the frontend files into the binary.
@@ -57,7 +58,7 @@ func main() {
 	wailsApp.Menu.SetApplicationMenu(app.setupMenu())
 
 	// Create a new window with the necessary options.
-	wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
+	mainWindow := wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:     "MW Log",
 		Width:     1200,
 		Height:    800,
@@ -68,6 +69,17 @@ func main() {
 		UseApplicationMenu: true,
 		BackgroundColour:   application.NewRGB(27, 38, 54),
 		URL:                "/",
+	})
+
+	// Closing the main window must take the auxiliary windows with it.
+	// Otherwise the Settings window (or any future dialog) could outlive the
+	// window it belongs to and keep the application running on its own.
+	mainWindow.OnWindowEvent(events.Common.WindowClosing, func(_ *application.WindowEvent) {
+		for _, window := range wailsApp.Window.GetAll() {
+			if window.ID() != mainWindow.ID() {
+				window.Close()
+			}
+		}
 	})
 
 	// Run the application. This blocks until the application has been exited.

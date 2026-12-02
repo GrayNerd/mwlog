@@ -284,6 +284,8 @@
           <label for="frequency">Freq (kHz)</label>
           <input
             on:wheel={(e) => e.preventDefault()}
+            on:input={(e) => (formData.frequency = e.target.value)}
+            on:change={handleFrequencyInput}
             on:blur={handleFrequencyInput}
             id="frequency"
             type="number"

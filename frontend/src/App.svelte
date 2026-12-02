@@ -994,26 +994,30 @@
   }
 
   function handleFrequencyInput(event) {
-    const value = event.target.value;
-    const newFreq = value && value.trim() !== "" ? parseFloat(value) : null;
-    const oldFreq =
-      formData.frequency && formData.frequency.trim() !== ""
-        ? parseFloat(formData.frequency)
-        : null;
+    const value =
+      event && event.target && event.target.value !== undefined
+        ? String(event.target.value)
+        : String(formData.frequency ?? "");
 
-    if (formData.callSign && newFreq !== oldFreq && formData.id == null) {
+    // Keep the form model in sync whether the user tabs out or clicks away.
+    if (formData.frequency !== value) {
       formData.frequency = value;
+    }
 
-      if (value && value.trim() !== "") {
-        if (!isNaN(newFreq)) {
-          selectedFrequency = newFreq;
-          updateFrequencyDisplay();
-        }
-      } else {
-        selectedFrequency = null;
+    const newFreq = value.trim() !== "" ? parseFloat(value) : null;
+    const nextSelectedFrequency = Number.isFinite(newFreq) ? newFreq : null;
+
+    // Both `change` (Tab/mouse commit) and `blur` call this handler, so only
+    // act when the displayed frequency selection actually changes.
+    if (selectedFrequency !== nextSelectedFrequency) {
+      selectedFrequency = nextSelectedFrequency;
+      updateFrequencyDisplay();
+
+      // A new frequency invalidates station data pulled from the FCC list,
+      // but leave an open record's other fields alone.
+      if (formData.callSign && formData.id == null) {
+        clearCallsignData();
       }
-
-      clearCallsignData();
     }
   }
 

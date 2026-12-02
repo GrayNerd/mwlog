@@ -19,8 +19,10 @@ MW band listening activities.
 - **Saved shack details** — manage locations (with coordinates), receivers, and
   antennas as comboboxes, adding new entries through a small dialog.
 - **Display preferences** — distances shown in kilometres or miles as whole
-  numbers, coordinates shown to two decimal places, and three themes
-  (Light, Blue, Dark).
+  numbers, coordinates shown to two decimal places, a selectable logging time
+  zone, and three themes (Light, Blue, Dark).
+- **UTC storage** — logging times are entered in the selected time zone but
+  always stored as UTC and converted back for display.
 - **Filtering** — filter log entries by callsign or frequency.
 - **Local persistence** — log entries are stored in SQLite; settings and FCC
   data live in the per-user data directory.
@@ -95,6 +97,10 @@ wails3 build GOOS=windows    # Cross-compile (see the Windows taskfile)
   - **Distance** — show distances in **Kilometers** or **Miles**. Distances are
     always displayed as whole numbers; changing the unit does not alter stored
     data.
+  - **Time Zone** — the zone used to enter and display logging times. Times are
+    always stored in UTC; choosing a zone only changes entry and display.
+    Choices: UTC, Newfoundland, Atlantic, Eastern, Central, Mountain, Pacific,
+    Alaska, and Hawaii–Aleutian (fixed offsets; no daylight saving).
 - **Appearance**
   - **Theme** — Light Mode, Blue Mode, or Dark Mode.
 
@@ -174,6 +180,7 @@ Example `settings.json`:
   "pollIntervalMs": 2000,
   "theme": "dark",
   "distanceUnit": "km",
+  "timeZone": "UTC",
   "location": {
     "description": "",
     "latitude": "",
@@ -190,7 +197,10 @@ Example `settings.json`:
 ```
 
 `theme` is one of `light`, `dark` (Blue Mode), or `neutral` (Dark Mode).
-`distanceUnit` is `km` or `mi`.
+`distanceUnit` is `km` or `mi`. `timeZone` is one of the fixed-offset zone keys
+listed in Settings (`UTC`, `Newfoundland`, `Atlantic`, `Eastern`, `Central`,
+`Mountain`, `Pacific`, `Alaska`, `Hawaii-Aleutian`); logging times are stored
+in UTC regardless.
 
 ## Development
 

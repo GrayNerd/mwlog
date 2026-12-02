@@ -36,3 +36,8 @@ export const RadioRestarted = "radioRestarted";
  */
 export const ThemeChanged = "themeChanged";
 
+/**
+ * Name of the custom event "timeZoneChanged".
+ */
+export const TimeZoneChanged = "timeZoneChanged";
+

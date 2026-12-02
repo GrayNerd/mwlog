@@ -13,6 +13,7 @@
   import { Events } from "@wailsio/runtime";
   import { applyTheme } from "./theme.js";
   import { setDistanceUnit } from "./units.js";
+  import { timeZone, toUtc, toZone, nowInZone, setTimeZone } from "./timezone.js";
   import FCCList from "./components/FCCList.svelte";
   import FreqList from "./components/FreqList.svelte";
   import LoggingList from "./components/LoggingList.svelte";
@@ -32,6 +33,7 @@
   let loggingListRef = null;
   let unsubscribeTheme = null;
   let unsubscribeDistanceUnit = null;
+  let unsubscribeTimeZone = null;
 
   let formData = {
     id: null,
@@ -270,18 +272,11 @@
   }
 
   function getFormattedDate() {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, "0");
-    const day = String(now.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
+    return nowInZone($timeZone).date;
   }
 
   function getFormattedTime() {
-    const now = new Date();
-    const hours = String(now.getHours()).padStart(2, "0");
-    const minutes = String(now.getMinutes()).padStart(2, "0");
-    return `${hours}${minutes}`;
+    return nowInZone($timeZone).time;
   }
 
   async function resetForm() {
@@ -373,6 +368,13 @@
       setDistanceUnit(event.data);
     });
 
+    unsubscribeTimeZone = Events.On("timeZoneChanged", (event) => {
+      setTimeZone(event.data);
+      if (autoUpdateEnabled) {
+        loadCurrentDateTime();
+      }
+    });
+
     const backendConnected = await testBackendConnection();
 
     if (!backendConnected) {
@@ -417,6 +419,10 @@
       unsubscribeDistanceUnit();
       unsubscribeDistanceUnit = null;
     }
+    if (unsubscribeTimeZone) {
+      unsubscribeTimeZone();
+      unsubscribeTimeZone = null;
+    }
   });
 
   async function loadCurrentDateTime() {
@@ -433,8 +439,11 @@
       const minutes = parseInt(formData.time.substring(2, 4));
 
       if (hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59) {
-        formData.dateHeard = formData.date;
-        formData.timeHeard = formData.time;
+        // The form shows wall-clock time in the selected zone; the database
+        // always stores UTC.
+        const utc = toUtc(formData.date, formData.time, $timeZone);
+        formData.dateHeard = utc.date;
+        formData.timeHeard = utc.time;
         return;
       }
     }
@@ -669,8 +678,11 @@
     }
 
     if (data.dateHeard && data.timeHeard) {
-      formData.date = data.dateHeard;
-      formData.time = data.timeHeard;
+      // Stored times are UTC; show them as wall-clock time in the selected
+      // zone when the entry is opened for editing.
+      const local = toZone(data.dateHeard, data.timeHeard, $timeZone);
+      formData.date = local.date;
+      formData.time = local.time;
       updateDateTimeFields();
     }
 

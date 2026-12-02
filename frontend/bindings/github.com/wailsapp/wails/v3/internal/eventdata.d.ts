@@ -14,6 +14,7 @@ declare module "@wailsio/runtime" {
             "modeUpdate": string;
             "radioRestarted": boolean;
             "themeChanged": string;
+            "timeZoneChanged": string;
         }
     }
 }

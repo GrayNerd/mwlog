@@ -502,20 +502,18 @@ func (a *App) DeleteLogging(id int) error {
 }
 
 func (a *App) GetCurrentDateTime() string {
-	now := time.Now()
+	now := time.Now().UTC()
 	datePart := now.Format("2006-01-02")
 	timePart := now.Format("1504")
 	return fmt.Sprintf("%s,%s", datePart, timePart)
 }
 
 func (a *App) GetFormattedDate() string {
-	now := time.Now()
-	return now.Format("2006-01-02")
+	return time.Now().UTC().Format("2006-01-02")
 }
 
 func (a *App) GetFormattedTime() string {
-	now := time.Now()
-	return now.Format("1504")
+	return time.Now().UTC().Format("1504")
 }
 
 // Shutdown gracefully shuts down the application

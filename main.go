@@ -25,6 +25,7 @@ func init() {
 	application.RegisterEvent[bool]("radioRestarted")
 	application.RegisterEvent[string]("themeChanged")
 	application.RegisterEvent[string]("distanceUnitChanged")
+	application.RegisterEvent[string]("timeZoneChanged")
 }
 
 // main function serves as the application's entry point. It initializes the

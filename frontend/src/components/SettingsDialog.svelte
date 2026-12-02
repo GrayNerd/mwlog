@@ -16,6 +16,7 @@
   import { onMount, tick } from "svelte";
   import { applyTheme, DEFAULT_THEME, THEME_OPTIONS } from "../theme.js";
   import { DISTANCE_KM, DISTANCE_OPTIONS } from "../units.js";
+  import { DEFAULT_TIMEZONE, TIMEZONE_OPTIONS } from "../timezone.js";
 
   const DEFAULT_REMOTE_ADDRESS = "localhost:4532";
   const pollChoices = [250, 500, 1000, 2000, 5000];
@@ -50,6 +51,7 @@
     pollIntervalMs: 2000,
     theme: DEFAULT_THEME,
     distanceUnit: DISTANCE_KM,
+    timeZone: DEFAULT_TIMEZONE,
     location: { description: "", latitude: "", longitude: "" },
     equipment: { receiver: "", antenna: "" },
     locations: [],
@@ -757,6 +759,18 @@
                   </label>
                 {/each}
               </div>
+            </div>
+            <div class="input-group">
+              <label for="timezone" class="input-label">Time Zone:</label>
+              <select
+                id="timezone"
+                class="input-field"
+                bind:value={settings.timeZone}
+              >
+                {#each TIMEZONE_OPTIONS as option (option.value)}
+                  <option value={option.value}>{option.label}</option>
+                {/each}
+              </select>
             </div>
           </fieldset>
 

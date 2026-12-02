@@ -53,6 +53,34 @@ const (
 	DistanceMiles      = "mi"
 )
 
+// Time zones accepted by Settings.TimeZone. Logging times are always stored in
+// UTC and converted to the selected zone for entry and display. Offsets are
+// fixed (no daylight saving) to match the choices offered in Settings.
+const (
+	TimeZoneUTC            = "UTC"
+	TimeZoneNewfoundland   = "Newfoundland"
+	TimeZoneAtlantic       = "Atlantic"
+	TimeZoneEastern        = "Eastern"
+	TimeZoneCentral        = "Central"
+	TimeZoneMountain       = "Mountain"
+	TimeZonePacific        = "Pacific"
+	TimeZoneAlaska         = "Alaska"
+	TimeZoneHawaiiAleutian = "Hawaii-Aleutian"
+)
+
+// timeZoneChoices lists the accepted TimeZone values.
+var timeZoneChoices = []string{
+	TimeZoneUTC,
+	TimeZoneNewfoundland,
+	TimeZoneAtlantic,
+	TimeZoneEastern,
+	TimeZoneCentral,
+	TimeZoneMountain,
+	TimeZonePacific,
+	TimeZoneAlaska,
+	TimeZoneHawaiiAleutian,
+}
+
 // baudRateChoices are the serial speeds offered in the Radio tab.
 var baudRateChoices = []int{1200, 2400, 4800, 9600, 14400, 19200, 28800, 38400, 57600, 76800, 115200}
 
@@ -105,6 +133,10 @@ type Settings struct {
 	// "mi". Distances are stored in kilometres and converted for display.
 	DistanceUnit string `json:"distanceUnit"`
 
+	// TimeZone is the zone used to enter and display logging times. Times are
+	// always stored in UTC; this only affects entry and display.
+	TimeZone string `json:"timeZone"`
+
 	// MW Log's own settings sections.
 	Location  LocationConfig  `json:"location"`
 	Equipment EquipmentConfig `json:"equipment"`
@@ -141,6 +173,7 @@ func defaultSettings() Settings {
 		PollIntervalMs: defaultPollIntervalMs,
 		Theme:          ThemeBlue,
 		DistanceUnit:   DistanceKilometers,
+		TimeZone:       TimeZoneUTC,
 		Location: LocationConfig{
 			// Empty coordinates mean "not set"; the logging features treat
 			// them accordingly.
@@ -202,6 +235,9 @@ func (s Settings) normalized() Settings {
 	if s.DistanceUnit != DistanceKilometers && s.DistanceUnit != DistanceMiles {
 		s.DistanceUnit = DistanceKilometers
 	}
+	if !containsString(timeZoneChoices, s.TimeZone) {
+		s.TimeZone = TimeZoneUTC
+	}
 	s = normalizeRadio(s)
 	if s.Equipment.Receiver == "" {
 		s.Equipment.Receiver = "DefaultReceiver"
@@ -252,6 +288,15 @@ func normalizeRadio(s Settings) Settings {
 }
 
 func containsInt(values []int, want int) bool {
+	for _, v := range values {
+		if v == want {
+			return true
+		}
+	}
+	return false
+}
+
+func containsString(values []string, want string) bool {
 	for _, v := range values {
 		if v == want {
 			return true
@@ -474,6 +519,10 @@ func (a *App) SaveSettings(s Settings) error {
 	if previous.DistanceUnit != s.DistanceUnit {
 		// Tell the open main window to switch distance units immediately.
 		emitEvent("distanceUnitChanged", s.DistanceUnit)
+	}
+	if previous.TimeZone != s.TimeZone {
+		// Tell the open main window to switch time zones immediately.
+		emitEvent("timeZoneChanged", s.TimeZone)
 	}
 
 	return nil

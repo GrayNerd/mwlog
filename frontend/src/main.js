@@ -5,6 +5,7 @@ import App from './App.svelte'
 import SettingsWindow from './components/SettingsDialog.svelte'
 import { loadTheme } from './theme.js'
 import { loadPrefs } from './units.js'
+import { loadTimeZone } from './timezone.js'
 
 // The Go backend opens the settings in a separate window using the
 // "#settings" URL fragment (see App.ShowSettingsDialog in app.go).
@@ -19,5 +20,6 @@ const app = new (isSettingsWindow ? SettingsWindow : App)({
 // Apply the saved theme before the window renders its first frame.
 loadTheme()
 loadPrefs()
+loadTimeZone()
 
 export default app

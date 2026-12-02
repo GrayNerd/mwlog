@@ -3,6 +3,7 @@
   import { GetAllLoggings } from "../../bindings/mwlog/app.js";
   import { TabulatorFull as Tabulator } from "tabulator-tables";
   import { distanceUnit, formatDistance, formatCoordinate, formatBearing } from "../units.js";
+  import { timeZone, toZone } from "../timezone.js";
 
   // Props
   export let formData;
@@ -15,8 +16,8 @@
   let loading = false;
   let error = null;
 
-  // Re-render distance and coordinate cells when the display unit changes.
-  $: if (localTableInitialized && table && $distanceUnit) {
+  // Re-render formatted cells when the display unit or time zone changes.
+  $: if (localTableInitialized && table && $distanceUnit && $timeZone) {
     table.redraw();
   }
 
@@ -146,6 +147,10 @@
             maxWidth: 100,
             headerHozAlign: "center",
             hozAlign: "center",
+            formatter: function (cell) {
+              const row = cell.getRow().getData();
+              return toZone(row.dateHeard, row.timeHeard, $timeZone).date;
+            },
           },
           {
             title: "Time",
@@ -155,6 +160,10 @@
             maxWidth: 80,
             headerHozAlign: "center",
             hozAlign: "center",
+            formatter: function (cell) {
+              const row = cell.getRow().getData();
+              return toZone(row.dateHeard, row.timeHeard, $timeZone).time;
+            },
           },
           {
             title: "Freq",

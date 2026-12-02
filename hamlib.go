@@ -21,6 +21,26 @@ type RadioConfig struct {
 	Model   int    `json:"model"`
 }
 
+// Hamlib's virtual dummy rigs have no radio behind them. Their model numbers
+// are fixed in hamlib's ABI (RIG_MODEL_DUMMY and RIG_MODEL_DUMMY_NOVFO). They
+// answer every command with canned state, so polling or tuning one would make
+// the app chase a fake frequency instead of leaving the radio alone.
+const (
+	rigModelDummy      = 1
+	rigModelDummyNoVFO = 6
+)
+
+// isDummyRigModel reports whether model is one of hamlib's virtual dummy rigs.
+func isDummyRigModel(model int) bool {
+	return model == rigModelDummy || model == rigModelDummyNoVFO
+}
+
+// rigControlDisabled reports whether the selected rig is a dummy backend that
+// the app must neither tune nor poll.
+func (a *App) rigControlDisabled() bool {
+	return isDummyRigModel(a.currentSettings().RigModel)
+}
+
 // rigCommandAttempts is how many times a command is tried. A single retry covers
 // the transient connection resets rigctld produces while a client connection is
 // being torn down (most visible right after a daemon restart), which would
@@ -188,6 +208,11 @@ func (a *App) SetFrequency(frequencykHz float64) error {
 	if frequencykHz <= 0 {
 		return fmt.Errorf("invalid frequency: %v kHz", frequencykHz)
 	}
+	// Dummy rigs are virtual and must not be tuned; leave their canned state
+	// untouched so selecting a frequency only affects the log form.
+	if a.rigControlDisabled() {
+		return nil
+	}
 	// Convert kHz to Hz
 	frequencyHz := int(frequencykHz*1000 + 0.5)
 	_, err := a.sendRigCommand(fmt.Sprintf("F %d", frequencyHz))
@@ -217,6 +242,20 @@ func (a *App) pollRadioFrequency() {
 	const maxErrorCount = 3
 
 	for {
+		// A dummy rig is virtual: do not poll its canned frequency. Report it
+		// as disconnected and wait for a settings change that selects a real
+		// rig or changes the interval.
+		if a.rigControlDisabled() {
+			a.isConnected = false
+			emitEvent("connectionStatus", false)
+			select {
+			case <-a.ctx.Done():
+				return
+			case <-a.pollWake:
+				continue
+			}
+		}
+
 		interval := a.pollInterval()
 		if interval <= 0 {
 			// Polling is switched off: sleep until the settings change or
@@ -296,6 +335,12 @@ func (a *App) GetRadioStatus() map[string]interface{} {
 	status := map[string]interface{}{
 		"connected": a.isConnected,
 		"address":   a.config.Address,
+	}
+
+	// Dummy rigs are virtual: never report their canned frequency or mode.
+	if a.rigControlDisabled() {
+		status["connected"] = false
+		return status
 	}
 
 	if a.isConnected {

@@ -208,6 +208,10 @@
   // but it does not take a network address: it has nothing to configure.
   $: noPortBackend = rigPortTypes.get(Number(settings.rigModel)) === "None";
 
+  // Hamlib's Dummy backends are virtual rigs: the backend neither polls nor
+  // tunes them, so the frequency list only drives the log form.
+  $: dummyBackend = [1, 6].includes(Number(settings.rigModel));
+
   // Which CAT-control fields to render. During the one-time height
   // measurement the serial form is shown even when the saved rig is a
   // network backend.
@@ -549,6 +553,13 @@
 
           <fieldset class="settings-group">
             <legend>CAT control</legend>
+
+            {#if dummyBackend}
+              <p class="hint">
+                This is a virtual Hamlib rig. MW Log will not tune or poll the
+                radio; selecting a frequency only updates the log form.
+              </p>
+            {/if}
 
             <!-- Serial rigs get a device list; a network backend (hamlib's
                  NET rigctl) gets the address of the daemon it controls.

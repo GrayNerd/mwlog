@@ -125,6 +125,9 @@ The CAT control box adapts to the selected backend:
   handshake, and optional DTR/RTS control lines.
 - **Network backends** (Hamlib's *NET rigctl*) show a host:port address.
 - **Port-less backends** need no connection settings.
+- **Dummy backends** (Hamlib's *Dummy* and *Dummy No VFO*) are virtual. The app
+  neither tunes nor polls them, so frequency selection only updates the log
+  form.
 
 ## Radio control integration
 

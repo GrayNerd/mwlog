@@ -287,7 +287,7 @@
             minWidth: 90,
             maxWidth: 90,
             headerHozAlign: "center",
-            hozAlign: "center",
+            hozAlign: "left",
           },
           {
             title: "City",
@@ -322,7 +322,7 @@
             minWidth: 80,
             maxWidth: 80,
             headerHozAlign: "center",
-            hozAlign: "center",
+            hozAlign: "right",
           },
           {
             title: "Night Pwr",
@@ -331,7 +331,7 @@
             minWidth: 80,
             maxWidth: 80,
             headerHozAlign: "center",
-            hozAlign: "center",
+            hozAlign: "right",
           },
           {
             title: "Latitude",
@@ -339,7 +339,7 @@
             widthGrow: 1,
             minWidth: 50,
             headerHozAlign: "center",
-            hozAlign: "center",
+            hozAlign: "right",
             formatter: function (cell) {
               return formatCoordinate(cell.getValue());
             },
@@ -350,7 +350,7 @@
             widthGrow: 1,
             minWidth: 50,
             headerHozAlign: "center",
-            hozAlign: "center",
+            hozAlign: "right",
             formatter: function (cell) {
               return formatCoordinate(cell.getValue());
             },
@@ -362,7 +362,7 @@
             minWidth: 90,
             maxWidth: 90,
             headerHozAlign: "center",
-            hozAlign: "center",
+            hozAlign: "right",
             formatter: function (cell) {
               return formatDistance(cell.getValue(), $distanceUnit);
             },
@@ -374,7 +374,7 @@
             minWidth: 80,
             maxWidth: 80,
             headerHozAlign: "center",
-            hozAlign: "center",
+            hozAlign: "right",
             formatter: function (cell) {
               const value = cell.getValue();
               if (value && value > 0) {

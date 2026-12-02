@@ -53,3 +53,11 @@ export function formatCoordinate(value) {
   if (isNaN(number)) return value;
   return number.toFixed(2);
 }
+
+// formatBearing renders a bearing in whole degrees.
+export function formatBearing(value) {
+  if (value === null || value === undefined || value === "") return "";
+  const number = typeof value === "number" ? value : parseFloat(value);
+  if (isNaN(number)) return "";
+  return `${Math.round(number)}°`;
+}

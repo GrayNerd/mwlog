@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { GetAllLoggings } from "../../bindings/mwlog/app.js";
   import { TabulatorFull as Tabulator } from "tabulator-tables";
-  import { distanceUnit, formatDistance, formatCoordinate } from "../units.js";
+  import { distanceUnit, formatDistance, formatCoordinate, formatBearing } from "../units.js";
 
   // Props
   export let formData;
@@ -248,6 +248,9 @@
             headerHozAlign: "center",
             hozAlign: "center",
             visible: false,
+            formatter: function (cell) {
+              return formatBearing(cell.getValue());
+            },
           },
           {
             title: "Sunrise",

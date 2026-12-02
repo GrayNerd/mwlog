@@ -1,6 +1,6 @@
 <script>
   import { onMount } from "svelte";
-  import { distanceUnit, formatDistance, formatCoordinate } from "../units.js";
+  import { distanceUnit, formatDistance, formatCoordinate, formatBearing } from "../units.js";
 
   export let formData;
   export let stateValid = true;
@@ -398,9 +398,7 @@
             <div class="location-pair">
               <span class="location-label">Bearing: </span>
               <span class="location-value location-number"
-                >{formData.bearing
-                  ? formData.bearing + "°"
-                  : formData.bearing}</span
+                >{formatBearing(formData.bearing)}</span
               >
             </div>
           </div>

@@ -19,6 +19,7 @@
   export let handleCallsignInput;
   export let handleFrequencyInput;
   export let handleCoordinateInput;
+  export let handleCoordinateBlur;
   export let resetForm;
   export let handleClearForm;
   export let handleSubmit;
@@ -380,11 +381,12 @@
                 autocomplete="off"
                 spellcheck="false"
                 maxlength="12"
-                placeholder="0.0000"
-                title="Decimal degrees"
+                placeholder="0.00"
+                title="Decimal degrees (2 decimal places)"
                 bind:value={formData.latitude}
                 on:input={(event) =>
                   handleCoordinateInput("latitude", event.target.value)}
+                on:blur={() => handleCoordinateBlur("latitude")}
               />
             </div>
             <div class="location-pair coordinate-pair">
@@ -397,11 +399,12 @@
                 autocomplete="off"
                 spellcheck="false"
                 maxlength="12"
-                placeholder="0.0000"
-                title="Decimal degrees"
+                placeholder="0.00"
+                title="Decimal degrees (2 decimal places)"
                 bind:value={formData.longitude}
                 on:input={(event) =>
                   handleCoordinateInput("longitude", event.target.value)}
+                on:blur={() => handleCoordinateBlur("longitude")}
               />
             </div>
           </div>

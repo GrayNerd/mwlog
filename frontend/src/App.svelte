@@ -552,14 +552,20 @@
     return true;
   }
 
+  // coordinateForForm renders a latitude or longitude with the two decimal
+  // places the logging form uses. Empty or invalid values become blank.
+  function coordinateForForm(value) {
+    const trimmed = String(value ?? "").trim();
+    if (trimmed === "") return "";
+    const number = Number(trimmed);
+    return Number.isFinite(number) ? number.toFixed(2) : "";
+  }
+
   // coordinateForSave accepts the values typed into the editable latitude and
   // longitude fields and stores a normalised decimal, or blanks an invalid
   // entry instead of persisting "NaN".
   function coordinateForSave(value) {
-    const trimmed = String(value ?? "").trim();
-    if (trimmed === "") return "";
-    const number = Number(trimmed);
-    return Number.isFinite(number) ? number.toFixed(4) : "";
+    return coordinateForForm(value);
   }
 
   async function handleSubmit(e) {
@@ -720,12 +726,8 @@
     formData.state = data.state || "";
     formData.country = data.country || "";
     formData.notes = data.notes || "";
-    formData.latitude = data.latitude
-      ? parseFloat(data.latitude).toFixed(4)
-      : "";
-    formData.longitude = data.longitude
-      ? parseFloat(data.longitude).toFixed(4)
-      : "";
+    formData.latitude = coordinateForForm(data.latitude);
+    formData.longitude = coordinateForForm(data.longitude);
     formData.distance = data.distance || "";
     formData.bearing = data.bearing || "";
     formData.sunrise = data.sunrise || "";
@@ -777,10 +779,10 @@
     formData.state = stationData.state || "";
     formData.country = stationData.country || "";
     formData.latitude = stationData.latitude
-      ? parseFloat(stationData.latitude).toFixed(4)
+      ? coordinateForForm(stationData.latitude)
       : "";
     formData.longitude = stationData.longitude
-      ? parseFloat(stationData.longitude).toFixed(4)
+      ? coordinateForForm(stationData.longitude)
       : "";
     formData.distance = stationData.distance
       ? String(stationData.distance)
@@ -932,6 +934,20 @@
     if (field === "latitude" || field === "longitude") {
       formData[field] = value;
     }
+    updateStationGeometry();
+  }
+
+  // handleCoordinateBlur rounds a hand-typed coordinate to the form's two
+  // decimal places once the operator leaves the field. Invalid text is left
+  // alone so it can be corrected.
+  function handleCoordinateBlur(field) {
+    if (field !== "latitude" && field !== "longitude") return;
+
+    const limit = field === "latitude" ? 90 : 180;
+    const number = parseCoordinate(formData[field], limit);
+    if (number === null) return;
+
+    formData[field] = number.toFixed(2);
     updateStationGeometry();
   }
 
@@ -1089,8 +1105,12 @@
       formData.city = match.city || "";
       formData.state = match.state || "";
       formData.country = match.country || "";
-      formData.latitude = match.latitude ? String(match.latitude) : "";
-      formData.longitude = match.longitude ? String(match.longitude) : "";
+      formData.latitude = match.latitude
+        ? coordinateForForm(match.latitude)
+        : "";
+      formData.longitude = match.longitude
+        ? coordinateForForm(match.longitude)
+        : "";
       formData.distance = match.distance ? String(match.distance) : "";
       formData.bearing = match.bearing ? String(match.bearing) : "";
 
@@ -1302,6 +1322,7 @@
         {handleCallsignInput}
         {handleFrequencyInput}
         {handleCoordinateInput}
+        {handleCoordinateBlur}
         {resetForm}
         {handleClearForm}
         {handleSubmit}

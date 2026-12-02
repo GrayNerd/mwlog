@@ -13,7 +13,7 @@
   import { Events } from "@wailsio/runtime";
   import { applyTheme } from "./theme.js";
   import { setDistanceUnit } from "./units.js";
-  import { timeZone, toUtc, toZone, nowInZone, setTimeZone } from "./timezone.js";
+  import { timeZone, toUtc, toZone, nowInZone, setTimeZone, msToZone } from "./timezone.js";
   import FCCList from "./components/FCCList.svelte";
   import FreqList from "./components/FreqList.svelte";
   import LoggingList from "./components/LoggingList.svelte";
@@ -322,15 +322,9 @@
         formData.time = savedDateTime.time;
         updateDateTimeFields();
       } else {
-        const now = new Date();
-        const year = now.getFullYear();
-        const month = String(now.getMonth() + 1).padStart(2, "0");
-        const day = String(now.getDate()).padStart(2, "0");
-        formData.date = `${year}-${month}-${day}`;
-
-        const hours = String(now.getHours()).padStart(2, "0");
-        const minutes = String(now.getMinutes()).padStart(2, "0");
-        formData.time = `${hours}${minutes}`;
+        const now = nowInZone($timeZone);
+        formData.date = now.date;
+        formData.time = now.time;
         updateDateTimeFields();
       }
     }
@@ -707,6 +701,10 @@
 
     selectedFrequency = data.frequency;
 
+    // Recompute sunrise/sunset from the stored coordinates so they are shown
+    // in the currently selected zone (the reactive statement does the work).
+    selectedStationData = data;
+
     document
       .querySelector(".form-container")
       ?.scrollIntoView({ behavior: "smooth" });
@@ -836,9 +834,9 @@
       const times = SunCalc.getTimes(date, lat, lon);
       const sunrise = times.sunrise;
 
-      const hours = sunrise.getHours().toString().padStart(2, "0");
-      const minutes = sunrise.getMinutes().toString().padStart(2, "0");
-      const sunriseFormatted = `${hours}${minutes}`;
+      // SunCalc returns an instant; show it as wall-clock time in the
+      // selected zone rather than the host's local zone.
+      const sunriseFormatted = msToZone(sunrise.getTime(), $timeZone).time;
 
       console.log("✅ Calculated sunrise:", sunriseFormatted);
       return sunriseFormatted;
@@ -879,9 +877,9 @@
       const times = SunCalc.getTimes(date, lat, lon);
       const sunset = times.sunset;
 
-      const hours = sunset.getHours().toString().padStart(2, "0");
-      const minutes = sunset.getMinutes().toString().padStart(2, "0");
-      const sunsetFormatted = `${hours}${minutes}`;
+      // SunCalc returns an instant; show it as wall-clock time in the
+      // selected zone rather than the host's local zone.
+      const sunsetFormatted = msToZone(sunset.getTime(), $timeZone).time;
 
       console.log("✅ Calculated sunset:", sunsetFormatted);
       return sunsetFormatted;
@@ -920,8 +918,8 @@
     }
   }
 
-  // Reactive statement to update sun times when station data or date changes
-  $: if (selectedStationData && formData.date) {
+  // Reactive statement to update sun times when station data, date, or zone changes
+  $: if (selectedStationData && formData.date && $timeZone) {
     updateSunTimes();
   }
 

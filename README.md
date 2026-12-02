@@ -99,8 +99,9 @@ wails3 build GOOS=windows    # Cross-compile (see the Windows taskfile)
     data.
   - **Time Zone** — the zone used to enter and display logging times. Times are
     always stored in UTC; choosing a zone only changes entry and display.
-    Choices: UTC, Newfoundland, Atlantic, Eastern, Central, Mountain, Pacific,
-    Alaska, and Hawaii–Aleutian (fixed offsets; no daylight saving).
+    Sunrise and sunset are shown in the same zone. Choices: UTC, Newfoundland,
+    Atlantic, Eastern, Central, Mountain, Pacific, Alaska, and Hawaii–Aleutian
+    (fixed offsets; no daylight saving).
 - **Appearance**
   - **Theme** — Light Mode, Blue Mode, or Dark Mode.
 

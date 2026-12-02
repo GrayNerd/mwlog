@@ -636,12 +636,10 @@
 
   .callsign-group {
     margin-left: 40px;
-    width: 90px;
   }
 
   .city-group {
     margin-left: 40px;
-    width: 110px;
   }
 
   .state-group {
@@ -651,7 +649,6 @@
 
   .country-group {
     margin-left: 40px;
-    width: 110px;
   }
 
   .state-input-container {
@@ -711,10 +708,24 @@
   }
 
   .form-row.compact-line {
-    grid-template-columns: 110px 70px 70px 90px 110px 70px 110px 1fr;
+    grid-template-columns:
+      110px 70px 70px
+      minmax(90px, 1fr)
+      minmax(110px, 1fr)
+      70px
+      minmax(110px, 1fr)
+      313px;
     gap: 10px;
     margin-bottom: 10px;
+    padding-left: 40px;
     align-items: end;
+  }
+
+  /* The 40px offset keeps the clock button inside the form. Apply it to the
+   * row rather than each field so the grid tracks can describe the visible
+   * field widths and let callsign, city, and country absorb extra space. */
+  .form-row.compact-line > * {
+    margin-left: 0;
   }
 
   /* Field look matches the Settings window's .input-field so both windows
@@ -930,6 +941,7 @@
     .form-row.compact-line {
       grid-template-columns: 1fr;
       gap: 10px;
+      padding-left: 0;
     }
 
     .date-time-group {

@@ -1,6 +1,6 @@
 <script>
   import { onMount } from "svelte";
-  import { distanceUnit, formatDistance, formatCoordinate, formatBearing } from "../units.js";
+  import { distanceUnit, formatDistance, formatBearing } from "../units.js";
   import { timeZone, nowInZone } from "../timezone.js";
 
   export let formData;
@@ -369,18 +369,35 @@
         <!-- Add location information display here -->
         <div class="location-info">
           <div class="location-row">
-            <div class="location-pair">
-              <span class="location-label">Latitude: </span>
-              <span class="location-value location-number"
-                >{formatCoordinate(formData.latitude)}</span
-              >
-              <span> </span>
+            <div class="location-pair coordinate-pair">
+              <label class="location-label" for="latitude">Latitude:</label>
+              <input
+                id="latitude"
+                class="location-input location-number"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                spellcheck="false"
+                maxlength="12"
+                placeholder="0.0000"
+                title="Decimal degrees"
+                bind:value={formData.latitude}
+              />
             </div>
-            <div class="location-pair">
-              <span class="location-label"> Longitude: </span>
-              <span class="location-value location-number"
-                >{formatCoordinate(formData.longitude)}</span
-              >
+            <div class="location-pair coordinate-pair">
+              <label class="location-label" for="longitude">Longitude:</label>
+              <input
+                id="longitude"
+                class="location-input location-number"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                spellcheck="false"
+                maxlength="12"
+                placeholder="0.0000"
+                title="Decimal degrees"
+                bind:value={formData.longitude}
+              />
             </div>
           </div>
           <div class="location-row">
@@ -844,6 +861,25 @@
     align-items: center;
     flex: 1;
     min-width: 0;
+  }
+
+  .coordinate-pair {
+    gap: 4px;
+  }
+
+  /* Latitude and longitude are editable, so they keep the compact input look
+   * while staying small enough for the location box. */
+  .location-input {
+    width: 78px;
+    min-width: 78px;
+    height: 1.45rem;
+    padding: 0 4px;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    text-align: right;
+    background: var(--bg-alt);
+    border: 1px solid var(--border-strong);
+    border-radius: 3px;
   }
 
   .location-label {

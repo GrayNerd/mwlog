@@ -193,10 +193,20 @@
     console.log("Clearing callsign data");
 
     formData.callSign = "";
+    formData.notes = "";
+
+    clearStationData();
+
+    console.log("✅ Callsign and related data cleared");
+  }
+
+  // clearStationData drops the details copied from an FCC lookup but keeps the
+  // callsign (and any notes the user has typed). Used when a callsign is not
+  // found in the FCC list: the operator may still be logging that station.
+  function clearStationData() {
     formData.city = "";
     formData.state = "";
     formData.country = "";
-    formData.notes = "";
     formData.latitude = "";
     formData.longitude = "";
     formData.distance = "";
@@ -209,8 +219,6 @@
 
     sunriseTime = "N/A";
     sunsetTime = "N/A";
-
-    console.log("✅ Callsign and related data cleared");
   }
 
   async function handleClearForm() {
@@ -525,6 +533,16 @@
     return true;
   }
 
+  // coordinateForSave accepts the values typed into the editable latitude and
+  // longitude fields and stores a normalised decimal, or blanks an invalid
+  // entry instead of persisting "NaN".
+  function coordinateForSave(value) {
+    const trimmed = String(value ?? "").trim();
+    if (trimmed === "") return "";
+    const number = Number(trimmed);
+    return Number.isFinite(number) ? number.toFixed(4) : "";
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
     loading = true;
@@ -545,12 +563,8 @@
         dateHeard: formData.dateHeard,
         timeHeard: formData.timeHeard,
         notes: String(formData.notes || "").trim(),
-        latitude: formData.latitude
-          ? parseFloat(formData.latitude).toFixed(4)
-          : "",
-        longitude: formData.longitude
-          ? parseFloat(formData.longitude).toFixed(4)
-          : "",
+        latitude: coordinateForSave(formData.latitude),
+        longitude: coordinateForSave(formData.longitude),
         distance: String(formData.distance || "").trim(),
         bearing: String(formData.bearing || "").trim(),
         sunrise: String(formData.sunrise || "").trim(),
@@ -923,6 +937,14 @@
     updateSunTimes();
   }
 
+  // stationDataCallSign returns the callsign a set of station details belongs
+  // to. FCC list entries call it "station"; saved loggings call it "callSign".
+  function stationDataCallSign(data) {
+    return String(data?.station || data?.callSign || "")
+      .trim()
+      .toUpperCase();
+  }
+
   function handleCallsignSearch() {
     console.log("handlecallsignsearch");
     if (!formData.callSign || formData.callSign.trim() === "") {
@@ -961,7 +983,15 @@
 
       console.log(`Found FCC station: ${match.station} on ${match.khz} kHz`);
     } else {
-      clearCallsignData();
+      // Not in the FCC list: keep the callsign the operator entered. Only
+      // drop the station fields when they belong to a different callsign
+      // (for example after changing a matched call to an unlisted one).
+      if (
+        selectedStationData &&
+        stationDataCallSign(selectedStationData) !== callsignUpper
+      ) {
+        clearStationData();
+      }
     }
   }
 

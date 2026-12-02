@@ -14,6 +14,7 @@
   import { Events } from "@wailsio/runtime";
   import { applyTheme } from "./theme.js";
   import { setDistanceUnit } from "./units.js";
+  import { formatCityName } from "./city.js";
   import { timeZone, toUtc, toZone, nowInZone, setTimeZone, msToZone } from "./timezone.js";
   import FCCList from "./components/FCCList.svelte";
   import FreqList from "./components/FreqList.svelte";
@@ -579,10 +580,12 @@
       const upperCallSign = formData.callSign.toUpperCase().trim();
       const upperState = formData.state.toUpperCase().trim();
 
+      formData.city = formatCityName(formData.city);
+
       const submissionData = {
         callSign: upperCallSign,
         frequency: String(formData.frequency || ""),
-        city: String(formData.city || "").trim(),
+        city: formData.city,
         state: upperState,
         country: String(formData.country || "").trim(),
         dateHeard: formData.dateHeard,
@@ -1146,6 +1149,12 @@
 
   let searchTimeout;
 
+  // handleCityBlur applies the same title-casing rules as the FCC import once
+  // the operator leaves the city field.
+  function handleCityBlur() {
+    formData.city = formatCityName(formData.city);
+  }
+
   function handleCallsignInput(event) {
     const value = event.target.value;
     formData.callSign = value;
@@ -1320,6 +1329,7 @@
         {handleStateKeydown}
         {handleStateSelect}
         {handleCallsignInput}
+        {handleCityBlur}
         {handleFrequencyInput}
         {handleCoordinateInput}
         {handleCoordinateBlur}

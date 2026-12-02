@@ -17,6 +17,7 @@
   export let handleStateKeydown;
   export let handleStateSelect;
   export let handleCallsignInput;
+  export let handleCityBlur;
   export let handleFrequencyInput;
   export let handleCoordinateInput;
   export let handleCoordinateBlur;
@@ -325,6 +326,7 @@
             maxlength="50"
             class:field-valid={formData.city}
             class:field-empty={!formData.city}
+            on:blur={handleCityBlur}
           />
         </div>
 

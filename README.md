@@ -78,7 +78,8 @@ wails3 build PROD=true GOOS=windows  # Production cross-compile
    - date and time (UTC, auto-updating by default)
    - frequency (kHz)
    - callsign
-   - city, state/province, country
+   - city, state/province, country (city names use the same capitalization as
+     FCC data)
    - notes
    - latitude and longitude (editing these recalculates distance, bearing,
      sunrise, and sunset)

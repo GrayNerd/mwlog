@@ -1156,7 +1156,6 @@
   .app {
     padding: 10px;
     min-height: 100vh;
-    max-width: 1500px;
     margin: 0 auto;
     min-width: 1120px;
   }

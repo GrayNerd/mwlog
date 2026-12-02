@@ -14,7 +14,7 @@
   } from "../../bindings/mwlog/app.js";
   import { Window } from "@wailsio/runtime";
   import { onMount, tick } from "svelte";
-  import { applyTheme, THEME_DARK } from "../theme.js";
+  import { applyTheme, DEFAULT_THEME, THEME_OPTIONS } from "../theme.js";
 
   const DEFAULT_REMOTE_ADDRESS = "localhost:4532";
   const pollChoices = [250, 500, 1000, 2000, 5000];
@@ -47,7 +47,7 @@
     dtr: "",
     rts: "",
     pollIntervalMs: 2000,
-    theme: THEME_DARK,
+    theme: DEFAULT_THEME,
     location: { description: "", latitude: "", longitude: "" },
     propagation: { greylineWidth: 1 },
     equipment: { receiver: "", antenna: "" },
@@ -558,7 +558,7 @@
             <input
               id="latitude"
               type="text"
-              class="input-field"
+              class="input-field coordinate-field"
               bind:value={settings.location.latitude}
               placeholder="e.g., 45.4215"
             />
@@ -568,7 +568,7 @@
             <input
               id="longitude"
               type="text"
-              class="input-field"
+              class="input-field coordinate-field"
               bind:value={settings.location.longitude}
               placeholder="e.g., -75.6972"
             />
@@ -610,10 +610,10 @@
             <input
               id="greylineWidth"
               type="number"
-              class="input-field"
+              class="input-field single-digit-field"
               bind:value={settings.propagation.greylineWidth}
               min="1"
-              max="10"
+              max="9"
             />
           </div>
         </div>
@@ -625,8 +625,9 @@
           <div class="input-group">
             <label for="theme" class="input-label">Theme:</label>
             <select id="theme" class="input-field" bind:value={settings.theme}>
-              <option value="light">Light Mode</option>
-              <option value="dark">Dark Mode</option>
+              {#each THEME_OPTIONS as option (option.value)}
+                <option value={option.value}>{option.label}</option>
+              {/each}
             </select>
           </div>
           <p class="hint appearance-hint">
@@ -722,6 +723,9 @@
     flex: 1;
     overflow-y: auto;
     min-height: 0;
+    /* Room for the focus ring of the first field, which would otherwise be
+     * clipped by the scroll container. */
+    padding: 4px 2px 2px;
   }
 
   .tab-content {
@@ -762,6 +766,18 @@
   #baud-rate {
     flex: 0 0 auto;
     width: auto;
+  }
+
+  /* Coordinates only need room for a sign, three digits and a fraction. */
+  .input-field.coordinate-field {
+    flex: 0 0 auto;
+    width: 13ch;
+  }
+
+  /* The greyline width is a single digit. */
+  .input-field.single-digit-field {
+    flex: 0 0 auto;
+    width: 4.5ch;
   }
 
   .settings-group {

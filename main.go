@@ -53,22 +53,32 @@ func main() {
 		},
 	})
 
-	// Set the application menu (shown in the menu bar on macOS and as the
-	// window menu on Windows/Linux via UseApplicationMenu below).
+	// The application menu is rendered as a hamburger button in the native
+	// window header bar on Linux (GNOME style). Its items are wired to the
+	// app menu actions and keep their accelerators.
 	wailsApp.Menu.SetApplicationMenu(app.setupMenu())
 
 	// Create a new window with the necessary options.
 	mainWindow := wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:     "MW Log",
-		Width:     1200,
-		Height:    800,
-		MinWidth:  1200,
-		MinHeight: 768,
-		// Show the application menu in the window on Windows/Linux.
-		// On macOS the menu bar belongs to the application and this is ignored.
+		Title:            "MW Log",
+		Width:            1200,
+		Height:           800,
+		MinWidth:         1200,
+		MinHeight:        768,
+		BackgroundColour: application.NewRGB(27, 38, 54),
+		URL:              "/",
+		// Use the application menu in this window. On Linux, the primary-menu
+		// style puts it in the native header bar as a hamburger button.
 		UseApplicationMenu: true,
-		BackgroundColour:   application.NewRGB(27, 38, 54),
-		URL:                "/",
+		Linux: application.LinuxWindow{
+			MenuStyle: application.LinuxMenuStylePrimaryMenu,
+		},
+	})
+
+	// Wails packs the primary menu button at the trailing edge of the GTK
+	// header bar. Move it to the leading edge so it sits on the left.
+	mainWindow.OnWindowEvent(events.Common.WindowShow, func(_ *application.WindowEvent) {
+		movePrimaryMenuToStart(mainWindow)
 	})
 
 	// Closing the main window must take the auxiliary windows with it.

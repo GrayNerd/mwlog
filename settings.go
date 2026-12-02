@@ -38,7 +38,12 @@ const (
 // Theme values accepted by Settings.Theme.
 const (
 	ThemeLight = "light"
-	ThemeDark  = "dark"
+	// ThemeBlue is the original blue-tinted dark palette. Its persisted value
+	// stays "dark" so existing settings files keep their appearance; the
+	// Settings UI calls it "Blue Mode".
+	ThemeBlue = "dark"
+	// ThemeNeutral is the newer dark palette built from neutral greys only.
+	ThemeNeutral = "neutral"
 )
 
 // baudRateChoices are the serial speeds offered in the Radio tab.
@@ -83,9 +88,10 @@ type Settings struct {
 	// pollIntervalChoices, or 0 for "Never" (no polling at all).
 	PollIntervalMs int `json:"pollIntervalMs"`
 
-	// Theme is the window colour scheme: "dark" (the original dark palette)
-	// or "light". Both windows read it, and the main window switches live
-	// when a saved change emits themeChanged.
+	// Theme is the window colour scheme: "light", "dark" (the original
+	// blue-tinted palette, shown as "Blue Mode"), or "neutral" (the neutral
+	// grey dark palette). Both windows read it, and the main window switches
+	// live when a saved change emits themeChanged.
 	Theme string `json:"theme"`
 
 	// MW Log's own settings sections.
@@ -118,7 +124,7 @@ func defaultSettings() Settings {
 		RemoteAddress:  defaultRemoteAddress,
 		BaudRate:       defaultBaudRate,
 		PollIntervalMs: defaultPollIntervalMs,
-		Theme:          ThemeDark,
+		Theme:          ThemeBlue,
 		Location: LocationConfig{
 			// Empty coordinates mean "not set"; the logging features treat
 			// them accordingly.
@@ -172,8 +178,8 @@ func (s Settings) normalized() Settings {
 	if s.RadioAddress == "" {
 		s.RadioAddress = defaultRadioAddress
 	}
-	if s.Theme != ThemeLight && s.Theme != ThemeDark {
-		s.Theme = ThemeDark
+	if s.Theme != ThemeLight && s.Theme != ThemeBlue && s.Theme != ThemeNeutral {
+		s.Theme = ThemeBlue
 	}
 	s = normalizeRadio(s)
 	if s.Propagation.GreylineWidth <= 0 {
@@ -244,10 +250,15 @@ func validOrDefault(v string, allowed ...string) bool {
 // theme, so a window does not flash the wrong colour before the webview
 // paints.
 func themeBackground(theme string) application.RGBA {
-	if theme == ThemeLight {
+	switch theme {
+	case ThemeLight:
 		return application.NewRGB(244, 246, 249)
+	case ThemeNeutral:
+		return application.NewRGB(30, 30, 30)
+	default:
+		// ThemeBlue (and the dark default) use the blue-tinted background.
+		return application.NewRGB(26, 26, 46)
 	}
-	return application.NewRGB(26, 26, 46)
 }
 
 // applyThemeBackground repaints every open window's native background to

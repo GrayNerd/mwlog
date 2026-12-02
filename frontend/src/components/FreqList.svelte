@@ -300,19 +300,6 @@
     border: 1px solid var(--danger);
   }
 
-  .reconnection-info {
-    font-size: 0.4rem;
-    margin-top: 2px;
-    opacity: 0.8;
-    font-weight: normal;
-  }
-
-  .rig-address-control {
-    display: flex;
-    gap: 4px;
-    align-items: center;
-  }
-
   .unmuted-status {
     padding: 4px;
     font-size: 0.5rem;
@@ -354,22 +341,6 @@
   .rig-status.disabled:hover {
     background: #9e8a0c !important;
     border: 1px solid #388e3c !important;
-  }
-
-  .small-btn {
-    padding: 3px 6px;
-    font-size: 0.6rem;
-    height: 22px;
-    white-space: nowrap;
-  }
-
-  .reconnect-btn {
-    background: var(--warning);
-    color: #1a2e;
-  }
-
-  .reconnect-btn:hover {
-    background: var(--warning-dark);
   }
 
   .frequency-list {

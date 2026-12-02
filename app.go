@@ -106,7 +106,7 @@ type FCCStation struct {
 }
 
 // ShowSettingsDialog opens the settings window (or focuses it if already open).
-// It is hooked up to the File > Settings menu item and its CmdOrCtrl+s accelerator.
+// It is used by the app menu and its CmdOrCtrl+s accelerator.
 func (a *App) ShowSettingsDialog() {
 	// If the settings window is already open, just focus it
 	if w, exists := application.Get().Window.GetByName("settings"); exists {
@@ -519,7 +519,7 @@ func (a *App) Shutdown() {
 	application.Get().Quit()
 }
 
-// ImportFCCData is the wrapper function for the menu item
+// ImportFCCData is the wrapper function for the app menu item
 func (a *App) ImportFCCData() {
 	data, err := ImportFCC()
 	if err != nil {
@@ -613,34 +613,32 @@ func (a *App) GetFCCDataPath() (string, error) {
 	return appDataPath("FCCData.json")
 }
 
+// setupMenu builds the application menu. Linux shows it as a hamburger button
+// in the window's native header bar; the items are kept flat so the menu works
+// the same way in a primary-menu popover.
 func (a *App) setupMenu() *application.Menu {
 	appMenu := application.NewMenu()
 
-	// File menu
-	fileMenu := appMenu.AddSubmenu("File")
-	fileMenu.Add("Import FCC Data").
+	appMenu.Add("Import FCC Data").
 		SetAccelerator("CmdOrCtrl+i").
 		OnClick(func(ctx *application.Context) {
 			go a.ImportFCCData()
 		})
-	fileMenu.Add("Settings").
+	appMenu.Add("Settings").
 		SetAccelerator("CmdOrCtrl+s").
 		OnClick(func(ctx *application.Context) {
 			a.ShowSettingsDialog()
 		})
-	fileMenu.AddSeparator()
-	fileMenu.Add("Exit").
-		SetAccelerator("CmdOrCtrl+q").
-		OnClick(func(ctx *application.Context) {
-			a.Shutdown()
-		})
-
-	// View menu
-	viewMenu := appMenu.AddSubmenu("View")
-	viewMenu.Add("Refresh").
+	appMenu.Add("Refresh").
 		SetAccelerator("CmdOrCtrl+r").
 		OnClick(func(ctx *application.Context) {
 			application.Get().Event.Emit("refresh")
+		})
+	appMenu.AddSeparator()
+	appMenu.Add("Exit").
+		SetAccelerator("CmdOrCtrl+q").
+		OnClick(func(ctx *application.Context) {
+			a.Shutdown()
 		})
 
 	return appMenu

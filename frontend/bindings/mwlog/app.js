@@ -160,7 +160,7 @@ export function GetSettings() {
 }
 
 /**
- * ImportFCCData is the wrapper function for the menu item
+ * ImportFCCData is the wrapper function for the app menu item
  * @returns {$CancellablePromise<void>}
  */
 export function ImportFCCData() {
@@ -220,7 +220,7 @@ export function SetFrequency(frequencykHz) {
 
 /**
  * ShowSettingsDialog opens the settings window (or focuses it if already open).
- * It is hooked up to the File > Settings menu item and its CmdOrCtrl+s accelerator.
+ * It is used by the app menu and its CmdOrCtrl+s accelerator.
  * @returns {$CancellablePromise<void>}
  */
 export function ShowSettingsDialog() {

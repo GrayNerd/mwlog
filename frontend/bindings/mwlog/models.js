@@ -105,7 +105,7 @@
  * @property {string} dtr - "" (blank) | "High" | "Low"
  * @property {string} rts - "" (blank) | "High" | "Low"
  * @property {number} pollIntervalMs - PollIntervalMs is how often the rig frequency is read: one of pollIntervalChoices, or 0 for "Never" (no polling at all).
- * @property {string} theme - Theme is the window colour scheme: "dark" (the original dark palette) or "light". Both windows read it, and the main window switches live when a saved change emits themeChanged.
+ * @property {string} theme - Theme is the window colour scheme: "light", "dark" (the original blue-tinted palette, shown as "Blue Mode"), or "neutral" (the neutral grey dark palette). Both windows read it, and the main window switches live when a saved change emits themeChanged.
  * @property {LocationConfig} location - MW Log's own settings sections.
  * @property {PropagationConfig} propagation
  * @property {EquipmentConfig} equipment

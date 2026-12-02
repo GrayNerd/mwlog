@@ -1,7 +1,8 @@
-/* Shared colour palette for every window. The dark values are the default
- * (declared on :root); html.theme-light overrides them when the user picks
- * the light theme in Settings > Appearance. Components reference these
- * variables instead of hard-coded colours so both windows switch together. */
+/* Shared colour palette for every window. The blue-tinted dark values are the
+ * default (declared on :root and used by "Blue Mode"); html.theme-neutral is
+ * the neutral-grey dark palette and html.theme-light is the light palette.
+ * Components reference these variables instead of hard-coded colours so both
+ * windows switch together. */
 
 :root {
   color-scheme: dark;
@@ -23,14 +24,31 @@
 
   --danger: #f44336;
   --danger-dark: #da190b;
-  --danger-fg: #fcc;
 
   --success: #4caf50;
   --success-dark: #45a049;
   --success-fg: #a5d6a7;
+}
 
-  --warning: #ff9800;
-  --warning-dark: #f57c00;
+/* Dark Mode: neutral greys only, with no blue (or other hue) tint in the
+ * window chrome. Semantic colours (save/error/warning) are unchanged. */
+html.theme-neutral {
+  color-scheme: dark;
+
+  --bg: #1e1e1e;
+  --bg-alt: #262626;
+  --bg-panel: #303030;
+  --bg-header: #3a3a3a;
+  --bg-hover: #383838;
+
+  --fg: #e8e8e8;
+  --fg-dim: #a8a8a8;
+  --fg-muted: #c8c8c8;
+
+  --accent: #e8e8e8;
+  --accent-strong: #c4c4c4;
+  --border: #4a4a4a;
+  --border-strong: #6f6f6f;
 }
 
 html.theme-light {
@@ -53,12 +71,8 @@ html.theme-light {
 
   --danger: #c0392b;
   --danger-dark: #a93226;
-  --danger-fg: #5c1a15;
 
   --success: #2e7d32;
   --success-dark: #256428;
   --success-fg: #1b5e20;
-
-  --warning: #b26a00;
-  --warning-dark: #8f5500;
 }

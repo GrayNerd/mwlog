@@ -1,5 +1,5 @@
 <script>
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { GetAllLoggings } from "../../bindings/mwlog/app.js";
   import { TabulatorFull as Tabulator } from "tabulator-tables";
   import { distanceUnit, formatDistance, formatCoordinate, formatBearing } from "../units.js";
@@ -15,6 +15,8 @@
   let table;
   let loading = false;
   let error = null;
+  let pendingDelete = null;
+  let cancelDeleteButton;
 
   // Re-render formatted cells when the display unit or time zone changes.
   $: if (localTableInitialized && table && $distanceUnit && $timeZone) {
@@ -100,9 +102,7 @@
             }
 
             if (e.target.classList?.contains("delete-btn")) {
-              if (confirm("Delete this logging?")) {
-                dispatch("deleteLogging", { id: data.id });
-              }
+              requestDelete(data.id, data);
             } else if (e.target.classList?.contains("edit-btn")) {
               dispatch("editLogging", data);
             }
@@ -334,7 +334,7 @@
               ) {
                 e.stopImmediatePropagation();
                 const id = parseInt(e.target.getAttribute("data-id"));
-                dispatch("deleteLogging", { id });
+                requestDelete(id, data);
               } else if (
                 e.target instanceof HTMLElement &&
                 e.target.classList.contains("edit-btn")
@@ -541,6 +541,39 @@
   import { createEventDispatcher } from "svelte";
   const dispatch = createEventDispatcher();
 
+  function describeLogging(data) {
+    const parts = [];
+    if (data?.callSign) parts.push(String(data.callSign).toUpperCase());
+    if (data?.frequency) parts.push(`${data.frequency} kHz`);
+    if (data?.dateHeard) parts.push(data.dateHeard);
+    if (data?.timeHeard) parts.push(data.timeHeard);
+    return parts.join(" · ");
+  }
+
+  async function requestDelete(id, data) {
+    if (id === null || id === undefined || Number.isNaN(id)) return;
+    pendingDelete = { id, detail: describeLogging(data) };
+    await tick();
+    cancelDeleteButton?.focus();
+  }
+
+  function cancelDelete() {
+    pendingDelete = null;
+  }
+
+  function confirmDelete() {
+    if (!pendingDelete) return;
+    dispatch("deleteLogging", { id: pendingDelete.id });
+    pendingDelete = null;
+  }
+
+  function handleDeleteKeydown(event) {
+    if (pendingDelete && event.key === "Escape") {
+      event.preventDefault();
+      cancelDelete();
+    }
+  }
+
   onMount(async () => {
     initTable();
 
@@ -550,6 +583,8 @@
     }, 200);
   });
 </script>
+
+<svelte:window on:keydown={handleDeleteKeydown} />
 
 <div class="logging-list">
   <div class="table-header">
@@ -576,6 +611,37 @@
     {/if}
   </div>
 </div>
+
+{#if pendingDelete}
+  <div class="dialog-backdrop">
+    <div
+      class="dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="delete-dialog-title"
+      aria-describedby="delete-dialog-detail"
+    >
+      <h2 id="delete-dialog-title">Delete logging?</h2>
+      <p id="delete-dialog-detail" class="dialog-detail">
+        {pendingDelete.detail || "This logging will be removed."}
+      </p>
+      <p class="dialog-warning">This cannot be undone.</p>
+      <div class="dialog-buttons">
+        <button
+          type="button"
+          class="dialog-cancel"
+          bind:this={cancelDeleteButton}
+          on:click={cancelDelete}
+        >
+          Cancel
+        </button>
+        <button type="button" class="dialog-delete" on:click={confirmDelete}>
+          Delete
+        </button>
+      </div>
+    </div>
+  </div>
+{/if}
 
 <style>
   .logging-list {
@@ -741,5 +807,84 @@
   /* Remove extra padding from action column cells */
   :global(.tabulator-cell[title="Actions"]) {
     padding: 2px 4px !important;
+  }
+
+  /* In-app delete confirmation, matching the Settings dialog styling. */
+  .dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.55);
+  }
+
+  .dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 340px;
+    max-width: 90vw;
+    padding: 16px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+
+  .dialog h2 {
+    margin: 0;
+    font-size: 13pt;
+    color: var(--accent);
+  }
+
+  .dialog p {
+    margin: 0;
+  }
+
+  .dialog-detail {
+    color: var(--fg-muted);
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+  }
+
+  .dialog-warning {
+    color: var(--danger);
+    font-size: 0.85rem;
+  }
+
+  .dialog-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .dialog-buttons button {
+    padding: 8px 16px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    cursor: pointer;
+    color: var(--fg);
+    font-weight: bold;
+  }
+
+  .dialog-cancel {
+    background: var(--bg-hover);
+    border-color: var(--border-strong) !important;
+  }
+
+  .dialog-cancel:hover {
+    background: var(--bg-header);
+  }
+
+  .dialog-delete {
+    background: var(--danger);
+    color: white;
+  }
+
+  .dialog-delete:hover {
+    background: var(--danger-dark);
   }
 </style>

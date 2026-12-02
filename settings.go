@@ -524,6 +524,11 @@ func (a *App) SaveSettings(s Settings) error {
 		// Tell the open main window to switch time zones immediately.
 		emitEvent("timeZoneChanged", s.TimeZone)
 	}
+	if previous.Location != s.Location {
+		// Keep the main window's shack coordinates current for distance and
+		// bearing calculations.
+		emitEvent("locationChanged", s.Location)
+	}
 
 	return nil
 }

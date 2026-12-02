@@ -22,6 +22,11 @@ export const DistanceUnitChanged = "distanceUnitChanged";
 export const FrequencyUpdate = "frequencyUpdate";
 
 /**
+ * Name of the custom event "locationChanged".
+ */
+export const LocationChanged = "locationChanged";
+
+/**
  * Name of the custom event "modeUpdate".
  */
 export const ModeUpdate = "modeUpdate";

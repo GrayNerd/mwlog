@@ -18,6 +18,7 @@
   export let handleStateSelect;
   export let handleCallsignInput;
   export let handleFrequencyInput;
+  export let handleCoordinateInput;
   export let resetForm;
   export let handleClearForm;
   export let handleSubmit;
@@ -382,6 +383,8 @@
                 placeholder="0.0000"
                 title="Decimal degrees"
                 bind:value={formData.latitude}
+                on:input={(event) =>
+                  handleCoordinateInput("latitude", event.target.value)}
               />
             </div>
             <div class="location-pair coordinate-pair">
@@ -397,6 +400,8 @@
                 placeholder="0.0000"
                 title="Decimal degrees"
                 bind:value={formData.longitude}
+                on:input={(event) =>
+                  handleCoordinateInput("longitude", event.target.value)}
               />
             </div>
           </div>

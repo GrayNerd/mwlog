@@ -15,7 +15,7 @@ MW band listening activities.
 - **FCC database integration** — import and search the FCC MW station database,
   filtered by frequency.
 - **Location information** — automatic distance, bearing, sunrise and sunset
-  for logged stations.
+  for logged stations. Editing the latitude or longitude recalculates all four.
 - **Saved shack details** — manage locations (with coordinates), receivers, and
   antennas as comboboxes, adding new entries through a small dialog.
 - **Display preferences** — distances shown in kilometres or miles as whole
@@ -80,6 +80,8 @@ wails3 build PROD=true GOOS=windows  # Production cross-compile
    - callsign
    - city, state/province, country
    - notes
+   - latitude and longitude (editing these recalculates distance, bearing,
+     sunrise, and sunset)
 5. **Browse FCC stations** — pick a frequency in the left panel to list
    matching stations, and click **Log** to pre-fill the form.
 6. **Review logs** — every logged contact appears in the main table.

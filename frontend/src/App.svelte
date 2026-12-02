@@ -7,6 +7,7 @@
     UpdateLogging,
     DeleteLogging,
     GetCurrentDateTime,
+    GetSettings,
     LoadFCCList,
     ImportFCCData,
   } from "../bindings/mwlog/app.js";
@@ -34,6 +35,11 @@
   let unsubscribeTheme = null;
   let unsubscribeDistanceUnit = null;
   let unsubscribeTimeZone = null;
+  let unsubscribeLocation = null;
+
+  // The shack coordinates come from Settings and are the reference point for
+  // distance and bearing when the station coordinates are edited by hand.
+  let homeLocation = { latitude: "", longitude: "" };
 
   let formData = {
     id: null,
@@ -377,6 +383,13 @@
       }
     });
 
+    unsubscribeLocation = Events.On("locationChanged", (event) => {
+      homeLocation = {
+        latitude: event.data?.latitude ?? "",
+        longitude: event.data?.longitude ?? "",
+      };
+    });
+
     const backendConnected = await testBackendConnection();
 
     if (!backendConnected) {
@@ -384,6 +397,8 @@
         "Backend connection failed. Please make sure the application is properly running.";
       return;
     }
+
+    await loadHomeLocation();
 
     console.log("🚀 Starting application initialization...");
 
@@ -424,6 +439,10 @@
     if (unsubscribeTimeZone) {
       unsubscribeTimeZone();
       unsubscribeTimeZone = null;
+    }
+    if (unsubscribeLocation) {
+      unsubscribeLocation();
+      unsubscribeLocation = null;
     }
   });
 
@@ -716,8 +735,9 @@
     selectedFrequency = data.frequency;
 
     // Recompute sunrise/sunset from the stored coordinates so they are shown
-    // in the currently selected zone (the reactive statement does the work).
+    // in the currently selected zone.
     selectedStationData = data;
+    updateSunTimes();
 
     document
       .querySelector(".form-container")
@@ -817,25 +837,131 @@
     console.log("✅ Form reset to add mode");
   }
 
+  // parseCoordinate accepts a decimal degree string from an input and returns
+  // null unless it is a finite number within the axis limit. Empty fields are
+  // treated as "not set" rather than as zero.
+  function parseCoordinate(value, limit) {
+    const trimmed = String(value ?? "").trim();
+    if (trimmed === "") return null;
+    const number = Number(trimmed);
+    if (!Number.isFinite(number) || Math.abs(number) > limit) return null;
+    return number;
+  }
+
+  function stationCoordinates() {
+    const lat = parseCoordinate(formData.latitude, 90);
+    const lon = parseCoordinate(formData.longitude, 180);
+    return lat === null || lon === null ? null : { lat, lon };
+  }
+
+  // The distance and bearing maths mirror importFCC.go so a coordinate edited
+  // in the form matches the values produced when FCC data is imported.
+  function calculateDistanceKm(lat1, lon1, lat2, lon2) {
+    const radius = 6371;
+    const toRad = (degrees) => (degrees * Math.PI) / 180;
+
+    const lat1Rad = toRad(lat1);
+    const lon1Rad = toRad(lon1);
+    const lat2Rad = toRad(lat2);
+    const lon2Rad = toRad(lon2);
+
+    const dLat = lat2Rad - lat1Rad;
+    const dLon = lon2Rad - lon1Rad;
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1Rad) *
+        Math.cos(lat2Rad) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
+
+    return radius * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+  }
+
+  function calculateBearingDeg(lat1, lon1, lat2, lon2) {
+    const toRad = (degrees) => (degrees * Math.PI) / 180;
+    const lat1Rad = toRad(lat1);
+    const lon1Rad = toRad(lon1);
+    const lat2Rad = toRad(lat2);
+    const lon2Rad = toRad(lon2);
+
+    const y = Math.sin(lon2Rad - lon1Rad) * Math.cos(lat2Rad);
+    const x =
+      Math.cos(lat1Rad) * Math.sin(lat2Rad) -
+      Math.sin(lat1Rad) * Math.cos(lat2Rad) * Math.cos(lon2Rad - lon1Rad);
+
+    const bearing = (Math.atan2(y, x) * 180) / Math.PI;
+    return (bearing + 360) % 360;
+  }
+
+  function roundTo(value, precision) {
+    const ratio = 10 ** precision;
+    return Math.round(value * ratio) / ratio;
+  }
+
+  // updateStationGeometry recalculates the distance and bearing from the
+  // shack coordinates and refreshes sunrise/sunset. It runs only when the
+  // operator edits the coordinates, so opening an existing logging keeps its
+  // stored distance and bearing until they are actually changed.
+  function updateStationGeometry() {
+    const coordinates = stationCoordinates();
+    const homeLat = parseCoordinate(homeLocation.latitude, 90);
+    const homeLon = parseCoordinate(homeLocation.longitude, 180);
+
+    if (!coordinates || homeLat === null || homeLon === null) {
+      formData.distance = "";
+      formData.bearing = "";
+    } else {
+      formData.distance = String(
+        roundTo(
+          calculateDistanceKm(homeLat, homeLon, coordinates.lat, coordinates.lon),
+          2
+        )
+      );
+      formData.bearing = String(
+        roundTo(
+          calculateBearingDeg(homeLat, homeLon, coordinates.lat, coordinates.lon),
+          1
+        )
+      );
+    }
+
+    updateSunTimes();
+  }
+
+  function handleCoordinateInput(field, value) {
+    if (field === "latitude" || field === "longitude") {
+      formData[field] = value;
+    }
+    updateStationGeometry();
+  }
+
+  async function loadHomeLocation() {
+    try {
+      const settings = await GetSettings();
+      homeLocation = {
+        latitude: settings?.location?.latitude ?? "",
+        longitude: settings?.location?.longitude ?? "",
+      };
+    } catch (err) {
+      console.error("Could not load the shack location:", err);
+    }
+  }
+
   function calculateSunrise() {
     console.log("=== SUNRISE CALCULATION with SunCalc ===");
 
-    if (!selectedStationData) {
-      console.log("❌ No selectedStationData");
-      return "N/A";
-    }
+    const coordinates = stationCoordinates();
     if (!formData.date) {
       console.log("❌ No date");
       return "N/A";
     }
-    if (!selectedStationData.latitude || !selectedStationData.longitude) {
+    if (!coordinates) {
       console.log("❌ Missing lat/lon");
       return "N/A";
     }
 
     try {
-      const lat = parseFloat(selectedStationData.latitude);
-      const lon = parseFloat(selectedStationData.longitude);
+      const { lat, lon } = coordinates;
 
       console.log("✅ Calculating sunrise with SunCalc:", {
         date: formData.date,
@@ -863,22 +989,18 @@
   function calculateSunset() {
     console.log("=== SUNSET CALCULATION with SunCalc ===");
 
-    if (!selectedStationData) {
-      console.log("❌ No selectedStationData");
-      return "N/A";
-    }
+    const coordinates = stationCoordinates();
     if (!formData.date) {
       console.log("❌ No date");
       return "N/A";
     }
-    if (!selectedStationData.latitude || !selectedStationData.longitude) {
+    if (!coordinates) {
       console.log("❌ Missing lat/lon");
       return "N/A";
     }
 
     try {
-      const lat = parseFloat(selectedStationData.latitude);
-      const lon = parseFloat(selectedStationData.longitude);
+      const { lat, lon } = coordinates;
 
       console.log("✅ Calculating sunset with SunCalc:", {
         date: formData.date,
@@ -904,7 +1026,7 @@
   }
 
   function updateSunTimes() {
-    if (!selectedStationData || !formData.date) {
+    if (!stationCoordinates() || !formData.date) {
       sunriseTime = "N/A";
       sunsetTime = "N/A";
       formData.sunrise = "";
@@ -932,8 +1054,10 @@
     }
   }
 
-  // Reactive statement to update sun times when station data, date, or zone changes
-  $: if (selectedStationData && formData.date && $timeZone) {
+  // Sun times follow the station coordinates, date, and display zone. The
+  // distance/bearing fields are recalculated separately on a coordinate edit
+  // so an unchanged logging keeps its stored values.
+  $: if (formData.date && $timeZone) {
     updateSunTimes();
   }
 
@@ -1177,6 +1301,7 @@
         {handleStateSelect}
         {handleCallsignInput}
         {handleFrequencyInput}
+        {handleCoordinateInput}
         {resetForm}
         {handleClearForm}
         {handleSubmit}

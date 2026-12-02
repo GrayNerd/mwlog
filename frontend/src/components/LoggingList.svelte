@@ -211,6 +211,15 @@
             hozAlign: "left",
           },
           {
+            title: "Power",
+            field: "power",
+            width: 70,
+            minWidth: 70,
+            maxWidth: 70,
+            headerHozAlign: "center",
+            hozAlign: "right",
+          },
+          {
             title: "Latitude",
             field: "latitude",
             width: 100,

@@ -49,6 +49,7 @@
     city: "",
     state: "",
     country: "",
+    power: "",
     dateHeard: "",
     timeHeard: "",
     date: "",
@@ -214,6 +215,7 @@
     formData.city = "";
     formData.state = "";
     formData.country = "";
+    formData.power = "";
     formData.latitude = "";
     formData.longitude = "";
     formData.distance = "";
@@ -243,6 +245,7 @@
       city: "",
       state: "",
       country: "",
+      power: "",
       dateHeard: "",
       timeHeard: "",
       date: "",
@@ -309,6 +312,7 @@
       city: "",
       state: "",
       country: "",
+      power: "",
       dateHeard: "",
       timeHeard: "",
       date: "",
@@ -455,6 +459,44 @@
     }
   }
 
+  // clockMinutes turns an HHMM wall-clock string into minutes since midnight.
+  function clockMinutes(value) {
+    const text = String(value ?? "").trim();
+    if (!/^\d{4}$/.test(text)) return null;
+    const hours = Number(text.slice(0, 2));
+    const minutes = Number(text.slice(2, 4));
+    if (hours > 23 || minutes > 59) return null;
+    return hours * 60 + minutes;
+  }
+
+  // updatePower fills the Power field from the selected FCC station: day
+  // power between sunrise and sunset, night power otherwise. A saved logging
+  // has no day/night pair, so opening it for editing keeps its stored value.
+  function updatePower() {
+    const station = selectedStationData;
+    if (!station) {
+      formData.power = "";
+      return;
+    }
+    if (!("dayPower" in station) && !("nightPower" in station)) {
+      return;
+    }
+
+    const time = clockMinutes(formData.time);
+    const sunrise = clockMinutes(formData.sunrise);
+    const sunset = clockMinutes(formData.sunset);
+    const daytime =
+      time !== null &&
+      sunrise !== null &&
+      sunset !== null &&
+      time >= sunrise &&
+      time <= sunset;
+
+    formData.power = String(
+      (daytime ? station.dayPower : station.nightPower) ?? ""
+    ).trim();
+  }
+
   function updateDateTimeFields() {
     if (formData.date && formData.time && /^\d{4}$/.test(formData.time)) {
       const hours = parseInt(formData.time.substring(0, 2));
@@ -466,11 +508,13 @@
         const utc = toUtc(formData.date, formData.time, $timeZone);
         formData.dateHeard = utc.date;
         formData.timeHeard = utc.time;
+        updatePower();
         return;
       }
     }
     formData.dateHeard = "";
     formData.timeHeard = "";
+    updatePower();
   }
 
   function validateForm() {
@@ -588,6 +632,7 @@
         city: formData.city,
         state: upperState,
         country: String(formData.country || "").trim(),
+        power: String(formData.power || "").trim(),
         dateHeard: formData.dateHeard,
         timeHeard: formData.timeHeard,
         notes: String(formData.notes || "").trim(),
@@ -610,6 +655,7 @@
           submissionData.city,
           submissionData.state,
           submissionData.country,
+          submissionData.power,
           submissionData.dateHeard,
           submissionData.timeHeard,
           submissionData.notes,
@@ -627,6 +673,7 @@
           submissionData.city,
           submissionData.state,
           submissionData.country,
+          submissionData.power,
           submissionData.dateHeard,
           submissionData.timeHeard,
           submissionData.notes,
@@ -675,6 +722,7 @@
     formData.city = "";
     formData.state = "";
     formData.country = "";
+    formData.power = "";
     formData.notes = "";
     formData.latitude = "";
     formData.longitude = "";
@@ -728,6 +776,7 @@
     formData.city = data.city || "";
     formData.state = data.state || "";
     formData.country = data.country || "";
+    formData.power = data.power || "";
     formData.notes = data.notes || "";
     formData.latitude = coordinateForForm(data.latitude);
     formData.longitude = coordinateForForm(data.longitude);
@@ -822,6 +871,7 @@
     formData.city = "";
     formData.state = "";
     formData.country = "";
+    formData.power = "";
     formData.notes = "";
     formData.latitude = "";
     formData.longitude = "";
@@ -1050,6 +1100,7 @@
       sunsetTime = "N/A";
       formData.sunrise = "";
       formData.sunset = "";
+      updatePower();
       return;
     }
 
@@ -1071,6 +1122,8 @@
       formData.sunrise = "";
       formData.sunset = "";
     }
+
+    updatePower();
   }
 
   // Sun times follow the station coordinates, date, and display zone. The

@@ -284,7 +284,7 @@
         </div>
 
         <div class="input-group compact freq-group">
-          <label for="frequency">Frequency</label>
+          <label for="frequency">Freq</label>
           <input
             on:wheel={(e) => e.preventDefault()}
             on:input={(e) => (formData.frequency = e.target.value)}
@@ -367,6 +367,20 @@
             maxlength="50"
             class:field-valid={formData.country}
             class:field-empty={!formData.country}
+          />
+        </div>
+
+        <div class="input-group compact power-group">
+          <label for="power">Power</label>
+          <input
+            id="power"
+            type="text"
+            bind:value={formData.power}
+            maxlength="20"
+            readonly
+            title="Automatic day or night power from the FCC list"
+            class:field-valid={formData.power}
+            class:field-empty={!formData.power}
           />
         </div>
 
@@ -554,7 +568,6 @@
   .date-time-group {
     position: relative;
     margin-left: 40px;
-    margin-right: 30px;
   }
 
   .clock-container {
@@ -626,12 +639,10 @@
   /* Tighter input field widths */
   .time-group {
     margin-left: 40px;
-    margin-right: 30px;
   }
 
   .freq-group {
     margin-left: 40px;
-    margin-right: 30px;
   }
 
   .callsign-group {
@@ -709,11 +720,12 @@
 
   .form-row.compact-line {
     grid-template-columns:
-      140px 80px 80px
+      110px 50px 50px
       minmax(0, 1fr)
       minmax(0, 1fr)
       70px
       minmax(0, 1fr)
+      60px
       313px;
     gap: 10px;
     margin-bottom: 10px;
@@ -968,7 +980,8 @@
     #callSign,
     #city,
     #state,
-    #country {
+    #country,
+    #power {
       width: 100%;
     }
   }

@@ -61,6 +61,7 @@
  * @property {string} city
  * @property {string} state
  * @property {string} country
+ * @property {string} power
  * @property {string} dateHeard
  * @property {string} timeHeard
  * @property {string} notes

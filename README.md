@@ -80,6 +80,8 @@ wails3 build PROD=true GOOS=windows  # Production cross-compile
    - callsign
    - city, state/province, country (city names use the same capitalization as
      FCC data)
+   - power (day or night power filled from the selected FCC station based on
+     the logging time)
    - notes
    - latitude and longitude (editing these recalculates distance, bearing,
      sunrise, and sunset)

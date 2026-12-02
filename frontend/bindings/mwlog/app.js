@@ -21,6 +21,7 @@ import * as $models from "./models.js";
  * @param {string} city
  * @param {string} state
  * @param {string} country
+ * @param {string} power
  * @param {string} dateHeard
  * @param {string} timeHeard
  * @param {string} notes
@@ -32,8 +33,8 @@ import * as $models from "./models.js";
  * @param {string} sunset
  * @returns {$CancellablePromise<void>}
  */
-export function AddLogging(callSign, frequency, city, state, country, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset) {
-    return $Call.ByID(2423601037, callSign, frequency, city, state, country, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset);
+export function AddLogging(callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset) {
+    return $Call.ByID(2423601037, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset);
 }
 
 /**
@@ -261,6 +262,7 @@ export function UpdateConfig(address) {
  * @param {string} city
  * @param {string} state
  * @param {string} country
+ * @param {string} power
  * @param {string} dateHeard
  * @param {string} timeHeard
  * @param {string} notes
@@ -272,6 +274,6 @@ export function UpdateConfig(address) {
  * @param {string} sunset
  * @returns {$CancellablePromise<void>}
  */
-export function UpdateLogging(id, callSign, frequency, city, state, country, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset) {
-    return $Call.ByID(3445895805, id, callSign, frequency, city, state, country, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset);
+export function UpdateLogging(id, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset) {
+    return $Call.ByID(3445895805, id, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset);
 }

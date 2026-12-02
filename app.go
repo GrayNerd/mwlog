@@ -67,6 +67,7 @@ type Logging struct {
 	City      string `json:"city"`
 	State     string `json:"state"`
 	Country   string `json:"country"`
+	Power     string `json:"power"`
 	DateHeard string `json:"dateHeard"`
 	TimeHeard string `json:"timeHeard"`
 	Notes     string `json:"notes"`
@@ -224,6 +225,7 @@ func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOpt
 		city TEXT,
 		state TEXT,
 		country TEXT,
+		power TEXT,
 		date_heard TEXT NOT NULL,
 		time_heard TEXT NOT NULL,
 		notes TEXT,
@@ -273,7 +275,7 @@ func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOpt
 // updateDatabaseSchema updates the database schema to add new columns if they don't exist
 func (a *App) updateDatabaseSchema() error {
 	// List of columns to add if they don't exist
-	columnsToAdd := []string{}
+	columnsToAdd := []string{"power"}
 
 	for _, column := range columnsToAdd {
 		// Check if column exists
@@ -358,7 +360,7 @@ func (a *App) GetAllLoggings() ([]Logging, error) {
 		return []Logging{}, nil
 	}
 
-	query := `SELECT id, call_sign, frequency, city, state, country, date_heard, time_heard, notes, latitude, longitude, distance, bearing, sunrise, sunset
+	query := `SELECT id, call_sign, frequency, city, state, country, power, date_heard, time_heard, notes, latitude, longitude, distance, bearing, sunrise, sunset
               FROM loggings 
               ORDER BY date_heard DESC, time_heard DESC`
 	rows, err := a.db.Query(query)
@@ -372,7 +374,7 @@ func (a *App) GetAllLoggings() ([]Logging, error) {
 		var l Logging
 		// Use sql.NullString for fields that might be NULL
 		var (
-			city, state, country, notes                             sql.NullString
+			city, state, country, power, notes                      sql.NullString
 			latitude, longitude, distance, bearing, sunrise, sunset sql.NullString
 		)
 
@@ -383,6 +385,7 @@ func (a *App) GetAllLoggings() ([]Logging, error) {
 			&city,
 			&state,
 			&country,
+			&power,
 			&l.DateHeard,
 			&l.TimeHeard,
 			&notes,
@@ -401,6 +404,7 @@ func (a *App) GetAllLoggings() ([]Logging, error) {
 		l.City = city.String
 		l.State = state.String
 		l.Country = country.String
+		l.Power = power.String
 		l.Notes = notes.String
 		l.Latitude = latitude.String
 		l.Longitude = longitude.String
@@ -419,7 +423,7 @@ func (a *App) GetAllLoggings() ([]Logging, error) {
 	return loggings, nil
 }
 
-func (a *App) AddLogging(callSign, frequency, city, state, country, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset string) error {
+func (a *App) AddLogging(callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset string) error {
 	callSign = strings.ToUpper(strings.TrimSpace(callSign))
 
 	tableExists, err := a.tableExists()
@@ -431,16 +435,16 @@ func (a *App) AddLogging(callSign, frequency, city, state, country, dateHeard, t
 		return fmt.Errorf("loggings table does not exist")
 	}
 
-	query := `INSERT INTO loggings (call_sign, frequency, city, state, country, date_heard, time_heard, notes, latitude, longitude, distance, bearing, sunrise, sunset) 
-	          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-	_, err = a.db.Exec(query, callSign, frequency, city, state, country, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset)
+	query := `INSERT INTO loggings (call_sign, frequency, city, state, country, power, date_heard, time_heard, notes, latitude, longitude, distance, bearing, sunrise, sunset)
+	          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	_, err = a.db.Exec(query, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset)
 	if err != nil {
 		return fmt.Errorf("failed to insert logging: %v", err)
 	}
 	return nil
 }
 
-func (a *App) UpdateLogging(id int, callSign, frequency, city, state, country, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset string) error {
+func (a *App) UpdateLogging(id int, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset string) error {
 	callSign = strings.ToUpper(strings.TrimSpace(callSign))
 
 	tableExists, err := a.tableExists()
@@ -453,10 +457,10 @@ func (a *App) UpdateLogging(id int, callSign, frequency, city, state, country, d
 	}
 
 	query := `UPDATE loggings 
-	          SET call_sign=?, frequency=?, city=?, state=?, country=?, date_heard=?,
+	          SET call_sign=?, frequency=?, city=?, state=?, country=?, power=?, date_heard=?,
 			      time_heard=?, notes=?, latitude=?, longitude=?, distance=?, bearing=?, sunrise=?, sunset=?
 	          WHERE id=?`
-	result, err := a.db.Exec(query, callSign, frequency, city, state, country, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, id)
+	result, err := a.db.Exec(query, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, id)
 	if err != nil {
 		return fmt.Errorf("failed to update logging: %v", err)
 	}

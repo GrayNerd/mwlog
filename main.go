@@ -24,6 +24,7 @@ func init() {
 	application.RegisterEvent[bool]("connectionStatus")
 	application.RegisterEvent[bool]("radioRestarted")
 	application.RegisterEvent[string]("themeChanged")
+	application.RegisterEvent[string]("distanceUnitChanged")
 }
 
 // main function serves as the application's entry point. It initializes the

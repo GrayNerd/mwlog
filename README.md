@@ -1,194 +1,263 @@
 # MW Log
 
-MW Log is a desktop application for logging medium wave (MW) radio contacts, built with Go and Svelte using the Wails framework. It provides an intuitive interface for amateur radio operators and radio enthusiasts to track their MW band listening activities.
+MW Log is a desktop application for logging medium wave (MW) radio contacts.
+It is built with **Go** and **Svelte** using **Wails v3**, and provides a fast,
+themeable interface for amateur radio operators and DX listeners to track their
+MW band listening activities.
 
 ## Features
 
-- **Real-time Radio Control**: Connect to radio equipment via Hamlib/rigctld for frequency control and monitoring
-- **MW Frequency Logging**: Log contacts on the medium wave band (530-1700 kHz)
-- **FCC Database Integration**: Import and search FCC station database for MW stations
-- **Location Information**: Automatic calculation of distance, bearing, sunrise, and sunset times for logged stations
-- **Automatic Timestamps**: UTC date and time logging with optional auto-update
-- **Filtering**: Filter log entries by callsign or frequency
-- **Settings Management**: Configure radio control, location, propagation, and equipment settings
-- **Data Persistence**: SQLite database for storing log entries locally
+- **Real-time radio control** — connect to radios through Hamlib's `rigctld`,
+  poll the current frequency/mode, and tune from the app.
+- **MW frequency logging** — log contacts across the medium wave band
+  (530–1700 kHz) with date/time, callsign, city, state/province, country, and
+  notes.
+- **FCC database integration** — import and search the FCC MW station database,
+  filtered by frequency.
+- **Location information** — automatic distance, bearing, sunrise and sunset
+  for logged stations.
+- **Saved shack details** — manage locations (with coordinates), receivers, and
+  antennas as comboboxes, adding new entries through a small dialog.
+- **Display preferences** — distances shown in kilometres or miles as whole
+  numbers, coordinates shown to two decimal places, and three themes
+  (Light, Blue, Dark).
+- **Filtering** — filter log entries by callsign or frequency.
+- **Local persistence** — log entries are stored in SQLite; settings and FCC
+  data live in the per-user data directory.
 
-## Prerequisites
+## Requirements
 
-- Go 1.26 or higher
-- Node.js and npm
-- Wails3 CLI: `go install github.com/wailsapp/wails/v3/cmd/wails3@latest`
-- A C compiler (GCC/Clang — used by CGO for the SQLite driver; for cross-compilation see `wails3 task setup:docker`)
-- Hamlib (for radio control, optional)
+- **Go 1.26 or newer**
+- **Node.js and npm**
+- **Wails v3 CLI**
+  (`go install github.com/wailsapp/wails/v3/cmd/wails3@latest`)
+- A **C compiler** (GCC/Clang), used by CGO for the SQLite driver
+- **Hamlib** (optional, for radio control)
+- On Linux, the GTK4/WebKitGTK libraries required by Wails v3
 
-## Installation
+## Build
 
-### From Source
+### From source
 
-1. Clone the repository:
 ```bash
-git clone https://github.com/your-username/mwlog.git
+git clone <repository-url>
 cd mwlog
-```
-
-2. Build the application (installs frontend dependencies, generates bindings and icons, and compiles the Go binary automatically):
-```bash
 wails3 build
 ```
 
-The executable will be created in the `bin/` directory.
+`wails3 build` installs the frontend dependencies, generates bindings and
+assets, and compiles the binary into `bin/`.
 
 ### Build tasks
 
-Wails 3 uses a `Taskfile.yml`-based build system:
+Wails v3 uses a `Taskfile.yml`-based build system:
 
 ```bash
-wails3 build            # Build the production binary for your platform
-wails3 dev              # Run in development mode (hot reload)
-wails3 task run         # Run the built binary
-wails3 task package     # Package the build (AppImage/deb/rpm on Linux, .app/dmg on macOS, NSIS installer on Windows)
-wails3 build GOOS=windows   # Cross-compile (see Windows taskfile; CGO/sqlite needs `wails3 task setup:docker`)
+wails3 build                 # Build the production binary for this platform
+wails3 dev                   # Run in development mode with hot reload
+wails3 task run              # Run the built binary
+wails3 task package          # Package (AppImage/deb/rpm, .app/dmg, NSIS installer)
+wails3 build GOOS=windows    # Cross-compile (see the Windows taskfile)
 ```
 
 ## Usage
 
-1. **Launch the Application**: Run the `mwlog` executable
-2. **Configure Settings**: Go to File > Settings to configure:
-   - Radio control (rigctld connection details)
-   - Your location (latitude, longitude)
-   - Equipment information
-   - Propagation settings
-3. **Connect to Radio**: If using radio control, ensure rigctld is running and connected to your radio
-4. **Log Contacts**: Enter station information in the logging form:
-   - Date and time (UTC, auto-updating by default)
-   - Frequency (kHz)
-   - Callsign
-   - Location information (city, state/province, country)
-   - Notes
-5. **Search FCC Database**: Use the FCC list to search for stations by frequency or location
-6. **View Logs**: All logged contacts are displayed in the main table
+1. **Launch the application** — run `bin/mwlog`.
+2. **Configure settings** — File > Settings. The dialog has two tabs:
+   - **General** — shack details, distance units, and appearance.
+   - **Radio** — rig model, polling, and CAT/serial configuration.
+3. **Connect the radio** (optional) — make sure `rigctld` is running and the
+   settings match your radio.
+4. **Log a contact** — fill in the logging form:
+   - date and time (UTC, auto-updating by default)
+   - frequency (kHz)
+   - callsign
+   - city, state/province, country
+   - notes
+5. **Browse FCC stations** — pick a frequency in the left panel to list
+   matching stations, and click **Log** to pre-fill the form.
+6. **Review logs** — every logged contact appears in the main table.
 
-## Radio Control Integration
+## Settings
 
-MW Log can connect to radio equipment using Hamlib's rigctld daemon:
+### General
 
-1. Start rigctld with your radio model:
-```bash
-rigctld -m [model] -r [device] -p [port]
-```
+- **Shack Details**
+  - **Location** — a combobox of saved locations. Selecting one copies its
+    latitude/longitude into the fields below. The **+** button opens a dialog to
+    add a location (name, latitude, longitude); the new entry is added to the
+    combobox and selected.
+  - **Latitude / Longitude** — coordinates for the selected location (also
+    editable by hand).
+  - **Receiver** and **Antenna** — comboboxes of saved names. Their **+**
+    buttons open a single-field dialog to add a new name.
+- **Miscellaneous**
+  - **Distance** — show distances in **Kilometers** or **Miles**. Distances are
+    always displayed as whole numbers; changing the unit does not alter stored
+    data.
+- **Appearance**
+  - **Theme** — Light Mode, Blue Mode, or Dark Mode.
 
-2. In MW Log settings, configure the host and port (default: localhost:4532)
+New combobox entries are kept in memory and saved with the rest of the form
+when **Save Settings** is pressed.
 
-3. The application will automatically detect the current frequency and can set frequencies directly
+### Radio
 
-## FCC Database
+The Radio tab describes the rig completely. On save the backend starts (or
+restarts) its own `rigctld` daemon from these values, and reports Hamlib's own
+error if the command line is rejected. A daemon that was not started by this
+app is never restarted.
 
-The application includes functionality to import FCC MW station data. The first time you run the application, it will attempt to import this data automatically. You can manually import or update the FCC database via File > Import FCC Data.
+The CAT control box adapts to the selected backend:
 
-## Keyboard Shortcuts
+- **Serial rigs** show a serial port list plus baud rate, data bits, stop bits,
+  handshake, and optional DTR/RTS control lines.
+- **Network backends** (Hamlib's *NET rigctl*) show a host:port address.
+- **Port-less backends** need no connection settings.
 
-- `Ctrl+S` - Open Settings dialog
-- `Ctrl+I` - Import FCC Data
-- `Ctrl+R` - Refresh view
-- `Ctrl+Q` - Exit application
+## Radio control integration
 
-## Development
-
-### Prerequisites
-
-- Go 1.26+
-- Node.js 14+
-- Wails3 CLI: `go install github.com/wailsapp/wails/v3/cmd/wails3@latest`
-
-### Running in Development Mode
-
-```bash
-wails3 dev
-```
-
-This will start a development server with hot reloading for the frontend.
-
-### Regenerating Frontend Bindings
-
-The frontend calls the Go backend through generated bindings in `frontend/bindings/`.
-After changing exported methods on the `App` service in Go, regenerate them:
+MW Log talks to a `rigctld` daemon using Hamlib's network rig control protocol.
+You can let the app manage its own daemon (configured from the Radio tab) or
+connect to one you started yourself:
 
 ```bash
-wails3 task generate:bindings
+rigctld -m <model> -r <device> -p <port>
 ```
 
-### Project Structure
+Set the address in the Radio tab (default `localhost:4532`). The app polls the
+frequency at the configured interval (or never, if you choose *Never*).
 
-```
-mwlog/
-├── app.go              # Main Go application logic (Wails v3 service)
-├── importFCC.go        # FCC data import functionality
-├── main.go             # Wails application entry point
-├── Taskfile.yml        # Build system entry point (wails3 build / wails3 task ...)
-├── frontend/           # Svelte frontend code
-│   ├── src/
-│   │   ├── App.svelte
-│   │   ├── components/
-│   │   └── style.css
-│   ├── bindings/       # Generated Wails v3 JS bindings (wails3 task generate:bindings)
-│   └── package.json
-└── build/              # Build configuration, icons and platform packaging assets
-    └── config.yml      # Project metadata used to generate platform build assets
-```
+## FCC database
 
-## Configuration
+The FCC station data is imported from a pipe-delimited CSV and cached as
+`FCCData.json` in the per-user data directory. On first run the app tries to
+import it automatically; you can re-import at any time with
+**File > Import FCC Data** (`Ctrl+I`).
 
-Settings are stored in `settings.json` in the same directory as the executable. The file contains:
+## Keyboard shortcuts
+
+| Shortcut | Action              |
+| -------- | ------------------- |
+| `Ctrl+S` | Open Settings       |
+| `Ctrl+I` | Import FCC data     |
+| `Ctrl+R` | Refresh view        |
+| `Ctrl+Q` | Exit                |
+
+## Data and configuration
+
+Settings, the log database, and cached FCC data are stored in the per-user data
+directory resolved by `go-app-paths` — on Linux that is
+`~/.local/share/mwlog/`. On first start, files left next to the executable by
+older versions are migrated there.
+
+| File            | Purpose                                  |
+| --------------- | ---------------------------------------- |
+| `settings.json` | User preferences (see below)             |
+| `radio_log.db`  | SQLite database of logged contacts       |
+| `FCCData.json`  | Cached FCC station data                  |
+
+Example `settings.json`:
 
 ```json
 {
-  "rigControl": {
-    "host": "localhost",
-    "port": 4532,
-    "pollingInterval": 2000,
-    "reconnectionAttempts": 5,
-    "reconnectionInterval": 500
-  },
+  "radioAddress": "localhost:4532",
+  "rigModel": 0,
+  "remoteAddress": "localhost:4532",
+  "serialPort": "",
+  "baudRate": 19200,
+  "dataBits": "",
+  "stopBits": "",
+  "handshake": "",
+  "dtr": "",
+  "rts": "",
+  "pollIntervalMs": 2000,
+  "theme": "dark",
+  "distanceUnit": "km",
   "location": {
     "description": "",
     "latitude": "",
     "longitude": ""
   },
-  "propagation": {
-    "greylineWidth": 1
-  },
   "equipment": {
     "receiver": "DefaultReceiver",
     "antenna": ""
-  }
+  },
+  "locations": [],
+  "receivers": [],
+  "antennas": []
 }
 ```
 
-## Data Storage
+`theme` is one of `light`, `dark` (Blue Mode), or `neutral` (Dark Mode).
+`distanceUnit` is `km` or `mi`.
 
-All log entries are stored in a SQLite database file named `radio_log.db` in the same directory as the executable.
+## Development
+
+### Run in development mode
+
+```bash
+wails3 dev
+```
+
+This starts a development server with hot reload for the frontend.
+
+### Regenerate frontend bindings
+
+The frontend calls the Go backend through generated bindings in
+`frontend/bindings/`. After changing exported methods or models on the `App`
+service, regenerate them:
+
+```bash
+wails3 task generate:bindings
+```
+
+### Project structure
+
+```text
+mwlog/
+├── main.go               # Wails application entry point and event registration
+├── app.go                # App service: window/menu setup, log storage, model types
+├── appdata.go            # Per-user data paths and legacy data migration
+├── settings.go           # Settings model, persistence, validation, save events
+├── settingswindow_*.go   # Platform-specific settings-window behaviour
+├── titlebar_*.go         # Platform-specific title-bar behaviour
+├── hamlib.go             # Hamlib constants/helpers
+├── rigdaemon.go          # rigctld daemon lifecycle
+├── rigmodels.go          # Hamlib rig model list
+├── importFCC.go          # FCC data import and distance/bearing maths
+├── Taskfile.yml          # Build system entry point
+├── frontend/
+│   ├── src/
+│   │   ├── App.svelte            # Main window
+│   │   ├── main.js               # Entry point (main vs. settings window)
+│   │   ├── theme.js / theme.css  # Shared theme palettes and helpers
+│   │   ├── units.js              # Distance/coordinate formatting and store
+│   │   └── components/
+│   │       ├── LoggingForm.svelte
+│   │       ├── LoggingList.svelte
+│   │       ├── FCCList.svelte
+│   │       ├── FreqList.svelte
+│   │       └── SettingsDialog.svelte
+│   ├── bindings/                 # Generated Wails v3 JS bindings
+│   └── package.json
+└── build/                        # Build configuration, icons, packaging assets
+```
 
 ## Contributing
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Make your changes
-4. Commit your changes (`git commit -m 'Add amazing feature'`)
-5. Push to the branch (`git push origin feature/amazing-feature`)
-6. Open a Pull Request
+1. Fork the repository and create a feature branch.
+2. Make your changes and build (`wails3 build`).
+3. Commit, push, and open a pull request.
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+Licensed under the MIT License.
 
 ## Acknowledgments
 
-- Built with [Wails](https://wails.io/) - Go and Web Technologies
-- Uses [Hamlib](http://hamlib.sourceforge.net/) for radio control
-- FCC data integration for MW station information
-- Tabulator for data tables
-- OpenLayers for mapping (if implemented)
-
-## Support
-
-If you encounter any issues or have questions, please open an issue on the GitHub repository.
+- Built with [Wails](https://wails.io/) — Go and web technologies.
+- Uses [Hamlib](https://hamlib.github.io/) for radio control.
+- FCC data integration for MW station information.
+- [Tabulator](https://tabulator.info/) for data tables.
+- [SunCalc](https://github.com/mourner/suncalc) for sunrise/sunset calculations.

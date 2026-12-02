@@ -1,5 +1,6 @@
 <script>
   import { onMount } from "svelte";
+  import { distanceUnit, formatDistance, formatCoordinate } from "../units.js";
 
   export let formData;
   export let stateValid = true;
@@ -375,14 +376,14 @@
             <div class="location-pair">
               <span class="location-label">Latitude: </span>
               <span class="location-value location-number"
-                >{formData.latitude}</span
+                >{formatCoordinate(formData.latitude)}</span
               >
               <span> </span>
             </div>
             <div class="location-pair">
               <span class="location-label"> Longitude: </span>
               <span class="location-value location-number"
-                >{formData.longitude}</span
+                >{formatCoordinate(formData.longitude)}</span
               >
             </div>
           </div>
@@ -390,9 +391,7 @@
             <div class="location-pair">
               <span class="location-label">Distance: </span>
               <span class="location-value location-number"
-                >{formData.distance
-                  ? formData.distance + "km"
-                  : formData.distance}</span
+                >{formatDistance(formData.distance, $distanceUnit)}</span
               >
               <span> </span>
             </div>
@@ -510,12 +509,8 @@
     margin-bottom: 3px;
   }
 
-  .input-group.compact input,
-  .input-group.compact select {
-    padding: 6px 8px;
-    font-size: 0.9rem;
-    height: 34px;
-  }
+  /* Field sizing and looks come from the shared rule below so the main
+   * window matches the Settings window's .input-field styling. */
 
   .input-group.notes-full-width {
     width: 100%;
@@ -525,8 +520,6 @@
 
   .input-group.notes-full-width textarea {
     height: 50px;
-    font-size: 0.9rem;
-    padding: 6px;
     resize: vertical;
     min-height: 50px;
     max-height: 50px;
@@ -652,19 +645,31 @@
     top: 2px;
     bottom: 2px;
     width: 26px;
-    background: var(--bg-header);
+    height: auto;
+    background-color: var(--bg-header);
+    /* The dropdown is a picker, not a value display: show only a caret. The
+     * chosen state is shown once in the text input beside it. */
+    background-image: var(--select-arrow);
+    background-repeat: no-repeat;
+    background-position: center;
     border: none;
     border-left: 1px solid var(--border);
-    color: var(--fg);
+    color: transparent;
     cursor: pointer;
     font-size: 0.8rem;
-    padding: 0 4px;
+    padding: 0;
     max-height: 30px;
     overflow: hidden;
   }
 
   .state-dropdown:hover {
-    background: var(--bg-hover);
+    background-color: var(--bg-hover);
+  }
+
+  /* Keep the popup options readable; only the closed control's text is
+   * hidden so it does not repeat the value. */
+  .state-dropdown option {
+    color: var(--fg);
   }
 
   label {
@@ -687,15 +692,35 @@
     align-items: end;
   }
 
+  /* Field look matches the Settings window's .input-field so both windows
+   * render text inputs, selects, and textareas identically. */
   input,
   select,
   textarea {
+    box-sizing: border-box;
+    padding: 7px;
+    font-size: 11pt;
+    color: var(--fg);
+    background: var(--bg-header);
     border: 1px solid var(--border);
     border-radius: 4px;
-    background: var(--bg-header);
-    color: var(--fg);
-    font-size: 14px;
+    min-width: 0;
     transition: all 0.3s;
+  }
+
+  /* Replace the native select chrome so its background and corners match the
+   * text fields in every theme, and draw the dropdown arrow ourselves. */
+  select {
+    height: 2.2rem;
+    padding-top: 0;
+    padding-bottom: 0;
+    padding-right: 28px;
+    line-height: 1.2;
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: var(--select-arrow);
+    background-repeat: no-repeat;
+    background-position: right 10px center;
   }
 
   /* Remove spinner buttons from number input */
@@ -710,20 +735,10 @@
     -moz-appearance: textfield;
   }
 
-  /* Blue border for empty fields (same color as labels) */
-  .field-empty {
-    border-color: var(--accent) !important;
-  }
-
-  /* Green border for valid fields with content */
-  .field-valid {
-    border-color: var(--success) !important;
-  }
-
-  /* Red border for invalid fields */
-  .field-invalid {
-    border-color: var(--danger) !important;
-  }
+  /* Field borders stay subtle like the Settings window; focus is the only
+   * state that changes the border colour. The field-empty/field-valid/
+   * field-invalid classes remain in the markup for validation but no longer
+   * recolour the border. */
 
   input:focus,
   select:focus,

@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { GetAllLoggings } from "../../bindings/mwlog/app.js";
   import { TabulatorFull as Tabulator } from "tabulator-tables";
+  import { distanceUnit, formatDistance, formatCoordinate } from "../units.js";
 
   // Props
   export let formData;
@@ -13,6 +14,11 @@
   let table;
   let loading = false;
   let error = null;
+
+  // Re-render distance and coordinate cells when the display unit changes.
+  $: if (localTableInitialized && table && $distanceUnit) {
+    table.redraw();
+  }
 
   // Function to refresh the table - to be called by parent
 
@@ -204,6 +210,9 @@
             headerHozAlign: "center",
             hozAlign: "center",
             visible: false,
+            formatter: function (cell) {
+              return formatCoordinate(cell.getValue());
+            },
           },
           {
             title: "Longitude",
@@ -214,6 +223,9 @@
             headerHozAlign: "center",
             hozAlign: "center",
             visible: false,
+            formatter: function (cell) {
+              return formatCoordinate(cell.getValue());
+            },
           },
           {
             title: "Distance",
@@ -223,6 +235,9 @@
             maxWidth: 90,
             headerHozAlign: "center",
             hozAlign: "center",
+            formatter: function (cell) {
+              return formatDistance(cell.getValue(), $distanceUnit);
+            },
           },
           {
             title: "Bearing",

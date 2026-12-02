@@ -12,6 +12,11 @@ import "../github.com/wailsapp/wails/v3/internal/eventcreate.js";
 export const ConnectionStatus = "connectionStatus";
 
 /**
+ * Name of the custom event "distanceUnitChanged".
+ */
+export const DistanceUnitChanged = "distanceUnitChanged";
+
+/**
  * Name of the custom event "frequencyUpdate".
  */
 export const FrequencyUpdate = "frequencyUpdate";

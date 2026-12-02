@@ -47,8 +47,12 @@ type LocationConfig struct {
 	Longitude   string `json:"longitude"`
 }
 
-type PropagationConfig struct {
-	GreylineWidth int `json:"greylineWidth"`
+// LocationEntry is a saved shack location offered in the Settings window's
+// Location combobox. Selecting it copies these coordinates into the form.
+type LocationEntry struct {
+	Name      string `json:"name"`
+	Latitude  string `json:"latitude"`
+	Longitude string `json:"longitude"`
 }
 
 type EquipmentConfig struct {
@@ -133,6 +137,9 @@ func (a *App) ShowSettingsDialog() {
 			Menu: application.NewMenu(),
 		},
 	})
+	// Present it as a transient dialog so the window manager does not offer a
+	// minimise button on a fixed-size settings window.
+	configureSettingsWindow(win)
 	// Force an initial resize so WebKit lays the fixed-size window out with
 	// the correct viewport before the frontend sizes it to its content.
 	go func() {

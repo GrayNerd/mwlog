@@ -28,11 +28,13 @@ import * as $models from "./models.js";
  */
 
 /**
- * @typedef {$models.Logging} Logging
+ * LocationEntry is a saved shack location offered in the Settings window's
+ * Location combobox. Selecting it copies these coordinates into the form.
+ * @typedef {$models.LocationEntry} LocationEntry
  */
 
 /**
- * @typedef {$models.PropagationConfig} PropagationConfig
+ * @typedef {$models.Logging} Logging
  */
 
 /**
@@ -52,6 +54,6 @@ import * as $models from "./models.js";
 /**
  * Settings holds every persisted user preference. The Radio fields mirror the
  * Frequency Browser application so both apps configure hamlib identically;
- * the Location, Propagation and Equipment sections are MW Log's own.
+ * the Location and Equipment sections are MW Log's own.
  * @typedef {$models.Settings} Settings
  */

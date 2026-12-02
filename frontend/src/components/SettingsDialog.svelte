@@ -1,6 +1,6 @@
 <script>
-  // Settings window logic. Four tabs (Radio, Location, Equipment, Propagation)
-  // over the shared Cancel/Save footer. The Radio tab mirrors the Frequency
+  // Settings window logic. Two tabs (General, Radio) over the shared
+  // Cancel/Save footer. The Radio tab mirrors the Frequency
   // Browser application: the rig is described completely and the backend
   // starts or restarts the rigctld daemon from these values when Save is
   // pressed, reporting hamlib's own error when it refuses.
@@ -15,6 +15,7 @@
   import { Window } from "@wailsio/runtime";
   import { onMount, tick } from "svelte";
   import { applyTheme, DEFAULT_THEME, THEME_OPTIONS } from "../theme.js";
+  import { DISTANCE_KM, DISTANCE_OPTIONS } from "../units.js";
 
   const DEFAULT_REMOTE_ADDRESS = "localhost:4532";
   const pollChoices = [250, 500, 1000, 2000, 5000];
@@ -30,7 +31,7 @@
   let fitAttempts = 0;
   let message = "";
   let messageIsError = false;
-  let activeTab = "radio"; // Default to Radio tab
+  let activeTab = "general"; // Default to General tab
 
   // The settings as last loaded or saved; the form edits `settings` and Save
   // sends the whole object back.
@@ -48,10 +49,127 @@
     rts: "",
     pollIntervalMs: 2000,
     theme: DEFAULT_THEME,
+    distanceUnit: DISTANCE_KM,
     location: { description: "", latitude: "", longitude: "" },
-    propagation: { greylineWidth: 1 },
     equipment: { receiver: "", antenna: "" },
+    locations: [],
+    receivers: [],
+    antennas: [],
   };
+
+  // Combobox choices for the Shack Details fields. The saved lists come from
+  // the backend; the currently selected value is always offered as an option
+  // even when it predates the lists.
+  $: locationOptions = withCurrentLocation(
+    settings.locations,
+    settings.location
+  );
+  $: receiverOptions = withCurrentName(
+    settings.receivers,
+    settings.equipment.receiver
+  );
+  $: antennaOptions = withCurrentName(
+    settings.antennas,
+    settings.equipment.antenna
+  );
+
+  function withCurrentLocation(list, selected) {
+    const entries = (list || []).slice();
+    const name = selected && selected.description;
+    if (name && !entries.some((entry) => entry.name === name)) {
+      entries.push({
+        name,
+        latitude: selected.latitude,
+        longitude: selected.longitude,
+      });
+    }
+    return entries;
+  }
+
+  function withCurrentName(list, current) {
+    const names = (list || []).slice();
+    if (current && !names.includes(current)) {
+      names.push(current);
+    }
+    return names;
+  }
+
+  // The add-entry dialog opened by the "+" buttons beside the comboboxes.
+  let entryDialog = null;
+  let entryDialogError = "";
+
+  function openEntryDialog(kind) {
+    entryDialogError = "";
+    const titles = {
+      location: "Add Location",
+      receiver: "Add Receiver",
+      antenna: "Add Antenna",
+    };
+    entryDialog = {
+      kind,
+      title: titles[kind],
+      name: "",
+      latitude: "",
+      longitude: "",
+    };
+  }
+
+  function closeEntryDialog() {
+    entryDialog = null;
+    entryDialogError = "";
+  }
+
+  // Copies a selected location's saved coordinates into the form.
+  function onLocationChange(event) {
+    const name = event.target.value;
+    settings.location.description = name;
+    const entry = (settings.locations || []).find(
+      (item) => item.name === name
+    );
+    if (entry) {
+      settings.location.latitude = entry.latitude;
+      settings.location.longitude = entry.longitude;
+    }
+  }
+
+  // Adds the dialog's entry to its combobox and selects it. Entries persist
+  // with the rest of the form when Save Settings is pressed.
+  function addEntry() {
+    if (!entryDialog) return;
+    const name = (entryDialog.name || "").trim();
+    if (!name) {
+      entryDialogError = "Enter a name.";
+      return;
+    }
+
+    if (entryDialog.kind === "location") {
+      const entry = {
+        name,
+        latitude: (entryDialog.latitude || "").trim(),
+        longitude: (entryDialog.longitude || "").trim(),
+      };
+      const entries = (settings.locations || []).slice();
+      const existing = entries.findIndex((item) => item.name === name);
+      if (existing >= 0) entries[existing] = entry;
+      else entries.push(entry);
+      settings.locations = entries;
+      settings.location.description = name;
+      settings.location.latitude = entry.latitude;
+      settings.location.longitude = entry.longitude;
+    } else {
+      const key = entryDialog.kind === "receiver" ? "receivers" : "antennas";
+      const names = (settings[key] || []).slice();
+      if (!names.includes(name)) names.push(name);
+      settings[key] = names;
+      if (entryDialog.kind === "receiver") {
+        settings.equipment.receiver = name;
+      } else {
+        settings.equipment.antenna = name;
+      }
+    }
+
+    closeEntryDialog();
+  }
 
   // Rig list grouped by manufacturer: [{ mfg, models: [{id, model, portType}] }]
   let rigGroups = [];
@@ -210,6 +328,9 @@
       const current = await GetSettings();
       clean = current;
       settings = { ...current };
+      settings.locations = settings.locations || [];
+      settings.receivers = settings.receivers || [];
+      settings.antennas = settings.antennas || [];
       if (!settings.remoteAddress) {
         settings.remoteAddress = DEFAULT_REMOTE_ADDRESS;
       }
@@ -292,6 +413,10 @@
     // Measure the Radio tab in its tallest form: serial port settings are
     // shown even when the saved rig is a network or port-less backend, so the
     // locked window can display them if the user picks a serial rig later.
+    // The General tab is the default, so switch to Radio just for the
+    // measurement and then restore the tab the user should see.
+    const previousTab = activeTab;
+    activeTab = "radio";
     measuringRadio = true;
     await tick();
     // Release the viewport-filling height briefly so the content's natural
@@ -300,6 +425,7 @@
     const height = Math.ceil(settingsWindow.getBoundingClientRect().height);
     settingsWindow.style.height = "";
     measuringRadio = false;
+    activeTab = previousTab;
     await tick();
     if (!height) {
       // The webview may not have laid the content out yet; retry.
@@ -330,7 +456,11 @@
   // Handle Escape key to close the settings window
   function handleKeydown(event) {
     if (event.key === "Escape") {
-      closeWindow();
+      if (entryDialog) {
+        closeEntryDialog();
+      } else {
+        closeWindow();
+      }
     }
   }
 
@@ -366,34 +496,16 @@
     <!-- Tab Navigation -->
     <div class="tab-navigation">
       <button
+        class="tab-button {activeTab === 'general' ? 'active' : ''}"
+        on:click={() => changeTab("general")}
+      >
+        General
+      </button>
+      <button
         class="tab-button {activeTab === 'radio' ? 'active' : ''}"
         on:click={() => changeTab("radio")}
       >
         Radio
-      </button>
-      <button
-        class="tab-button {activeTab === 'location' ? 'active' : ''}"
-        on:click={() => changeTab("location")}
-      >
-        Location
-      </button>
-      <button
-        class="tab-button {activeTab === 'equipment' ? 'active' : ''}"
-        on:click={() => changeTab("equipment")}
-      >
-        Equipment
-      </button>
-      <button
-        class="tab-button {activeTab === 'propagation' ? 'active' : ''}"
-        on:click={() => changeTab("propagation")}
-      >
-        Propagation
-      </button>
-      <button
-        class="tab-button {activeTab === 'appearance' ? 'active' : ''}"
-        on:click={() => changeTab("appearance")}
-      >
-        Appearance
       </button>
     </div>
 
@@ -540,99 +652,128 @@
         </div>
       {/if}
 
-      <!-- Location Tab -->
-      {#if activeTab === "location"}
+      <!-- General Tab: location and equipment details -->
+      {#if activeTab === "general"}
         <div class="tab-content">
-          <div class="input-group">
-            <label for="description" class="input-label">Description:</label>
-            <input
-              id="description"
-              type="text"
-              class="input-field"
-              bind:value={settings.location.description}
-              placeholder="e.g., Home station location"
-            />
-          </div>
-          <div class="input-group">
-            <label for="latitude" class="input-label">Latitude:</label>
-            <input
-              id="latitude"
-              type="text"
-              class="input-field coordinate-field"
-              bind:value={settings.location.latitude}
-              placeholder="e.g., 45.4215"
-            />
-          </div>
-          <div class="input-group">
-            <label for="longitude" class="input-label">Longitude:</label>
-            <input
-              id="longitude"
-              type="text"
-              class="input-field coordinate-field"
-              bind:value={settings.location.longitude}
-              placeholder="e.g., -75.6972"
-            />
-          </div>
-        </div>
-      {/if}
+          <fieldset class="settings-group">
+            <legend>Shack Details</legend>
+            <div class="input-group">
+              <label for="location" class="input-label">Location:</label>
+              <select
+                id="location"
+                class="input-field"
+                bind:value={settings.location.description}
+                on:change={onLocationChange}
+              >
+                <option value="">Select...</option>
+                {#each locationOptions as loc (loc.name)}
+                  <option value={loc.name}>{loc.name}</option>
+                {/each}
+              </select>
+              <button
+                type="button"
+                class="add-button"
+                title="Add location"
+                aria-label="Add location"
+                on:click={() => openEntryDialog("location")}
+              >
+                +
+              </button>
+            </div>
+            <div class="coordinate-row">
+              <div class="input-group">
+                <label for="latitude" class="input-label">Latitude:</label>
+                <input
+                  id="latitude"
+                  type="text"
+                  class="input-field coordinate-field"
+                  bind:value={settings.location.latitude}
+                  placeholder="e.g., 45.4215"
+                />
+              </div>
+              <div class="input-group">
+                <label for="longitude" class="input-label">Longitude:</label>
+                <input
+                  id="longitude"
+                  type="text"
+                  class="input-field coordinate-field"
+                  bind:value={settings.location.longitude}
+                  placeholder="e.g., -75.6972"
+                />
+              </div>
+            </div>
+            <div class="input-group">
+              <label for="receiver" class="input-label">Receiver:</label>
+              <select id="receiver" class="input-field" bind:value={settings.equipment.receiver}>
+                <option value="">Select...</option>
+                {#each receiverOptions as name (name)}
+                  <option value={name}>{name}</option>
+                {/each}
+              </select>
+              <button
+                type="button"
+                class="add-button"
+                title="Add receiver"
+                aria-label="Add receiver"
+                on:click={() => openEntryDialog("receiver")}
+              >
+                +
+              </button>
+            </div>
+            <div class="input-group">
+              <label for="antenna" class="input-label">Antenna:</label>
+              <select id="antenna" class="input-field" bind:value={settings.equipment.antenna}>
+                <option value="">Select...</option>
+                {#each antennaOptions as name (name)}
+                  <option value={name}>{name}</option>
+                {/each}
+              </select>
+              <button
+                type="button"
+                class="add-button"
+                title="Add antenna"
+                aria-label="Add antenna"
+                on:click={() => openEntryDialog("antenna")}
+              >
+                +
+              </button>
+            </div>
+          </fieldset>
 
-      <!-- Equipment Tab -->
-      {#if activeTab === "equipment"}
-        <div class="tab-content">
-          <div class="input-group">
-            <label for="receiver" class="input-label">Receiver:</label>
-            <input
-              id="receiver"
-              type="text"
-              class="input-field"
-              bind:value={settings.equipment.receiver}
-              placeholder="e.g., SDR Receiver"
-            />
-          </div>
-          <div class="input-group">
-            <label for="antenna" class="input-label">Antenna:</label>
-            <input
-              id="antenna"
-              type="text"
-              class="input-field"
-              bind:value={settings.equipment.antenna}
-              placeholder="e.g., Dipole, Vertical, etc."
-            />
-          </div>
-        </div>
-      {/if}
+          <fieldset class="settings-group">
+            <legend>Miscellaneous</legend>
+            <div class="input-group">
+              <span class="input-label">Distance:</span>
+              <div class="radio-row">
+                {#each DISTANCE_OPTIONS as option (option.value)}
+                  <label>
+                    <input
+                      type="radio"
+                      name="distance-unit"
+                      value={option.value}
+                      bind:group={settings.distanceUnit}
+                    />
+                    <span>{option.label}</span>
+                  </label>
+                {/each}
+              </div>
+            </div>
+          </fieldset>
 
-      <!-- Propagation Tab -->
-      {#if activeTab === "propagation"}
-        <div class="tab-content">
-          <div class="input-group">
-            <label for="greylineWidth" class="input-label">Greyline Width:</label>
-            <input
-              id="greylineWidth"
-              type="number"
-              class="input-field single-digit-field"
-              bind:value={settings.propagation.greylineWidth}
-              min="1"
-              max="9"
-            />
-          </div>
-        </div>
-      {/if}
-
-      <!-- Appearance Tab -->
-      {#if activeTab === "appearance"}
-        <div class="tab-content">
-          <div class="input-group">
-            <label for="theme" class="input-label">Theme:</label>
-            <select id="theme" class="input-field" bind:value={settings.theme}>
-              {#each THEME_OPTIONS as option (option.value)}
-                <option value={option.value}>{option.label}</option>
-              {/each}
-            </select>
-          </div>
-          <p class="hint appearance-hint">
-            Applies to the main window when the settings are saved.
-          </p>
+          <fieldset class="settings-group">
+            <legend>Appearance</legend>
+            <div class="input-group">
+              <label for="theme" class="input-label">Theme:</label>
+              <select id="theme" class="input-field" bind:value={settings.theme}>
+                {#each THEME_OPTIONS as option (option.value)}
+                  <option value={option.value}>{option.label}</option>
+                {/each}
+              </select>
+            </div>
+            <p class="hint appearance-hint">
+              Applies to the main window when the settings are saved.
+            </p>
+          </fieldset>
         </div>
       {/if}
 
@@ -649,6 +790,66 @@
         </button>
       </div>
     </form>
+
+    {#if entryDialog}
+      <div class="dialog-backdrop">
+        <div
+          class="dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="entry-dialog-title"
+        >
+          <h2 id="entry-dialog-title">{entryDialog.title}</h2>
+          <div class="input-group">
+            <label for="entry-name" class="input-label">Name:</label>
+            <input
+              id="entry-name"
+              type="text"
+              class="input-field"
+              bind:value={entryDialog.name}
+              spellcheck="false"
+            />
+          </div>
+          {#if entryDialog.kind === "location"}
+            <div class="input-group">
+              <label for="entry-latitude" class="input-label">Latitude:</label>
+              <input
+                id="entry-latitude"
+                type="text"
+                class="input-field"
+                bind:value={entryDialog.latitude}
+                placeholder="e.g., 45.4215"
+              />
+            </div>
+            <div class="input-group">
+              <label for="entry-longitude" class="input-label">Longitude:</label>
+              <input
+                id="entry-longitude"
+                type="text"
+                class="input-field"
+                bind:value={entryDialog.longitude}
+                placeholder="e.g., -75.6972"
+              />
+            </div>
+          {/if}
+          {#if entryDialogError}
+            <p class="message error" role="alert">{entryDialogError}</p>
+          {/if}
+          <div class="dialog-buttons">
+            <button
+              type="button"
+              class="cancel-button"
+              on:click={closeEntryDialog}
+            >
+              Cancel
+            </button>
+            <button type="button" class="save-button" on:click={addEntry}>
+              Add
+            </button>
+          </div>
+        </div>
+      </div>
+    {/if}
   {/if}
 </div>
 
@@ -744,6 +945,16 @@
     min-width: 110px;
   }
 
+  .coordinate-row {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+
+  .coordinate-row .input-group {
+    flex: 0 0 auto;
+  }
+
   .control-label {
     min-width: 32px;
   }
@@ -754,13 +965,94 @@
     box-sizing: border-box;
     font-size: 11pt;
     color: var(--fg);
-    background: var(--bg-panel);
+    background: var(--bg-header);
     border: 1px solid var(--border);
+    border-radius: 4px;
     min-width: 0;
+    transition: all 0.3s;
+  }
+
+  /* Match the main window's focus highlight. */
+  .input-field:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(0, 217, 255, 0.2);
   }
 
   select.input-field {
+    /* Compact combobox: the body line-height is 1.5, which is taller than the
+     * fixed height, so use a smaller line-height and no vertical padding to
+     * keep the text vertically centred without clipping it. Native select
+     * chrome is replaced so the background and corners match the text fields. */
     height: 2.2rem;
+    padding-top: 0;
+    padding-bottom: 0;
+    padding-right: 28px;
+    line-height: 1.2;
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: var(--select-arrow);
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+  }
+
+  /* "+" button beside a Shack Details combobox. */
+  .add-button {
+    flex: 0 0 auto;
+    width: 2.2rem;
+    height: 2.2rem;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--bg-header);
+    color: var(--accent);
+    font-size: 13pt;
+    font-weight: bold;
+    line-height: 1;
+    cursor: pointer;
+    transition: all 0.3s;
+  }
+
+  .add-button:hover {
+    background: var(--bg-hover);
+    border-color: var(--accent);
+  }
+
+  /* In-window add-entry dialog opened by the + buttons. */
+  .dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.55);
+  }
+
+  .dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 320px;
+    max-width: 90vw;
+    padding: 16px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+
+  .dialog h2 {
+    margin: 0;
+    font-size: 13pt;
+    color: var(--accent);
+  }
+
+  .dialog-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 4px;
   }
 
   #baud-rate {
@@ -772,12 +1064,6 @@
   .input-field.coordinate-field {
     flex: 0 0 auto;
     width: 13ch;
-  }
-
-  /* The greyline width is a single digit. */
-  .input-field.single-digit-field {
-    flex: 0 0 auto;
-    width: 4.5ch;
   }
 
   .settings-group {
@@ -904,16 +1190,5 @@
     cursor: pointer;
     color: white;
     font-weight: bold;
-  }
-
-  input[type="number"]::-webkit-outer-spin-button,
-  input[type="number"]::-webkit-inner-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
-  }
-
-  input[type="number"] {
-    -moz-appearance: textfield;
-    appearance: textfield;
   }
 </style>

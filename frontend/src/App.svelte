@@ -12,6 +12,7 @@
   } from "../bindings/mwlog/app.js";
   import { Events } from "@wailsio/runtime";
   import { applyTheme } from "./theme.js";
+  import { setDistanceUnit } from "./units.js";
   import FCCList from "./components/FCCList.svelte";
   import FreqList from "./components/FreqList.svelte";
   import LoggingList from "./components/LoggingList.svelte";
@@ -30,6 +31,7 @@
   let selectedFrequency = null;
   let loggingListRef = null;
   let unsubscribeTheme = null;
+  let unsubscribeDistanceUnit = null;
 
   let formData = {
     id: null,
@@ -151,7 +153,12 @@
   }
 
   function handleStateSelect(event) {
-    const value = event.target.value;
+    const select = event.target;
+    const value = select.value;
+    // The dropdown is only a picker; clear it so it never keeps/echoes the
+    // chosen state next to the text input that already shows it.
+    select.value = "";
+
     formData.state = value;
     stateValid = true;
 
@@ -362,6 +369,10 @@
       applyTheme(event.data);
     });
 
+    unsubscribeDistanceUnit = Events.On("distanceUnitChanged", (event) => {
+      setDistanceUnit(event.data);
+    });
+
     const backendConnected = await testBackendConnection();
 
     if (!backendConnected) {
@@ -401,6 +412,10 @@
     if (unsubscribeTheme) {
       unsubscribeTheme();
       unsubscribeTheme = null;
+    }
+    if (unsubscribeDistanceUnit) {
+      unsubscribeDistanceUnit();
+      unsubscribeDistanceUnit = null;
     }
   });
 

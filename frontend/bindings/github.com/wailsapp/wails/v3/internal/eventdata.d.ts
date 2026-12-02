@@ -9,6 +9,7 @@ declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
             "connectionStatus": boolean;
+            "distanceUnitChanged": string;
             "frequencyUpdate": number;
             "modeUpdate": string;
             "radioRestarted": boolean;

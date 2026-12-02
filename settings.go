@@ -46,6 +46,13 @@ const (
 	ThemeNeutral = "neutral"
 )
 
+// Distance units accepted by Settings.DistanceUnit. Distances are stored in
+// kilometres and converted for display.
+const (
+	DistanceKilometers = "km"
+	DistanceMiles      = "mi"
+)
+
 // baudRateChoices are the serial speeds offered in the Radio tab.
 var baudRateChoices = []int{1200, 2400, 4800, 9600, 14400, 19200, 28800, 38400, 57600, 76800, 115200}
 
@@ -55,7 +62,7 @@ var pollIntervalChoices = []int{250, 500, 1000, 2000, 5000}
 
 // Settings holds every persisted user preference. The Radio fields mirror the
 // Frequency Browser application so both apps configure hamlib identically;
-// the Location, Propagation and Equipment sections are MW Log's own.
+// the Location and Equipment sections are MW Log's own.
 type Settings struct {
 	// RadioAddress is the host:port of the rigctld daemon spoken to through
 	// hamlib's "hamlib net rigctl" client protocol. The app adopts a daemon
@@ -94,10 +101,19 @@ type Settings struct {
 	// live when a saved change emits themeChanged.
 	Theme string `json:"theme"`
 
+	// DistanceUnit is how distances are shown in the main window: "km" or
+	// "mi". Distances are stored in kilometres and converted for display.
+	DistanceUnit string `json:"distanceUnit"`
+
 	// MW Log's own settings sections.
-	Location    LocationConfig    `json:"location"`
-	Propagation PropagationConfig `json:"propagation"`
-	Equipment   EquipmentConfig   `json:"equipment"`
+	Location  LocationConfig  `json:"location"`
+	Equipment EquipmentConfig `json:"equipment"`
+
+	// Saved choices for the Shack Details comboboxes. Each location carries
+	// the coordinates copied into the form when it is selected.
+	Locations []LocationEntry `json:"locations"`
+	Receivers []string        `json:"receivers"`
+	Antennas  []string        `json:"antennas"`
 }
 
 // legacyConfig is the shape of the settings file MW Log wrote before the
@@ -110,9 +126,8 @@ type legacyConfig struct {
 		ReconnectionAttempts int    `json:"reconnectionAttempts"`
 		ReconnectionInterval int    `json:"reconnectionInterval"`
 	} `json:"rigControl"`
-	Location    LocationConfig    `json:"location"`
-	Propagation PropagationConfig `json:"propagation"`
-	Equipment   EquipmentConfig   `json:"equipment"`
+	Location  LocationConfig  `json:"location"`
+	Equipment EquipmentConfig `json:"equipment"`
 }
 
 // defaultSettings returns the settings used on first run and as the fallback
@@ -125,6 +140,7 @@ func defaultSettings() Settings {
 		BaudRate:       defaultBaudRate,
 		PollIntervalMs: defaultPollIntervalMs,
 		Theme:          ThemeBlue,
+		DistanceUnit:   DistanceKilometers,
 		Location: LocationConfig{
 			// Empty coordinates mean "not set"; the logging features treat
 			// them accordingly.
@@ -132,8 +148,10 @@ func defaultSettings() Settings {
 			Latitude:    "",
 			Longitude:   "",
 		},
-		Propagation: PropagationConfig{GreylineWidth: 1},
-		Equipment:   EquipmentConfig{Receiver: "DefaultReceiver", Antenna: ""},
+		Equipment: EquipmentConfig{Receiver: "DefaultReceiver", Antenna: ""},
+		Locations: []LocationEntry{},
+		Receivers: []string{},
+		Antennas:  []string{},
 	}
 }
 
@@ -181,12 +199,21 @@ func (s Settings) normalized() Settings {
 	if s.Theme != ThemeLight && s.Theme != ThemeBlue && s.Theme != ThemeNeutral {
 		s.Theme = ThemeBlue
 	}
-	s = normalizeRadio(s)
-	if s.Propagation.GreylineWidth <= 0 {
-		s.Propagation.GreylineWidth = 1
+	if s.DistanceUnit != DistanceKilometers && s.DistanceUnit != DistanceMiles {
+		s.DistanceUnit = DistanceKilometers
 	}
+	s = normalizeRadio(s)
 	if s.Equipment.Receiver == "" {
 		s.Equipment.Receiver = "DefaultReceiver"
+	}
+	if s.Locations == nil {
+		s.Locations = []LocationEntry{}
+	}
+	if s.Receivers == nil {
+		s.Receivers = []string{}
+	}
+	if s.Antennas == nil {
+		s.Antennas = []string{}
 	}
 	return s
 }
@@ -443,6 +470,10 @@ func (a *App) SaveSettings(s Settings) error {
 		// immediately instead of waiting for a restart.
 		applyThemeBackground(s.Theme)
 		emitEvent("themeChanged", s.Theme)
+	}
+	if previous.DistanceUnit != s.DistanceUnit {
+		// Tell the open main window to switch distance units immediately.
+		emitEvent("distanceUnitChanged", s.DistanceUnit)
 	}
 
 	return nil

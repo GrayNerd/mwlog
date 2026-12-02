@@ -4,6 +4,7 @@
 
   import { LoadFCCList, GetFCCDataPath } from "../../bindings/mwlog/app.js";
   import { TabulatorFull as Tabulator } from "tabulator-tables";
+  import { distanceUnit, formatDistance, formatCoordinate } from "../units.js";
 
   export let selectedFrequency = null;
   export let fccList = [];
@@ -25,6 +26,11 @@
     frequencyUpdateTimeout = setTimeout(() => {
       updateFCCListForFrequency(selectedFrequency);
     }, 100); // 100ms debounce delay
+  }
+
+  // Re-render distance and coordinate cells when the display unit changes.
+  $: if (fccTableInitialized && fccTable && $distanceUnit) {
+    fccTable.redraw();
   }
 
   // update FCC list for a given frequency
@@ -335,11 +341,7 @@
             headerHozAlign: "center",
             hozAlign: "center",
             formatter: function (cell) {
-              const value = cell.getValue();
-              if (value && !isNaN(value)) {
-                return value.toFixed(4);
-              }
-              return value;
+              return formatCoordinate(cell.getValue());
             },
           },
           {
@@ -350,11 +352,7 @@
             headerHozAlign: "center",
             hozAlign: "center",
             formatter: function (cell) {
-              const value = cell.getValue();
-              if (value && !isNaN(value)) {
-                return value.toFixed(4);
-              }
-              return value;
+              return formatCoordinate(cell.getValue());
             },
           },
           {
@@ -366,11 +364,7 @@
             headerHozAlign: "center",
             hozAlign: "center",
             formatter: function (cell) {
-              const value = cell.getValue();
-              if (value && value > 0) {
-                return Math.round(value) + " km";
-              }
-              return value;
+              return formatDistance(cell.getValue(), $distanceUnit);
             },
           },
           {

@@ -45,6 +45,15 @@
  */
 
 /**
+ * LocationEntry is a saved shack location offered in the Settings window's
+ * Location combobox. Selecting it copies these coordinates into the form.
+ * @typedef {Object} LocationEntry
+ * @property {string} name
+ * @property {string} latitude
+ * @property {string} longitude
+ */
+
+/**
  * @typedef {Object} Logging
  * @property {number} id
  * @property {string} callSign
@@ -61,11 +70,6 @@
  * @property {string} bearing
  * @property {string} sunrise
  * @property {string} sunset
- */
-
-/**
- * @typedef {Object} PropagationConfig
- * @property {number} greylineWidth
  */
 
 /**
@@ -92,7 +96,7 @@
 /**
  * Settings holds every persisted user preference. The Radio fields mirror the
  * Frequency Browser application so both apps configure hamlib identically;
- * the Location, Propagation and Equipment sections are MW Log's own.
+ * the Location and Equipment sections are MW Log's own.
  * @typedef {Object} Settings
  * @property {string} radioAddress - RadioAddress is the host:port of the rigctld daemon spoken to through hamlib's "hamlib net rigctl" client protocol. The app adopts a daemon already listening there, or starts one of its own on that endpoint.
  * @property {number} rigModel - RigModel is hamlib's internal model number for the attached radio, the value rigctld's -m option takes (3078 is the Icom IC-7610). Zero means the radio has not been configured yet, in which case no daemon is started and the app only adopts one that is already running.
@@ -106,9 +110,12 @@
  * @property {string} rts - "" (blank) | "High" | "Low"
  * @property {number} pollIntervalMs - PollIntervalMs is how often the rig frequency is read: one of pollIntervalChoices, or 0 for "Never" (no polling at all).
  * @property {string} theme - Theme is the window colour scheme: "light", "dark" (the original blue-tinted palette, shown as "Blue Mode"), or "neutral" (the neutral grey dark palette). Both windows read it, and the main window switches live when a saved change emits themeChanged.
+ * @property {string} distanceUnit - DistanceUnit is how distances are shown in the main window: "km" or "mi". Distances are stored in kilometres and converted for display.
  * @property {LocationConfig} location - MW Log's own settings sections.
- * @property {PropagationConfig} propagation
  * @property {EquipmentConfig} equipment
+ * @property {LocationEntry[] | null} locations - Saved choices for the Shack Details comboboxes. Each location carries the coordinates copied into the form when it is selected.
+ * @property {string[] | null} receivers
+ * @property {string[] | null} antennas
  */
 
 // In interface mode, this file is likely to contain just comments.

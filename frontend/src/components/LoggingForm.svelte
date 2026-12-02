@@ -284,7 +284,7 @@
         </div>
 
         <div class="input-group compact freq-group">
-          <label for="frequency">Freq (kHz)</label>
+          <label for="frequency">Frequency</label>
           <input
             on:wheel={(e) => e.preventDefault()}
             on:input={(e) => (formData.frequency = e.target.value)}
@@ -554,7 +554,7 @@
   .date-time-group {
     position: relative;
     margin-left: 40px;
-    width: 110px;
+    margin-right: 30px;
   }
 
   .clock-container {
@@ -626,12 +626,12 @@
   /* Tighter input field widths */
   .time-group {
     margin-left: 40px;
-    width: 70px;
+    margin-right: 30px;
   }
 
   .freq-group {
     margin-left: 40px;
-    width: 70px;
+    margin-right: 30px;
   }
 
   .callsign-group {
@@ -709,11 +709,11 @@
 
   .form-row.compact-line {
     grid-template-columns:
-      110px 70px 70px
-      minmax(90px, 1fr)
-      minmax(110px, 1fr)
+      140px 80px 80px
+      minmax(0, 1fr)
+      minmax(0, 1fr)
       70px
-      minmax(110px, 1fr)
+      minmax(0, 1fr)
       313px;
     gap: 10px;
     margin-bottom: 10px;

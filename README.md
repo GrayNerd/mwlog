@@ -44,22 +44,26 @@ MW band listening activities.
 ```bash
 git clone <repository-url>
 cd mwlog
-wails3 build
+wails3 build                 # development build
+wails3 build PROD=true       # production build
 ```
 
-`wails3 build` installs the frontend dependencies, generates bindings and
-assets, and compiles the binary into `bin/`.
+Both commands install the frontend dependencies, generate bindings and assets,
+and compile the binary into `bin/`. Development builds use a separate data
+directory so they never modify your production log database or settings.
 
 ### Build tasks
 
 Wails v3 uses a `Taskfile.yml`-based build system:
 
 ```bash
-wails3 build                 # Build the production binary for this platform
+wails3 build                 # Build the development binary (uses mwlog-dev data)
+wails3 build PROD=true       # Build the production binary (uses mwlog data)
 wails3 dev                   # Run in development mode with hot reload
 wails3 task run              # Run the built binary
-wails3 task package          # Package (AppImage/deb/rpm, .app/dmg, NSIS installer)
-wails3 build GOOS=windows    # Cross-compile (see the Windows taskfile)
+wails3 task package          # Production package (AppImage/deb/rpm, .app/dmg, NSIS)
+wails3 build GOOS=windows    # Development cross-compile
+wails3 build PROD=true GOOS=windows  # Production cross-compile
 ```
 
 ## Usage
@@ -154,9 +158,11 @@ import it automatically; you can re-import at any time with
 ## Data and configuration
 
 Settings, the log database, and cached FCC data are stored in the per-user data
-directory resolved by `go-app-paths` — on Linux that is
-`~/.local/share/mwlog/`. On first start, files left next to the executable by
-older versions are migrated there.
+directory resolved by `go-app-paths`. Production builds use
+`~/.local/share/mwlog/` on Linux; development builds (`wails3 build` and
+`wails3 dev`) use `~/.local/share/mwlog-dev/` so they cannot overwrite
+production data. On first start, files left next to the executable by older
+versions are migrated into the active directory.
 
 | File            | Purpose                                  |
 | --------------- | ---------------------------------------- |
@@ -230,6 +236,8 @@ mwlog/
 ├── main.go               # Wails application entry point and event registration
 ├── app.go                # App service: window/menu setup, log storage, model types
 ├── appdata.go            # Per-user data paths and legacy data migration
+├── appdata_dev.go        # Development data directory (no production tag)
+├── appdata_production.go # Production data directory (production tag)
 ├── settings.go           # Settings model, persistence, validation, save events
 ├── settingswindow_*.go   # Platform-specific settings-window behaviour
 ├── titlebar_*.go         # Platform-specific title-bar behaviour
@@ -258,7 +266,8 @@ mwlog/
 ## Contributing
 
 1. Fork the repository and create a feature branch.
-2. Make your changes and build (`wails3 build`).
+2. Make your changes and build (`wails3 build` for development, or
+   `wails3 build PROD=true` for production).
 3. Commit, push, and open a pull request.
 
 ## License

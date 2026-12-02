@@ -24,8 +24,11 @@ var legacyDataFiles = []string{
 // per-user data directory, as resolved by the go-app-paths library. Every file
 // the application creates for its own use (settings, log database, FCC data)
 // is persisted there, so user files never land next to the executable.
+//
+// The directory name comes from appDataScopeName so development builds use a
+// separate directory from production builds.
 func appDataPath(filename string) (string, error) {
-	scope := gap.NewScope(gap.User, "mwlog")
+	scope := gap.NewScope(gap.User, appDataScopeName())
 	p, err := scope.DataPath(filename)
 	if err != nil {
 		return "", fmt.Errorf("could not resolve app data path for %q: %w", filename, err)

@@ -36,6 +36,8 @@ There is no automated test suite; verification is `go build ./...`,
 | `main.go`                | Wails app entry point; registers typed events; embeds `frontend/dist` |
 | `app.go`                 | `App` service: window/menu, SQLite log CRUD, model structs            |
 | `appdata.go`             | Per-user data paths (`go-app-paths`) and legacy-file migration        |
+| `appdata_dev.go`         | Development data directory (`mwlog-dev`, no `production` tag)         |
+| `appdata_production.go`  | Production data directory (`mwlog`, `production` tag)                 |
 | `settings.go`            | Settings model, defaults/validation, persistence, save events         |
 | `settingswindow_*.go`    | Platform-specific settings-window behaviour                           |
 | `titlebar_*.go`          | Platform-specific title-bar behaviour                                 |
@@ -61,8 +63,10 @@ frontend with `window.location.hash === "#settings"`.
 
 ## Settings model (`settings.json`)
 
-Stored in the per-user data directory (Linux: `~/.local/share/mwlog/`), with
-first-run migration of legacy files found next to the executable.
+Production builds store this in the per-user data directory (Linux:
+`~/.local/share/mwlog/`); development builds use
+`~/.local/share/mwlog-dev/`. In both cases, legacy files found next to the
+executable are migrated into the active directory on first run.
 
 ```json
 {
@@ -129,12 +133,19 @@ updates live. If you add a new display preference, follow the same pattern
 ## Build / verify
 
 ```bash
-go build ./...                      # backend compile
+go build ./...                      # backend compile (development variant)
+go build -tags production ./...     # production variant
 wails3 task generate:bindings       # after Go model/service changes
 cd frontend && npm run build        # Svelte/Vite build
-wails3 dev                          # run with hot reload
-wails3 build                        # production binary in bin/
+wails3 dev                          # run with hot reload (development data)
+wails3 build                        # development binary in bin/
+wails3 build PROD=true              # production binary in bin/
 ```
+
+`wails3 build` and `wails3 dev` compile without the `production` tag and use
+`mwlog-dev`; only `wails3 build PROD=true` uses the production `mwlog` data
+directory. Packaging tasks (`wails3 task package`, installers) force
+`PROD=true` internally.
 
 Bindings **must** be regenerated whenever an exported Go method or model
 changes; otherwise the typed JS layer and `eventdata.d.ts` drift.

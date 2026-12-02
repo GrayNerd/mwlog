@@ -899,6 +899,7 @@
     white-space: nowrap;
     text-align: left;
     min-width: 60px;
+    margin-bottom: 0;
   }
 
   .location-value {

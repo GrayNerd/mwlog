@@ -154,9 +154,7 @@ changes; otherwise the typed JS layer and `eventdata.d.ts` drift.
    stored strings are not retroactively converted when the zone changes.
 5. **No tests.** Be careful with the conversion helpers; they are plain JS with
    no coverage.
-6. `gofmt -l` reports `hamlib.go` and `importFCC.go` as unformatted
-   (pre-existing). They were intentionally left untouched; format them only in
-   a dedicated commit.
+6. All Go files are `gofmt`-clean; run `gofmt -w .` after editing.
 7. `bin/`, `frontend/dist/`, `node_modules/` are gitignored. The built binary
    and `bin/settings.json` are local artifacts, not source.
 

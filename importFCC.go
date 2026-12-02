@@ -571,105 +571,104 @@ func getLongName(code string) string {
 }
 
 func formatCityName(city string) string {
-    if city == "" {
-        return city
-    }
-    
-    // Common city name exceptions and special cases
-    specialCases := map[string]string{
-        // Cities with "Saint" prefix
-        "SAINT LOUIS": "St. Louis",
-        "SAINT PAUL": "St. Paul",
-        "SAINT PETERSBURG": "St. Petersburg",
-        "SAINT CLOUD": "St. Cloud",
-        
-        // Cities with common prefixes/suffixes
-        "FORT LAUDERDALE": "Fort Lauderdale",
-        "FORT WORTH": "Fort Worth",
-        "FORT WAYNE": "Fort Wayne",
-        "EL PASO": "El Paso",
-        "LAS VEGAS": "Las Vegas",
-        "LOS ANGELES": "Los Angeles",
-        "SAN FRANCISCO": "San Francisco",
-        "SAN DIEGO": "San Diego",
-        "SAN ANTONIO": "San Antonio",
-        "SAN JOSE": "San Jose",
-        "SANTA FE": "Santa Fe",
-        "SANTA MONICA": "Santa Monica",
-        "SANTA BARBARA": "Santa Barbara",
-        
-        // Cities with "Mc" or "Mac" prefixes
-        "MCALLEN": "McAllen",
-        "MACON": "Macon",
-        
-        // Cities with common conjunctions
-        "PASO ROBLES": "Paso Robles",
-        "RIO DE JANEIRO": "Rio de Janeiro",
-        
-        // Well-known cities that don't follow standard rules
-        "NEW YORK": "New York",
-        "NEW ORLEANS": "New Orleans",
-        "NEW DELHI": "New Delhi",
-        "KANSAS CITY": "Kansas City",
-        "OKLAHOMA CITY": "Oklahoma City",
-        "SALT LAKE CITY": "Salt Lake City",
-        "IOWA CITY": "Iowa City",
-        "JEFFERSON CITY": "Jefferson City",
-        "CAPE TOWN": "Cape Town",
-        "QUEBEC CITY": "Quebec City",
-		"DEKALB": "DeKalb",
-        
-        // Cities with hyphens
-        "WINSTON-SALEM": "Winston-Salem",
-        "COQUITLAM-LANGLEY": "Coquitlam-Langley",
-        
-        // Cities with apostrophes
-        "COEUR D'ALENE": "Coeur d'Alene",
-        "SIDI BOUZID": "Sidi Bouzid",
-    }
-    
-    // Check for special cases first
-    if formatted, exists := specialCases[city]; exists {
-        return formatted
-    }
-    
-    // Handle common patterns
-    words := strings.Fields(city)
-    for i, word := range words {
-        if len(word) == 0 {
-            continue
-        }
-        
-        // Convert to lowercase first
-        word = strings.ToLower(word)
-        
-        // Handle hyphenated words
-        if strings.Contains(word, "-") {
-            hyphenParts := strings.Split(word, "-")
-            for j, part := range hyphenParts {
-                if len(part) > 0 {
-                    hyphenParts[j] = strings.ToUpper(part[:1]) + part[1:]
-                }
-            }
-            words[i] = strings.Join(hyphenParts, "-")
-            continue
-        }
-        
-        // Capitalize the first letter
-        words[i] = strings.ToUpper(word[:1]) + word[1:]
-        
-        // Handle common prefixes and suffixes
-        switch strings.ToUpper(word) {
-        case "DE", "DU", "LA", "LE", "VAN", "VON", "DI", "DA", "DEL", "DOS", "DER", "AL":
-            if i > 0 { // Don't lowercase if it's the first word
-                words[i] = strings.ToLower(word)
-            }
-        case "AND", "OR", "THE", "OF", "IN", "ON", "AT", "BY", "FOR", "WITH", "TO", "FROM":
-            if i > 0 && i < len(words)-1 { // Don't lowercase if it's first or last word
-                words[i] = strings.ToLower(word)
-            }
-        }
-    }
-    return strings.Join(words, " ")
-}
+	if city == "" {
+		return city
+	}
 
+	// Common city name exceptions and special cases
+	specialCases := map[string]string{
+		// Cities with "Saint" prefix
+		"SAINT LOUIS":      "St. Louis",
+		"SAINT PAUL":       "St. Paul",
+		"SAINT PETERSBURG": "St. Petersburg",
+		"SAINT CLOUD":      "St. Cloud",
+
+		// Cities with common prefixes/suffixes
+		"FORT LAUDERDALE": "Fort Lauderdale",
+		"FORT WORTH":      "Fort Worth",
+		"FORT WAYNE":      "Fort Wayne",
+		"EL PASO":         "El Paso",
+		"LAS VEGAS":       "Las Vegas",
+		"LOS ANGELES":     "Los Angeles",
+		"SAN FRANCISCO":   "San Francisco",
+		"SAN DIEGO":       "San Diego",
+		"SAN ANTONIO":     "San Antonio",
+		"SAN JOSE":        "San Jose",
+		"SANTA FE":        "Santa Fe",
+		"SANTA MONICA":    "Santa Monica",
+		"SANTA BARBARA":   "Santa Barbara",
+
+		// Cities with "Mc" or "Mac" prefixes
+		"MCALLEN": "McAllen",
+		"MACON":   "Macon",
+
+		// Cities with common conjunctions
+		"PASO ROBLES":    "Paso Robles",
+		"RIO DE JANEIRO": "Rio de Janeiro",
+
+		// Well-known cities that don't follow standard rules
+		"NEW YORK":       "New York",
+		"NEW ORLEANS":    "New Orleans",
+		"NEW DELHI":      "New Delhi",
+		"KANSAS CITY":    "Kansas City",
+		"OKLAHOMA CITY":  "Oklahoma City",
+		"SALT LAKE CITY": "Salt Lake City",
+		"IOWA CITY":      "Iowa City",
+		"JEFFERSON CITY": "Jefferson City",
+		"CAPE TOWN":      "Cape Town",
+		"QUEBEC CITY":    "Quebec City",
+		"DEKALB":         "DeKalb",
+
+		// Cities with hyphens
+		"WINSTON-SALEM":     "Winston-Salem",
+		"COQUITLAM-LANGLEY": "Coquitlam-Langley",
+
+		// Cities with apostrophes
+		"COEUR D'ALENE": "Coeur d'Alene",
+		"SIDI BOUZID":   "Sidi Bouzid",
+	}
+
+	// Check for special cases first
+	if formatted, exists := specialCases[city]; exists {
+		return formatted
+	}
+
+	// Handle common patterns
+	words := strings.Fields(city)
+	for i, word := range words {
+		if len(word) == 0 {
+			continue
+		}
+
+		// Convert to lowercase first
+		word = strings.ToLower(word)
+
+		// Handle hyphenated words
+		if strings.Contains(word, "-") {
+			hyphenParts := strings.Split(word, "-")
+			for j, part := range hyphenParts {
+				if len(part) > 0 {
+					hyphenParts[j] = strings.ToUpper(part[:1]) + part[1:]
+				}
+			}
+			words[i] = strings.Join(hyphenParts, "-")
+			continue
+		}
+
+		// Capitalize the first letter
+		words[i] = strings.ToUpper(word[:1]) + word[1:]
+
+		// Handle common prefixes and suffixes
+		switch strings.ToUpper(word) {
+		case "DE", "DU", "LA", "LE", "VAN", "VON", "DI", "DA", "DEL", "DOS", "DER", "AL":
+			if i > 0 { // Don't lowercase if it's the first word
+				words[i] = strings.ToLower(word)
+			}
+		case "AND", "OR", "THE", "OF", "IN", "ON", "AT", "BY", "FOR", "WITH", "TO", "FROM":
+			if i > 0 && i < len(words)-1 { // Don't lowercase if it's first or last word
+				words[i] = strings.ToLower(word)
+			}
+		}
+	}
+	return strings.Join(words, " ")
+}

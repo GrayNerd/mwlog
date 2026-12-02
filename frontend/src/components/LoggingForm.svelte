@@ -507,6 +507,12 @@
     margin-bottom: 3px;
   }
 
+  /* Native date inputs render taller than text inputs, so pin every compact
+   * field to the same height as the selects and keep the row aligned. */
+  .input-group.compact input {
+    height: 2.2rem;
+  }
+
   /* Field sizing and looks come from the shared rule below so the main
    * window matches the Settings window's .input-field styling. */
 

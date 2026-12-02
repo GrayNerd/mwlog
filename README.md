@@ -19,7 +19,7 @@ MW band listening activities.
 - **Saved shack details** — manage locations (with coordinates), receivers, and
   antennas as comboboxes, adding new entries through a small dialog.
 - **Display preferences** — distances shown in kilometres or miles as whole
-  numbers, coordinates shown to two decimal places, a selectable logging time
+  numbers, coordinates shown to three decimal places, a selectable logging time
   zone, and three themes (Light, Blue, Dark).
 - **UTC storage** — logging times are entered in the selected time zone but
   always stored as UTC and converted back for display.

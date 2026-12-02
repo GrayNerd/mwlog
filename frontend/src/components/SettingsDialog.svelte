@@ -15,7 +15,7 @@
   import { Window } from "@wailsio/runtime";
   import { onMount, tick } from "svelte";
   import { applyTheme, DEFAULT_THEME, THEME_OPTIONS } from "../theme.js";
-  import { DISTANCE_KM, DISTANCE_OPTIONS } from "../units.js";
+  import { DISTANCE_KM, DISTANCE_OPTIONS, formatCoordinate } from "../units.js";
   import { DEFAULT_TIMEZONE, TIMEZONE_OPTIONS } from "../timezone.js";
 
   const DEFAULT_REMOTE_ADDRESS = "localhost:4532";
@@ -96,6 +96,14 @@
     return names;
   }
 
+  // normalizeCoordinateField shows a latitude or longitude with the same three
+  // decimal places used elsewhere in the app once the field loses focus.
+  function normalizeCoordinateField(target, key, event) {
+    const formatted = formatCoordinate(event.target.value);
+    event.target.value = formatted;
+    target[key] = formatted;
+  }
+
   // The add-entry dialog opened by the "+" buttons beside the comboboxes.
   let entryDialog = null;
   let entryDialogError = "";
@@ -129,8 +137,8 @@
       (item) => item.name === name
     );
     if (entry) {
-      settings.location.latitude = entry.latitude;
-      settings.location.longitude = entry.longitude;
+      settings.location.latitude = formatCoordinate(entry.latitude);
+      settings.location.longitude = formatCoordinate(entry.longitude);
     }
   }
 
@@ -147,8 +155,8 @@
     if (entryDialog.kind === "location") {
       const entry = {
         name,
-        latitude: (entryDialog.latitude || "").trim(),
-        longitude: (entryDialog.longitude || "").trim(),
+        latitude: formatCoordinate(entryDialog.latitude),
+        longitude: formatCoordinate(entryDialog.longitude),
       };
       const entries = (settings.locations || []).slice();
       const existing = entries.findIndex((item) => item.name === name);
@@ -337,6 +345,11 @@
       settings.locations = settings.locations || [];
       settings.receivers = settings.receivers || [];
       settings.antennas = settings.antennas || [];
+      settings.location = {
+        ...settings.location,
+        latitude: formatCoordinate(settings.location.latitude),
+        longitude: formatCoordinate(settings.location.longitude),
+      };
       if (!settings.remoteAddress) {
         settings.remoteAddress = DEFAULT_REMOTE_ADDRESS;
       }
@@ -701,7 +714,13 @@
                   type="text"
                   class="input-field coordinate-field"
                   bind:value={settings.location.latitude}
-                  placeholder="e.g., 45.4215"
+                  placeholder="e.g., 45.421"
+                  on:blur={(event) =>
+                    normalizeCoordinateField(
+                      settings.location,
+                      "latitude",
+                      event
+                    )}
                 />
               </div>
               <div class="input-group">
@@ -711,7 +730,13 @@
                   type="text"
                   class="input-field coordinate-field"
                   bind:value={settings.location.longitude}
-                  placeholder="e.g., -75.6972"
+                  placeholder="e.g., -75.697"
+                  on:blur={(event) =>
+                    normalizeCoordinateField(
+                      settings.location,
+                      "longitude",
+                      event
+                    )}
                 />
               </div>
             </div>
@@ -843,7 +868,9 @@
                 type="text"
                 class="input-field"
                 bind:value={entryDialog.latitude}
-                placeholder="e.g., 45.4215"
+                placeholder="e.g., 45.421"
+                on:blur={(event) =>
+                  normalizeCoordinateField(entryDialog, "latitude", event)}
               />
             </div>
             <div class="input-group">
@@ -853,7 +880,9 @@
                 type="text"
                 class="input-field"
                 bind:value={entryDialog.longitude}
-                placeholder="e.g., -75.6972"
+                placeholder="e.g., -75.697"
+                on:blur={(event) =>
+                  normalizeCoordinateField(entryDialog, "longitude", event)}
               />
             </div>
           {/if}

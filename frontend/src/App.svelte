@@ -553,13 +553,13 @@
     return true;
   }
 
-  // coordinateForForm renders a latitude or longitude with the two decimal
+  // coordinateForForm renders a latitude or longitude with the three decimal
   // places the logging form uses. Empty or invalid values become blank.
   function coordinateForForm(value) {
     const trimmed = String(value ?? "").trim();
     if (trimmed === "") return "";
     const number = Number(trimmed);
-    return Number.isFinite(number) ? number.toFixed(2) : "";
+    return Number.isFinite(number) ? number.toFixed(3) : "";
   }
 
   // coordinateForSave accepts the values typed into the editable latitude and
@@ -940,7 +940,7 @@
     updateStationGeometry();
   }
 
-  // handleCoordinateBlur rounds a hand-typed coordinate to the form's two
+  // handleCoordinateBlur rounds a hand-typed coordinate to the form's three
   // decimal places once the operator leaves the field. Invalid text is left
   // alone so it can be corrected.
   function handleCoordinateBlur(field) {
@@ -950,7 +950,7 @@
     const number = parseCoordinate(formData[field], limit);
     if (number === null) return;
 
-    formData[field] = number.toFixed(2);
+    formData[field] = number.toFixed(3);
     updateStationGeometry();
   }
 

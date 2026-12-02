@@ -383,8 +383,8 @@
                 autocomplete="off"
                 spellcheck="false"
                 maxlength="12"
-                placeholder="0.00"
-                title="Decimal degrees (2 decimal places)"
+                placeholder="0.000"
+                title="Decimal degrees (3 decimal places)"
                 bind:value={formData.latitude}
                 on:input={(event) =>
                   handleCoordinateInput("latitude", event.target.value)}
@@ -401,8 +401,8 @@
                 autocomplete="off"
                 spellcheck="false"
                 maxlength="12"
-                placeholder="0.00"
-                title="Decimal degrees (2 decimal places)"
+                placeholder="0.000"
+                title="Decimal degrees (3 decimal places)"
                 bind:value={formData.longitude}
                 on:input={(event) =>
                   handleCoordinateInput("longitude", event.target.value)}
@@ -416,7 +416,6 @@
               <span class="location-value location-number"
                 >{formatDistance(formData.distance, $distanceUnit)}</span
               >
-              <span> </span>
             </div>
             <div class="location-pair">
               <span class="location-label">Bearing: </span>
@@ -431,7 +430,6 @@
               <span class="location-value location-number"
                 >{formData.sunrise}</span
               >
-              <span> </span>
             </div>
             <div class="location-pair">
               <span class="location-label">Sunset: </span>
@@ -857,6 +855,7 @@
   .location-row {
     display: flex;
     justify-content: space-between;
+    gap: 16px;
     margin-bottom: 1px;
     line-height: 1.2;
   }
@@ -878,13 +877,14 @@
   }
 
   /* Latitude and longitude are editable, so they keep the compact input look
-   * while staying small enough for the location box. */
+   * while matching the size of the other values in the location box. */
   .location-input {
     width: 78px;
     min-width: 78px;
     height: 1.45rem;
     padding: 0 4px;
-    font-size: 0.75rem;
+    font-family: inherit;
+    font-size: 0.8rem;
     line-height: 1.2;
     text-align: right;
     background: var(--bg-alt);

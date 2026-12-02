@@ -337,7 +337,7 @@
             title: "Latitude",
             field: "latitude",
             widthGrow: 1,
-            minWidth: 50,
+            minWidth: 70,
             headerHozAlign: "center",
             hozAlign: "right",
             formatter: function (cell) {
@@ -348,7 +348,7 @@
             title: "Longitude",
             field: "longitude",
             widthGrow: 1,
-            minWidth: 50,
+            minWidth: 70,
             headerHozAlign: "center",
             hozAlign: "right",
             formatter: function (cell) {

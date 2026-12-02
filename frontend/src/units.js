@@ -46,12 +46,12 @@ export function formatDistance(km, unit) {
   return `${Math.round(converted)} ${miles ? "mi" : "km"}`;
 }
 
-// formatCoordinate renders a latitude/longitude with two decimal places.
+// formatCoordinate renders a latitude/longitude with three decimal places.
 export function formatCoordinate(value) {
   if (value === null || value === undefined || value === "") return "";
   const number = typeof value === "number" ? value : parseFloat(value);
   if (isNaN(number)) return value;
-  return number.toFixed(2);
+  return number.toFixed(3);
 }
 
 // formatBearing renders a bearing in whole degrees.

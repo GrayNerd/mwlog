@@ -172,7 +172,7 @@
             minWidth: 80,
             maxWidth: 80,
             headerHozAlign: "center",
-            hozAlign: "center",
+            hozAlign: "right",
           },
           {
             title: "Callsign",
@@ -181,7 +181,7 @@
             minWidth: 90,
             maxWidth: 90,
             headerHozAlign: "center",
-            hozAlign: "center",
+            hozAlign: "left",
           },
           {
             title: "City",
@@ -243,7 +243,7 @@
             minWidth: 90,
             maxWidth: 90,
             headerHozAlign: "center",
-            hozAlign: "center",
+            hozAlign: "right",
             formatter: function (cell) {
               return formatDistance(cell.getValue(), $distanceUnit);
             },

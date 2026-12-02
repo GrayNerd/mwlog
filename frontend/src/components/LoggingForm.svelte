@@ -18,6 +18,7 @@
   export let handleStateSelect;
   export let handleCallsignInput;
   export let handleCityBlur;
+  export let handleCountryInput;
   export let handleFrequencyInput;
   export let handleCoordinateInput;
   export let handleCoordinateBlur;
@@ -121,12 +122,6 @@
     if (!formData.frequency) return false;
     const freq = parseFloat(formData.frequency);
     return !isNaN(freq) && freq >= 530 && freq <= 1700;
-  }
-
-  function validateState() {
-    if (!formData.state) return false;
-    const stateUpper = formData.state.toUpperCase().trim();
-    return statesAndProvinces.includes(stateUpper);
   }
 
   function shouldUppercaseCallsign(callsign) {
@@ -364,6 +359,7 @@
             id="country"
             type="text"
             bind:value={formData.country}
+            on:input={handleCountryInput}
             maxlength="50"
             class:field-valid={formData.country}
             class:field-empty={!formData.country}

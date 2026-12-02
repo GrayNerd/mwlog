@@ -157,9 +157,18 @@
     formData.state = value;
     stateValid = validateState();
 
-    if (stateValid && stateToCountry[value]) {
+    if (
+      stateValid &&
+      stateToCountry[value] &&
+      (!formData.country.trim() || fccCountryForStateValidation(formData.country))
+    ) {
       formData.country = stateToCountry[value];
     }
+  }
+
+  function handleCountryInput(event) {
+    formData.country = event.target.value;
+    stateValid = validateState();
   }
 
   function handleStateSelect(event) {
@@ -568,18 +577,41 @@
 
     if (formData.state && !validateState()) {
       throw new Error(
-        "State/Province must be a valid US state or Canadian province code"
+        "State/Province must be a valid US state or Canadian province code for US or Canadian stations"
       );
     }
 
     updateDateTimeFields();
   }
 
+  // fccCountryForStateValidation returns the country whose FCC state/province
+  // list applies, or null when the state field should not be validated.
+  function fccCountryForStateValidation(country) {
+    const normalized = String(country ?? "")
+      .toLowerCase()
+      .replace(/[^a-z]/g, "");
+
+    if (
+      ["unitedstates", "unitedstatesofamerica", "usa", "us"].includes(
+        normalized
+      )
+    ) {
+      return "United States";
+    }
+    if (["canada", "ca"].includes(normalized)) {
+      return "Canada";
+    }
+    return null;
+  }
+
   function validateState() {
     if (!formData.state) return false;
+
+    const expectedCountry = fccCountryForStateValidation(formData.country);
+    if (!expectedCountry) return true;
+
     const stateUpper = formData.state.toUpperCase().trim();
-    const statesAndProvinces = Object.keys(stateToCountry);
-    return statesAndProvinces.includes(stateUpper);
+    return stateToCountry[stateUpper] === expectedCountry;
   }
 
   function shouldUppercaseCallsign(callsign) {
@@ -830,6 +862,7 @@
     formData.city = stationData.city || "";
     formData.state = stationData.state || "";
     formData.country = stationData.country || "";
+    stateValid = validateState();
     formData.latitude = stationData.latitude
       ? coordinateForForm(stationData.latitude)
       : "";
@@ -1161,6 +1194,7 @@
       formData.city = match.city || "";
       formData.state = match.state || "";
       formData.country = match.country || "";
+      stateValid = validateState();
       formData.latitude = match.latitude
         ? coordinateForForm(match.latitude)
         : "";
@@ -1383,6 +1417,7 @@
         {handleStateSelect}
         {handleCallsignInput}
         {handleCityBlur}
+        {handleCountryInput}
         {handleFrequencyInput}
         {handleCoordinateInput}
         {handleCoordinateBlur}

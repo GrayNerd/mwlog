@@ -14,7 +14,7 @@
   import { Events } from "@wailsio/runtime";
   import { applyTheme } from "./theme.js";
   import { setDistanceUnit } from "./units.js";
-  import { setDateFormat } from "./dateformat.js";
+  import { loadDateFormat, setDateFormat } from "./dateformat.js";
   import { formatCityName } from "./city.js";
   import { timeZone, toUtc, toZone, nowInZone, setTimeZone, msToZone } from "./timezone.js";
   import FCCList from "./components/FCCList.svelte";
@@ -382,6 +382,8 @@
   }
 
   onMount(async () => {
+    window.addEventListener("focus", refreshDateFormat);
+
     // main.js applies the saved theme before first paint; follow later
     // changes when the Settings window saves a different one.
     unsubscribeTheme = Events.On("themeChanged", (event) => {
@@ -448,6 +450,8 @@
   });
 
   onDestroy(() => {
+    window.removeEventListener("focus", refreshDateFormat);
+
     if (unsubscribeTheme) {
       unsubscribeTheme();
       unsubscribeTheme = null;
@@ -476,6 +480,12 @@
       formData.time = getFormattedTime();
       updateDateTimeFields();
     }
+  }
+
+  // Reload the date format when the main window regains focus after the
+  // Settings dialog closes. This also covers an event that arrives late.
+  async function refreshDateFormat() {
+    await loadDateFormat();
   }
 
   // clockMinutes turns an HHMM wall-clock string into minutes since midnight.

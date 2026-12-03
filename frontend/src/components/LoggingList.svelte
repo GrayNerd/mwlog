@@ -28,7 +28,7 @@
     $timeZone &&
     $dateFormat
   ) {
-    table.redraw();
+    table.redraw(true);
   }
 
   // Function to refresh the table - to be called by parent

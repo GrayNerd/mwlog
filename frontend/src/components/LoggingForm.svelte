@@ -111,6 +111,16 @@
   let dateText = "";
   let dateEditing = false;
   let dateInvalid = false;
+  let appliedDateFormat = null;
+
+  // When the saved format changes, resync immediately even if the field had
+  // focus when the Settings dialog was opened.
+  $: if ($dateFormat !== appliedDateFormat) {
+    appliedDateFormat = $dateFormat;
+    dateEditing = false;
+    dateInvalid = false;
+    dateText = formData.date ? formatDate(formData.date, $dateFormat) : "";
+  }
 
   $: if (!dateEditing) {
     dateText = formData.date ? formatDate(formData.date, $dateFormat) : "";

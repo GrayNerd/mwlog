@@ -179,6 +179,11 @@
     return nowInZone($timeZone).time;
   }
 
+  /** @param {Event} event */
+  function inputValue(event) {
+    return /** @type {HTMLInputElement} */ (event.target).value;
+  }
+
   function handleDateFocus() {
     dateEditing = true;
   }
@@ -343,7 +348,7 @@
           <label for="frequency">Freq</label>
           <input
             on:wheel={(e) => e.preventDefault()}
-            on:input={(e) => (formData.frequency = e.target.value)}
+            on:input={(e) => (formData.frequency = inputValue(e))}
             on:change={handleFrequencyInput}
             on:blur={handleFrequencyInput}
             id="frequency"
@@ -458,7 +463,7 @@
                 title="Decimal degrees (3 decimal places)"
                 bind:value={formData.latitude}
                 on:input={(event) =>
-                  handleCoordinateInput("latitude", event.target.value)}
+                  handleCoordinateInput("latitude", inputValue(event))}
                 on:blur={() => handleCoordinateBlur("latitude")}
               />
             </div>
@@ -476,7 +481,7 @@
                 title="Decimal degrees (3 decimal places)"
                 bind:value={formData.longitude}
                 on:input={(event) =>
-                  handleCoordinateInput("longitude", event.target.value)}
+                  handleCoordinateInput("longitude", inputValue(event))}
                 on:blur={() => handleCoordinateBlur("longitude")}
               />
             </div>

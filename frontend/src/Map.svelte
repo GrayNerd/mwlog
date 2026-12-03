@@ -1,7 +1,15 @@
-// frontend/src/Map.svelte
 <script>
 import { onMount } from 'svelte';
-import * as ol from 'ol';
+import Map from 'ol/Map.js';
+import View from 'ol/View.js';
+import Overlay from 'ol/Overlay.js';
+import Feature from 'ol/Feature.js';
+import Point from 'ol/geom/Point.js';
+import TileLayer from 'ol/layer/Tile.js';
+import VectorLayer from 'ol/layer/Vector.js';
+import VectorSource from 'ol/source/Vector.js';
+import OSM from 'ol/source/OSM.js';
+import { Icon, Style } from 'ol/style.js';
 
 let map = null;
 let markers = [];
@@ -21,7 +29,7 @@ onMount(() => {
       target: 'map',
       layers: [
         new TileLayer({
-          source: new OSMTileSource()
+          source: new OSM()
         }),
         new VectorLayer({
           source: vectorSource,
@@ -49,7 +57,7 @@ onMount(() => {
   function updateMarkers(stations) {
     if (map) {
       // Clear existing markers
-      markers.forEach(marker => marker.setMap(null));
+      markers.forEach(marker => map.removeOverlay(marker));
       markers = [];
 
       // Add new markers
@@ -72,17 +80,18 @@ onMount(() => {
         });
         
         feature.setStyle(style);
-        
-        const marker = new ol.Overlay({
-          position: coordinate,
-          element: document.createElement('div'),
-          stopEvent: false
-        });
-        
-        marker.element.innerHTML = `
+
+        const element = document.createElement('div');
+        element.innerHTML = `
           <div style="background: white; padding: 5px; border-radius: 50%; width: 20px; height: 20px; line-height: 20px; text-align: center; box-shadow: 0 0 5px rgba(0,0,0,0.5);">${station.name.substring(0, 1)}</div>
         `;
-        
+
+        const marker = new Overlay({
+          position: coordinate,
+          element,
+          stopEvent: false
+        });
+
         map.addOverlay(marker);
         markers.push(marker);
       });

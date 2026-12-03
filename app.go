@@ -144,9 +144,9 @@ func (a *App) ShowSettingsDialog() {
 	// Force an initial resize so WebKit lays the fixed-size window out with
 	// the correct viewport before the frontend sizes it to its content.
 	go func() {
-		time.Sleep(150 * time.Millisecond)
-		win.SetSize(642, 642)
-		win.SetSize(640, 640)
+		// time.Sleep(150 * time.Millisecond)
+		// win.SetSize(642, 642)
+		// win.SetSize(640, 640)
 	}()
 }
 

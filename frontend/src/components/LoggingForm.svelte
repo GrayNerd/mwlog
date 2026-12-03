@@ -434,8 +434,8 @@
             type="text"
             bind:value={formData.power}
             maxlength="20"
-            readonly
-            title="Automatic day or night power from the FCC list"
+            tabindex="-1"
+            title="Day or night power from the FCC list; click to edit"
             class:field-valid={formData.power}
             class:field-empty={!formData.power}
           />

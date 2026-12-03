@@ -504,7 +504,6 @@
   function updatePower() {
     const station = selectedStationData;
     if (!station) {
-      formData.power = "";
       return;
     }
     if (!("dayPower" in station) && !("nightPower" in station)) {
@@ -1181,8 +1180,17 @@
 
   // Sun times follow the station coordinates, date, and display zone. The
   // distance/bearing fields are recalculated separately on a coordinate edit
-  // so an unchanged logging keeps its stored values.
-  $: if (formData.date && $timeZone) {
+  // so an unchanged logging keeps its stored values. Guard on the date/zone so
+  // editing unrelated fields (including Power) does not recalculate them.
+  let lastSunDate = null;
+  let lastSunZone = null;
+  $: if (
+    formData.date &&
+    $timeZone &&
+    (formData.date !== lastSunDate || $timeZone !== lastSunZone)
+  ) {
+    lastSunDate = formData.date;
+    lastSunZone = $timeZone;
     updateSunTimes();
   }
 

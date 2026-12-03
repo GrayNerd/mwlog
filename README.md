@@ -195,7 +195,8 @@ Example `settings.json`:
   "dtr": "",
   "rts": "",
   "pollIntervalMs": 2000,
-  "theme": "dark",
+  "theme": "blue",
+  "themeVersion": 2,
   "distanceUnit": "km",
   "timeZone": "UTC",
   "dateFormat": "YYYY-MM-DD",
@@ -214,7 +215,7 @@ Example `settings.json`:
 }
 ```
 
-`theme` is one of `light`, `dark` (Blue Mode), or `neutral` (Dark Mode).
+`theme` is one of `light`, `blue` (Blue Mode), or `dark` (Dark Mode).
 `distanceUnit` is `km` or `mi`. `timeZone` is one of the fixed-offset zone keys
 listed in Settings (`UTC`, `Newfoundland`, `Atlantic`, `Eastern`, `Central`,
 `Mountain`, `Pacific`, `Alaska`, `Hawaii-Aleutian`); logging times are stored

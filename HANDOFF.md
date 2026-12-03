@@ -91,7 +91,8 @@ executable are migrated into the active directory on first run.
   "dtr": "",
   "rts": "",
   "pollIntervalMs": 2000,
-  "theme": "dark",
+  "theme": "blue",
+  "themeVersion": 2,
   "distanceUnit": "km",
   "timeZone": "UTC",
   "dateFormat": "YYYY-MM-DD",
@@ -103,9 +104,9 @@ executable are migrated into the active directory on first run.
 }
 ```
 
-- `theme`: **Light Mode**, **Blue Mode**, or **Dark Mode**. Storage keys remain
-  `light`, `dark` (Blue Mode), and `neutral` (Dark Mode) for compatibility with
-  existing settings files.
+- `theme`: **Light Mode** (`light`), **Blue Mode** (`blue`), or **Dark Mode**
+  (`dark`). `themeVersion` marks the migrated key scheme; older files used
+  `dark` for Blue Mode and `neutral` for Dark Mode.
 - `distanceUnit`: `km` | `mi`.
 - `timeZone`: `UTC`, `Newfoundland`, `Atlantic`, `Eastern`, `Central`,
   `Mountain`, `Pacific`, `Alaska`, `Hawaii-Aleutian`.

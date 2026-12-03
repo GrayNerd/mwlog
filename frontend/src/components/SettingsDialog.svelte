@@ -54,6 +54,7 @@
     rts: "",
     pollIntervalMs: 2000,
     theme: DEFAULT_THEME,
+    themeVersion: 2,
     distanceUnit: DISTANCE_KM,
     timeZone: DEFAULT_TIMEZONE,
     dateFormat: DEFAULT_DATE_FORMAT,

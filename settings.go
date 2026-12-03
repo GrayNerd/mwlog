@@ -38,14 +38,14 @@ const (
 // Theme values accepted by Settings.Theme.
 const (
 	ThemeLight = "light"
-	// ThemeBlue is the original blue-tinted dark palette. Its persisted value
-	// stays "dark" so existing settings files keep their appearance; the
-	// Settings UI calls it "Blue Mode".
-	ThemeBlue = "dark"
-	// ThemeDark is the grey-only dark palette. Its persisted value stays
-	// "neutral" so existing settings files keep their appearance; the Settings
-	// UI calls it "Dark Mode".
-	ThemeDark = "neutral"
+	// ThemeBlue is the original blue-tinted dark palette, shown as "Blue
+	// Mode".
+	ThemeBlue = "blue"
+	// ThemeDark is the grey-only dark palette, shown as "Dark Mode".
+	ThemeDark = "dark"
+	// currentThemeVersion marks settings that already use ThemeBlue "blue"
+	// and ThemeDark "dark"; older files are migrated on load.
+	currentThemeVersion = 2
 )
 
 // Distance units accepted by Settings.DistanceUnit. Distances are stored in
@@ -139,12 +139,15 @@ type Settings struct {
 	// pollIntervalChoices, or 0 for "Never" (no polling at all).
 	PollIntervalMs int `json:"pollIntervalMs"`
 
-	// Theme is the window colour scheme: "light", "dark" (the original
-	// blue-tinted palette, shown as "Blue Mode"), or "neutral" (the grey-only
-	// palette shown as "Dark Mode"; legacy storage key). Both windows read it,
-	// and the main window switches live when a saved change emits
-	// themeChanged.
+	// Theme is the window colour scheme: "light", "blue" (the original
+	// blue-tinted palette, shown as "Blue Mode"), or "dark" (the grey-only
+	// palette shown as "Dark Mode"). Both windows read it, and the main window
+	// switches live when a saved change emits themeChanged.
 	Theme string `json:"theme"`
+
+	// ThemeVersion records the theme-key migration. Files written before it
+	// existed used "dark" for Blue Mode and "neutral" for Dark Mode.
+	ThemeVersion int `json:"themeVersion"`
 
 	// DistanceUnit is how distances are shown in the main window: "km" or
 	// "mi". Distances are stored in kilometres and converted for display.
@@ -193,6 +196,7 @@ func defaultSettings() Settings {
 		BaudRate:       defaultBaudRate,
 		PollIntervalMs: defaultPollIntervalMs,
 		Theme:          ThemeBlue,
+		ThemeVersion:   currentThemeVersion,
 		DistanceUnit:   DistanceKilometers,
 		TimeZone:       TimeZoneUTC,
 		DateFormat:     DateFormatISO,
@@ -254,6 +258,7 @@ func (s Settings) normalized() Settings {
 	if s.Theme != ThemeLight && s.Theme != ThemeBlue && s.Theme != ThemeDark {
 		s.Theme = ThemeBlue
 	}
+	s.ThemeVersion = currentThemeVersion
 	if s.DistanceUnit != DistanceKilometers && s.DistanceUnit != DistanceMiles {
 		s.DistanceUnit = DistanceKilometers
 	}
@@ -386,6 +391,21 @@ func radioChanged(before, after Settings) bool {
 		before.RTS != after.RTS
 }
 
+// migrateLegacyTheme converts the pre-versioning theme keys to the current
+// values while preserving the palette each user had selected.
+func migrateLegacyTheme(s Settings) Settings {
+	switch s.Theme {
+	case "dark":
+		// The old "dark" key meant the blue-tinted Blue Mode.
+		s.Theme = ThemeBlue
+	case "neutral":
+		// The old "neutral" key meant the grey-only Dark Mode.
+		s.Theme = ThemeDark
+	}
+	s.ThemeVersion = currentThemeVersion
+	return s
+}
+
 // loadSettings reads the settings file, creating it with defaults when it
 // does not exist. A missing, unreadable, or malformed file never stops
 // startup: the defaults are used instead.
@@ -415,6 +435,16 @@ func loadSettings() Settings {
 	if err := json.Unmarshal(data, &loaded); err != nil {
 		log.Printf("Settings: could not parse %s: %v", path, err)
 		return defaultSettings()
+	}
+
+	// Settings written before themeVersion existed used the old theme keys.
+	// Inspect the raw object so a missing field can be distinguished from the
+	// default value supplied above.
+	var raw map[string]json.RawMessage
+	if rawErr := json.Unmarshal(data, &raw); rawErr == nil {
+		if _, hasVersion := raw["themeVersion"]; !hasVersion {
+			loaded = migrateLegacyTheme(loaded)
+		}
 	}
 
 	// The pre-hamlib-rework file carried a "rigControl" section instead of

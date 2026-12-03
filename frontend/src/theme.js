@@ -3,12 +3,11 @@
 // the document root; theme.css holds the three palettes.
 import { GetSettings } from "../bindings/mwlog/app.js";
 
-// Persisted values. "dark" is kept for the original blue-tinted palette so
-// existing settings files keep their appearance; "neutral" is the storage key
-// for the grey-only Dark Mode palette.
+// Persisted theme values. The settings migration converts the old "dark"
+// (Blue Mode) and "neutral" (Dark Mode) keys to these names.
 export const THEME_LIGHT = "light";
-export const THEME_BLUE = "dark";
-export const THEME_DARK = "neutral";
+export const THEME_BLUE = "blue";
+export const THEME_DARK = "dark";
 
 export const DEFAULT_THEME = THEME_LIGHT;
 

@@ -349,7 +349,7 @@
             title: "Longitude",
             field: "longitude",
             widthGrow: 1,
-            minWidth: 70,
+            minWidth: 80,
             maxWidth: 115,
             headerHozAlign: "center",
             hozAlign: "right",

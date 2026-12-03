@@ -44,8 +44,8 @@ MW band listening activities.
 ```bash
 git clone <repository-url>
 cd mwlog
-wails3 build                 # development build
-wails3 build PROD=true       # production build
+wails3 build                 # production build
+wails3 build DEV=true        # development build
 ```
 
 Both commands install the frontend dependencies, generate bindings and assets,
@@ -57,13 +57,13 @@ directory so they never modify your production log database or settings.
 Wails v3 uses a `Taskfile.yml`-based build system:
 
 ```bash
-wails3 build                 # Build the development binary (uses mwlog-dev data)
-wails3 build PROD=true       # Build the production binary (uses mwlog data)
+wails3 build                 # Build the production binary (uses mwlog data)
+wails3 build DEV=true        # Build the development binary (uses mwlog-dev data)
 wails3 dev                   # Run in development mode with hot reload
 wails3 task run              # Run the built binary
 wails3 task package          # Production package (AppImage/deb/rpm, .app/dmg, NSIS)
-wails3 build GOOS=windows    # Development cross-compile
-wails3 build PROD=true GOOS=windows  # Production cross-compile
+wails3 build GOOS=windows    # Production cross-compile
+wails3 build DEV=true GOOS=windows  # Development cross-compile
 ```
 
 ## Usage
@@ -170,8 +170,8 @@ import it automatically; you can re-import at any time with
 
 Settings, the log database, and cached FCC data are stored in the per-user data
 directory resolved by `go-app-paths`. Production builds use
-`~/.local/share/mwlog/` on Linux; development builds (`wails3 build` and
-`wails3 dev`) use `~/.local/share/mwlog-dev/` so they cannot overwrite
+`~/.local/share/mwlog/` on Linux; development builds (`wails3 build DEV=true`
+and `wails3 dev`) use `~/.local/share/mwlog-dev/` so they cannot overwrite
 production data. On first start, files left next to the executable by older
 versions are migrated into the active directory.
 
@@ -279,8 +279,8 @@ mwlog/
 ## Contributing
 
 1. Fork the repository and create a feature branch.
-2. Make your changes and build (`wails3 build` for development, or
-   `wails3 build PROD=true` for production).
+2. Make your changes and build (`wails3 build` for production, or
+   `wails3 build DEV=true` for development).
 3. Commit, push, and open a pull request.
 
 ## License

@@ -30,8 +30,8 @@ tasks:
           OBFUSCATED: '{{.OBFUSCATED}}'
           GARBLE_ARGS: '{{.GARBLE_ARGS}}'
     vars:
-      # Development is the default; production requires PROD=true.
-      DEV: '{{if eq .PROD "true"}}false{{else}}true{{end}}'
+      # Production is the default; DEV=true builds the development variant.
+      DEV: '{{.DEV | default "false"}}'
       DEFAULT_OUTPUT: '{{.BIN_DIR}}/{{.APP_NAME}}'
       OUTPUT: '{{ .OUTPUT | default .DEFAULT_OUTPUT }}'
       # Determine target architecture (defaults to host ARCH if not specified)
@@ -89,7 +89,7 @@ tasks:
           Docker image '{{.CROSS_IMAGE}}' not found.
           Build it first: wails3 task setup:docker
     cmds:
-      - docker run --rm -v "{{.ROOT_DIR}}:/app" {{.DOCKER_MOUNTS}} -e APP_NAME="{{.APP_NAME}}" -e DEV="{{.DEV}}" -e PROD="{{.PROD}}" {{if .EXTRA_TAGS}}-e EXTRA_TAGS="{{.EXTRA_TAGS}}"{{end}} {{if eq .OBFUSCATED "true"}}-e OBFUSCATED=true{{end}} {{if .GARBLE_ARGS}}-e GARBLE_ARGS="{{.GARBLE_ARGS}}"{{end}} "{{.CROSS_IMAGE}}" linux {{.DOCKER_ARCH}}
+      - docker run --rm -v "{{.ROOT_DIR}}:/app" {{.DOCKER_MOUNTS}} -e APP_NAME="{{.APP_NAME}}" -e DEV="{{.DEV}}" {{if .EXTRA_TAGS}}-e EXTRA_TAGS="{{.EXTRA_TAGS}}"{{end}} {{if eq .OBFUSCATED "true"}}-e OBFUSCATED=true{{end}} {{if .GARBLE_ARGS}}-e GARBLE_ARGS="{{.GARBLE_ARGS}}"{{end}} "{{.CROSS_IMAGE}}" linux {{.DOCKER_ARCH}}
       - cmd: docker run --rm -v "{{.ROOT_DIR}}:/app" alpine chown -R $(id -u):$(id -g) /app/bin
         platforms: [linux, darwin]
       - mkdir -p {{.BIN_DIR}}
@@ -108,7 +108,7 @@ tasks:
     deps:
       - task: build
         vars:
-          PROD: 'true'
+          DEV: 'false'
     cmds:
       - task: create:appimage
       - task: create:deb
@@ -121,7 +121,7 @@ tasks:
     deps:
       - task: build
         vars:
-          PROD: 'true'
+          DEV: 'false'
       - task: generate:dotdesktop
     cmds:
       - cp "{{.APP_BINARY}}" "{{.APP_NAME}}"
@@ -139,7 +139,7 @@ tasks:
     deps:
       - task: build
         vars:
-          PROD: 'true'
+          DEV: 'false'
     cmds:
       - task: generate:dotdesktop
       - task: generate:deb
@@ -149,7 +149,7 @@ tasks:
     deps:
       - task: build
         vars:
-          PROD: 'true'
+          DEV: 'false'
     cmds:
       - task: generate:dotdesktop
       - task: generate:rpm
@@ -159,7 +159,7 @@ tasks:
     deps:
       - task: build
         vars:
-          PROD: 'true'
+          DEV: 'false'
     cmds:
       - task: generate:dotdesktop
       - task: generate:aur

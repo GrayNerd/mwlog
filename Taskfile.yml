@@ -18,11 +18,11 @@ includes:
 
 tasks:
   build:
-    summary: Builds the application (development unless PROD=true)
+    summary: Builds the application (production unless DEV=true)
     cmds:
       - task: "{{.GOOS}}:build"
         vars:
-          PROD: '{{.PROD}}'
+          DEV: '{{.DEV}}'
 
   package:
     summary: Packages a production build of the application

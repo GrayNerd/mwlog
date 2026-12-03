@@ -14,7 +14,8 @@ Working notes for whoever picks up **MW Log** next. Read this together with
   left-align callsign*
 
 There is no automated test suite; verification is `go build ./...`,
-`npm run build`, and manual UI checks with `wails3 dev` / `wails3 build`.
+`npm run build`, and manual UI checks with `wails3 dev` / `wails3 build
+DEV=true`.
 
 ## Recent work (most recent first)
 
@@ -138,14 +139,14 @@ go build -tags production ./...     # production variant
 wails3 task generate:bindings       # after Go model/service changes
 cd frontend && npm run build        # Svelte/Vite build
 wails3 dev                          # run with hot reload (development data)
-wails3 build                        # development binary in bin/
-wails3 build PROD=true              # production binary in bin/
+wails3 build                        # production binary in bin/
+wails3 build DEV=true               # development binary in bin/
 ```
 
-`wails3 build` and `wails3 dev` compile without the `production` tag and use
-`mwlog-dev`; only `wails3 build PROD=true` uses the production `mwlog` data
-directory. Packaging tasks (`wails3 task package`, installers) force
-`PROD=true` internally.
+`wails3 build` compiles with the `production` tag and uses the `mwlog` data
+directory. `wails3 build DEV=true` and `wails3 dev` compile without the
+`production` tag and use `mwlog-dev`. Packaging tasks (`wails3 task package`,
+installers) build production internally.
 
 Bindings **must** be regenerated whenever an exported Go method or model
 changes; otherwise the typed JS layer and `eventdata.d.ts` drift.

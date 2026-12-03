@@ -14,8 +14,13 @@ import { loadDateFormat } from './dateformat.js'
 // which root component to mount.
 const isSettingsWindow = window.location.hash === '#settings'
 
+const target = document.getElementById('app')
+if (!target) {
+  throw new Error('App target element #app not found')
+}
+
 const app = new (isSettingsWindow ? SettingsWindow : App)({
-  target: document.getElementById('app'),
+  target,
 })
 
 // Apply the saved theme before the window renders its first frame.

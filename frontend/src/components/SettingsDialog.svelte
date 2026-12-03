@@ -17,6 +17,10 @@
   import { applyTheme, DEFAULT_THEME, THEME_OPTIONS } from "../theme.js";
   import { DISTANCE_KM, DISTANCE_OPTIONS, formatCoordinate } from "../units.js";
   import { DEFAULT_TIMEZONE, TIMEZONE_OPTIONS } from "../timezone.js";
+  import {
+    DATE_FORMAT_OPTIONS,
+    DEFAULT_DATE_FORMAT,
+  } from "../dateformat.js";
 
   const DEFAULT_REMOTE_ADDRESS = "localhost:4532";
   const pollChoices = [250, 500, 1000, 2000, 5000];
@@ -52,6 +56,7 @@
     theme: DEFAULT_THEME,
     distanceUnit: DISTANCE_KM,
     timeZone: DEFAULT_TIMEZONE,
+    dateFormat: DEFAULT_DATE_FORMAT,
     location: { description: "", latitude: "", longitude: "" },
     equipment: { receiver: "", antenna: "" },
     locations: [],
@@ -790,6 +795,22 @@
                       name="distance-unit"
                       value={option.value}
                       bind:group={settings.distanceUnit}
+                    />
+                    <span>{option.label}</span>
+                  </label>
+                {/each}
+              </div>
+            </div>
+            <div class="input-group">
+              <span class="input-label">Data Format:</span>
+              <div class="radio-row">
+                {#each DATE_FORMAT_OPTIONS as option (option.value)}
+                  <label>
+                    <input
+                      type="radio"
+                      name="date-format"
+                      value={option.value}
+                      bind:group={settings.dateFormat}
                     />
                     <span>{option.label}</span>
                   </label>

@@ -113,6 +113,7 @@
  * @property {string} theme - Theme is the window colour scheme: "light", "dark" (the original blue-tinted palette, shown as "Blue Mode"), or "neutral" (the neutral grey dark palette). Both windows read it, and the main window switches live when a saved change emits themeChanged.
  * @property {string} distanceUnit - DistanceUnit is how distances are shown in the main window: "km" or "mi". Distances are stored in kilometres and converted for display.
  * @property {string} timeZone - TimeZone is the zone used to enter and display logging times. Times are always stored in UTC; this only affects entry and display.
+ * @property {string} dateFormat - DateFormat controls how dates are shown and accepted in the logging form and list. Dates are stored in ISO form regardless of this value.
  * @property {LocationConfig} location - MW Log's own settings sections.
  * @property {EquipmentConfig} equipment
  * @property {LocationEntry[] | null} locations - Saved choices for the Shack Details comboboxes. Each location carries the coordinates copied into the form when it is selected.

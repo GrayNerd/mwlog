@@ -14,6 +14,7 @@
   import { Events } from "@wailsio/runtime";
   import { applyTheme } from "./theme.js";
   import { setDistanceUnit } from "./units.js";
+  import { setDateFormat } from "./dateformat.js";
   import { formatCityName } from "./city.js";
   import { timeZone, toUtc, toZone, nowInZone, setTimeZone, msToZone } from "./timezone.js";
   import FCCList from "./components/FCCList.svelte";
@@ -37,6 +38,7 @@
   let unsubscribeDistanceUnit = null;
   let unsubscribeTimeZone = null;
   let unsubscribeLocation = null;
+  let unsubscribeDateFormat = null;
 
   // The shack coordinates come from Settings and are the reference point for
   // distance and bearing when the station coordinates are edited by hand.
@@ -404,6 +406,10 @@
       };
     });
 
+    unsubscribeDateFormat = Events.On("dateFormatChanged", (event) => {
+      setDateFormat(event.data);
+    });
+
     const backendConnected = await testBackendConnection();
 
     if (!backendConnected) {
@@ -457,6 +463,10 @@
     if (unsubscribeLocation) {
       unsubscribeLocation();
       unsubscribeLocation = null;
+    }
+    if (unsubscribeDateFormat) {
+      unsubscribeDateFormat();
+      unsubscribeDateFormat = null;
     }
   });
 

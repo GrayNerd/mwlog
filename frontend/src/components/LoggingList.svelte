@@ -4,6 +4,7 @@
   import { TabulatorFull as Tabulator } from "tabulator-tables";
   import { distanceUnit, formatDistance, formatCoordinate, formatBearing } from "../units.js";
   import { timeZone, toZone } from "../timezone.js";
+  import { dateFormat, formatDate } from "../dateformat.js";
 
   // Props
   export let formData;
@@ -18,8 +19,15 @@
   let pendingDelete = null;
   let cancelDeleteButton;
 
-  // Re-render formatted cells when the display unit or time zone changes.
-  $: if (localTableInitialized && table && $distanceUnit && $timeZone) {
+  // Re-render formatted cells when the display unit, time zone, or date
+  // format changes.
+  $: if (
+    localTableInitialized &&
+    table &&
+    $distanceUnit &&
+    $timeZone &&
+    $dateFormat
+  ) {
     table.redraw();
   }
 
@@ -149,7 +157,10 @@
             hozAlign: "center",
             formatter: function (cell) {
               const row = cell.getRow().getData();
-              return toZone(row.dateHeard, row.timeHeard, $timeZone).date;
+              return formatDate(
+                toZone(row.dateHeard, row.timeHeard, $timeZone).date,
+                $dateFormat
+              );
             },
           },
           {

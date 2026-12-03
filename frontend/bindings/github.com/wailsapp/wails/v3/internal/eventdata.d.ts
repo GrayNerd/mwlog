@@ -13,6 +13,7 @@ declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
             "connectionStatus": boolean;
+            "dateFormatChanged": string;
             "distanceUnitChanged": string;
             "frequencyUpdate": number;
             "locationChanged": main$0.LocationConfig;

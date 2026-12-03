@@ -81,6 +81,20 @@ var timeZoneChoices = []string{
 	TimeZoneHawaiiAleutian,
 }
 
+// Date formats accepted by Settings.DateFormat. Dates are stored in ISO form;
+// this only controls how the logging form and list display and accept them.
+const (
+	DateFormatISO = "YYYY-MM-DD"
+	DateFormatUS  = "MM-DD-YYYY"
+	DateFormatEU  = "DD-MM-YYYY"
+)
+
+var dateFormatChoices = []string{
+	DateFormatISO,
+	DateFormatUS,
+	DateFormatEU,
+}
+
 // baudRateChoices are the serial speeds offered in the Radio tab.
 var baudRateChoices = []int{1200, 2400, 4800, 9600, 14400, 19200, 28800, 38400, 57600, 76800, 115200}
 
@@ -137,6 +151,10 @@ type Settings struct {
 	// always stored in UTC; this only affects entry and display.
 	TimeZone string `json:"timeZone"`
 
+	// DateFormat controls how dates are shown and accepted in the logging
+	// form and list. Dates are stored in ISO form regardless of this value.
+	DateFormat string `json:"dateFormat"`
+
 	// MW Log's own settings sections.
 	Location  LocationConfig  `json:"location"`
 	Equipment EquipmentConfig `json:"equipment"`
@@ -174,6 +192,7 @@ func defaultSettings() Settings {
 		Theme:          ThemeBlue,
 		DistanceUnit:   DistanceKilometers,
 		TimeZone:       TimeZoneUTC,
+		DateFormat:     DateFormatISO,
 		Location: LocationConfig{
 			// Empty coordinates mean "not set"; the logging features treat
 			// them accordingly.
@@ -237,6 +256,9 @@ func (s Settings) normalized() Settings {
 	}
 	if !containsString(timeZoneChoices, s.TimeZone) {
 		s.TimeZone = TimeZoneUTC
+	}
+	if !containsString(dateFormatChoices, s.DateFormat) {
+		s.DateFormat = DateFormatISO
 	}
 	s = normalizeRadio(s)
 	if s.Equipment.Receiver == "" {
@@ -523,6 +545,10 @@ func (a *App) SaveSettings(s Settings) error {
 	if previous.TimeZone != s.TimeZone {
 		// Tell the open main window to switch time zones immediately.
 		emitEvent("timeZoneChanged", s.TimeZone)
+	}
+	if previous.DateFormat != s.DateFormat {
+		// Tell the open main window to switch date formats immediately.
+		emitEvent("dateFormatChanged", s.DateFormat)
 	}
 	if previous.Location != s.Location {
 		// Keep the main window's shack coordinates current for distance and

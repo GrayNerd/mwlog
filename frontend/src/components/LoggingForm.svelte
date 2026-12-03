@@ -2,6 +2,12 @@
   import { onMount } from "svelte";
   import { distanceUnit, formatDistance, formatBearing } from "../units.js";
   import { timeZone, nowInZone } from "../timezone.js";
+  import {
+    dateFormat,
+    datePlaceholder,
+    formatDate,
+    parseDateInput,
+  } from "../dateformat.js";
 
   export let formData;
   export let stateValid = true;
@@ -100,6 +106,17 @@
 
   const statesAndProvinces = Object.keys(stateToCountry);
 
+  // The date input is shown in the selected display format, while
+  // formData.date stays ISO for UTC conversion and sunrise/sunset maths.
+  let dateText = "";
+  let dateEditing = false;
+  let dateInvalid = false;
+
+  $: if (!dateEditing) {
+    dateText = formData.date ? formatDate(formData.date, $dateFormat) : "";
+    dateInvalid = false;
+  }
+
   // Computed property for time validation
   $: isTimeValid = (() => {
     if (!formData.time) return false;
@@ -150,6 +167,31 @@
 
   function getFormattedTime() {
     return nowInZone($timeZone).time;
+  }
+
+  function handleDateFocus() {
+    dateEditing = true;
+  }
+
+  function handleDateInput(event) {
+    dateEditing = true;
+    dateText = event.target.value;
+    const iso = parseDateInput(dateText, $dateFormat);
+    formData.date = iso || "";
+    dateInvalid = !iso && dateText.trim() !== "";
+    updateDateTimeFields();
+  }
+
+  function handleDateBlur() {
+    dateEditing = false;
+    if (formData.date) {
+      dateText = formatDate(formData.date, $dateFormat);
+      dateInvalid = false;
+    } else {
+      dateText = "";
+      dateInvalid = false;
+    }
+    updateDateTimeFields();
   }
 
   onMount(() => {
@@ -252,12 +294,21 @@
           <label for="date">Date</label>
           <input
             id="date"
-            type="date"
-            bind:value={formData.date}
-            on:change={updateDateTimeFields}
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            spellcheck="false"
+            maxlength="10"
+            bind:value={dateText}
+            on:focus={handleDateFocus}
+            on:input={handleDateInput}
+            on:blur={handleDateBlur}
+            placeholder={datePlaceholder($dateFormat)}
+            title={`Enter date as ${$dateFormat}`}
             required
-            class:field-valid={formData.date}
-            class:field-empty={!formData.date}
+            class:field-valid={formData.date && !dateInvalid}
+            class:field-invalid={dateInvalid}
+            class:field-empty={!dateText}
           />
         </div>
 

@@ -106,6 +106,9 @@ wails3 build PROD=true GOOS=windows  # Production cross-compile
   - **Distance** — show distances in **Kilometers** or **Miles**. Distances are
     always displayed as whole numbers; changing the unit does not alter stored
     data.
+  - **Data Format** — how dates are shown and entered in the logging form and
+    logging list: **YYYY-MM-DD**, **MM-DD-YYYY**, or **DD-MM-YYYY**. Dates are
+    always stored internally in ISO form.
   - **Time Zone** — the zone used to enter and display logging times. Times are
     always stored in UTC; choosing a zone only changes entry and display.
     Sunrise and sunset are shown in the same zone. Choices: UTC, Newfoundland,
@@ -196,6 +199,7 @@ Example `settings.json`:
   "theme": "dark",
   "distanceUnit": "km",
   "timeZone": "UTC",
+  "dateFormat": "YYYY-MM-DD",
   "location": {
     "description": "",
     "latitude": "",
@@ -215,7 +219,8 @@ Example `settings.json`:
 `distanceUnit` is `km` or `mi`. `timeZone` is one of the fixed-offset zone keys
 listed in Settings (`UTC`, `Newfoundland`, `Atlantic`, `Eastern`, `Central`,
 `Mountain`, `Pacific`, `Alaska`, `Hawaii-Aleutian`); logging times are stored
-in UTC regardless.
+in UTC regardless. `dateFormat` is `YYYY-MM-DD`, `MM-DD-YYYY`, or
+`DD-MM-YYYY`; stored dates remain ISO.
 
 ## Development
 

@@ -163,7 +163,6 @@ import it automatically; you can re-import at any time with
 | -------- | ------------------- |
 | `Ctrl+S` | Open Settings       |
 | `Ctrl+I` | Import FCC data     |
-| `Ctrl+R` | Refresh view        |
 | `Ctrl+Q` | Exit                |
 
 ## Data and configuration

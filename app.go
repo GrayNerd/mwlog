@@ -638,11 +638,6 @@ func (a *App) setupMenu() *application.Menu {
 		OnClick(func(ctx *application.Context) {
 			a.ShowSettingsDialog()
 		})
-	appMenu.Add("Refresh").
-		SetAccelerator("CmdOrCtrl+r").
-		OnClick(func(ctx *application.Context) {
-			application.Get().Event.Emit("refresh")
-		})
 	appMenu.AddSeparator()
 	appMenu.Add("Exit").
 		SetAccelerator("CmdOrCtrl+q").

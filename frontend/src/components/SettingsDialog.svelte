@@ -1024,10 +1024,17 @@
     display: flex;
     align-items: center;
     gap: 18px;
+    /* The Location combobox ends before its "+" button; reserve the same
+     * space so the longitude input's right edge matches the combobox. */
+    padding-right: calc(2.2rem + 8px);
   }
 
   .coordinate-row .input-group {
     flex: 0 0 auto;
+  }
+
+  .coordinate-row .input-group:last-child {
+    margin-left: auto;
   }
 
   .control-label {

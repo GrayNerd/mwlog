@@ -1,0 +1,11 @@
+{
+  "languages": {
+    "Svelte": {
+      "language_servers": [
+        "svelte-language-server",
+        "!svelte-effect-runtime-language-server",
+        "..."
+      ]
+    }
+  }
+}

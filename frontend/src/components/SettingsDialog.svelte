@@ -696,7 +696,7 @@
                 bind:value={settings.location.description}
                 on:change={onLocationChange}
               >
-                <option value="">Select...</option>
+                <option value="" disabled hidden></option>
                 {#each locationOptions as loc (loc.name)}
                   <option value={loc.name}>{loc.name}</option>
                 {/each}
@@ -748,7 +748,7 @@
             <div class="input-group">
               <label for="receiver" class="input-label">Receiver:</label>
               <select id="receiver" class="input-field" bind:value={settings.equipment.receiver}>
-                <option value="">Select...</option>
+                <option value="" disabled hidden></option>
                 {#each receiverOptions as name (name)}
                   <option value={name}>{name}</option>
                 {/each}
@@ -766,7 +766,7 @@
             <div class="input-group">
               <label for="antenna" class="input-label">Antenna:</label>
               <select id="antenna" class="input-field" bind:value={settings.equipment.antenna}>
-                <option value="">Select...</option>
+                <option value="" disabled hidden></option>
                 {#each antennaOptions as name (name)}
                   <option value={name}>{name}</option>
                 {/each}

@@ -783,7 +783,7 @@
             </div>
           </fieldset>
 
-          <fieldset class="settings-group">
+          <fieldset class="settings-group misc-group">
             <legend>Miscellaneous</legend>
             <div class="input-group">
               <span class="input-label">Distance:</span>
@@ -1162,6 +1162,12 @@
     display: inline-block;
     width: auto;
     align-self: flex-start;
+  }
+
+  /* Give Misc rows the same control-height spacing as the Shack Details
+   * fields, so their labels are separated by a matching vertical distance. */
+  .misc-group .input-group {
+    min-height: 2.2rem;
   }
 
   .rig-row {

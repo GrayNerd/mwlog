@@ -42,8 +42,10 @@ const (
 	// stays "dark" so existing settings files keep their appearance; the
 	// Settings UI calls it "Blue Mode".
 	ThemeBlue = "dark"
-	// ThemeNeutral is the newer dark palette built from neutral greys only.
-	ThemeNeutral = "neutral"
+	// ThemeDark is the grey-only dark palette. Its persisted value stays
+	// "neutral" so existing settings files keep their appearance; the Settings
+	// UI calls it "Dark Mode".
+	ThemeDark = "neutral"
 )
 
 // Distance units accepted by Settings.DistanceUnit. Distances are stored in
@@ -138,9 +140,10 @@ type Settings struct {
 	PollIntervalMs int `json:"pollIntervalMs"`
 
 	// Theme is the window colour scheme: "light", "dark" (the original
-	// blue-tinted palette, shown as "Blue Mode"), or "neutral" (the neutral
-	// grey dark palette). Both windows read it, and the main window switches
-	// live when a saved change emits themeChanged.
+	// blue-tinted palette, shown as "Blue Mode"), or "neutral" (the grey-only
+	// palette shown as "Dark Mode"; legacy storage key). Both windows read it,
+	// and the main window switches live when a saved change emits
+	// themeChanged.
 	Theme string `json:"theme"`
 
 	// DistanceUnit is how distances are shown in the main window: "km" or
@@ -248,7 +251,7 @@ func (s Settings) normalized() Settings {
 	if s.RadioAddress == "" {
 		s.RadioAddress = defaultRadioAddress
 	}
-	if s.Theme != ThemeLight && s.Theme != ThemeBlue && s.Theme != ThemeNeutral {
+	if s.Theme != ThemeLight && s.Theme != ThemeBlue && s.Theme != ThemeDark {
 		s.Theme = ThemeBlue
 	}
 	if s.DistanceUnit != DistanceKilometers && s.DistanceUnit != DistanceMiles {
@@ -347,7 +350,7 @@ func themeBackground(theme string) application.RGBA {
 	switch theme {
 	case ThemeLight:
 		return application.NewRGB(244, 246, 249)
-	case ThemeNeutral:
+	case ThemeDark:
 		return application.NewRGB(30, 30, 30)
 	default:
 		// ThemeBlue (and the dark default) use the blue-tinted background.

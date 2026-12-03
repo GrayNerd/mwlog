@@ -103,7 +103,9 @@ executable are migrated into the active directory on first run.
 }
 ```
 
-- `theme`: `light` | `dark` (shown as "Blue Mode") | `neutral` ("Dark Mode").
+- `theme`: **Light Mode**, **Blue Mode**, or **Dark Mode**. Storage keys remain
+  `light`, `dark` (Blue Mode), and `neutral` (Dark Mode) for compatibility with
+  existing settings files.
 - `distanceUnit`: `km` | `mi`.
 - `timeZone`: `UTC`, `Newfoundland`, `Atlantic`, `Eastern`, `Central`,
   `Mountain`, `Pacific`, `Alaska`, `Hawaii-Aleutian`.

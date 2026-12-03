@@ -4,19 +4,19 @@
 import { GetSettings } from "../bindings/mwlog/app.js";
 
 // Persisted values. "dark" is kept for the original blue-tinted palette so
-// existing settings files keep their appearance; "neutral" is the newer
-// grey-only dark palette.
+// existing settings files keep their appearance; "neutral" is the storage key
+// for the grey-only Dark Mode palette.
 export const THEME_LIGHT = "light";
 export const THEME_BLUE = "dark";
-export const THEME_NEUTRAL = "neutral";
+export const THEME_DARK = "neutral";
 
-export const DEFAULT_THEME = THEME_BLUE;
+export const DEFAULT_THEME = THEME_LIGHT;
 
 // Labels shown in Settings > Appearance.
 export const THEME_OPTIONS = [
   { value: THEME_LIGHT, label: "Light Mode" },
   { value: THEME_BLUE, label: "Blue Mode" },
-  { value: THEME_NEUTRAL, label: "Dark Mode" },
+  { value: THEME_DARK, label: "Dark Mode" },
 ];
 
 // applyTheme switches the current window to the given theme without waiting
@@ -24,9 +24,9 @@ export const THEME_OPTIONS = [
 export function applyTheme(theme) {
   const root = document.documentElement;
   const light = theme === THEME_LIGHT;
-  const neutral = theme === THEME_NEUTRAL;
+  const dark = theme === THEME_DARK;
   root.classList.toggle("theme-light", light);
-  root.classList.toggle("theme-neutral", neutral);
+  root.classList.toggle("theme-dark", dark);
   root.style.colorScheme = light ? "light" : "dark";
 }
 

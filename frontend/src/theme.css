@@ -1,6 +1,6 @@
 /* Shared colour palette for every window. The blue-tinted dark values are the
- * default (declared on :root and used by "Blue Mode"); html.theme-neutral is
- * the neutral-grey dark palette and html.theme-light is the light palette.
+ * default (declared on :root and used by "Blue Mode"); html.theme-dark is the
+ * grey-only dark palette and html.theme-light is the light palette.
  * Components reference these variables instead of hard-coded colours so both
  * windows switch together. */
 
@@ -33,9 +33,9 @@
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23a0a0a0' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
-/* Dark Mode: neutral greys only, with no blue (or other hue) tint in the
+/* Dark Mode: grey-only palette, with no blue (or other hue) tint in the
  * window chrome. Semantic colours (save/error/warning) are unchanged. */
-html.theme-neutral {
+html.theme-dark {
   color-scheme: dark;
 
   --bg: #1e1e1e;

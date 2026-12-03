@@ -283,9 +283,9 @@
           {
             title: "Station",
             field: "station",
-            width: 90,
+            widthGrow: 1,
             minWidth: 90,
-            maxWidth: 90,
+            maxWidth: 120,
             headerHozAlign: "center",
             hozAlign: "left",
           },
@@ -300,9 +300,9 @@
           {
             title: "State",
             field: "state",
-            width: 70,
+            widthGrow: 1,
             minWidth: 70,
-            maxWidth: 70,
+            maxWidth: 120,
             headerHozAlign: "center",
             hozAlign: "center",
           },
@@ -318,18 +318,18 @@
           {
             title: "Day Pwr",
             field: "dayPower",
-            width: 80,
+            widthGrow: 1,
             minWidth: 80,
-            maxWidth: 80,
+            maxWidth: 130,
             headerHozAlign: "center",
             hozAlign: "right",
           },
           {
             title: "Night Pwr",
             field: "nightPower",
-            width: 80,
+            widthGrow: 1,
             minWidth: 80,
-            maxWidth: 80,
+            maxWidth: 130,
             headerHozAlign: "center",
             hozAlign: "right",
           },
@@ -338,6 +338,7 @@
             field: "latitude",
             widthGrow: 1,
             minWidth: 70,
+            maxWidth: 115,
             headerHozAlign: "center",
             hozAlign: "right",
             formatter: function (cell) {
@@ -349,6 +350,7 @@
             field: "longitude",
             widthGrow: 1,
             minWidth: 70,
+            maxWidth: 115,
             headerHozAlign: "center",
             hozAlign: "right",
             formatter: function (cell) {
@@ -358,9 +360,9 @@
           {
             title: "Distance",
             field: "distance",
-            width: 90,
+            widthGrow: 1,
             minWidth: 90,
-            maxWidth: 90,
+            maxWidth: 120,
             headerHozAlign: "center",
             hozAlign: "right",
             formatter: function (cell) {
@@ -370,9 +372,9 @@
           {
             title: "Bearing",
             field: "bearing",
-            width: 80,
+            widthGrow: 1,
             minWidth: 80,
-            maxWidth: 80,
+            maxWidth: 100,
             headerHozAlign: "center",
             hozAlign: "right",
             formatter: function (cell) {
@@ -395,9 +397,9 @@
           {
             title: "Actions",
             field: "actions",
-            width: 70,
+            widthGrow: 1,
             minWidth: 70,
-            maxWidth: 70,
+            maxWidth: 80,
             headerHozAlign: "center",
             hozAlign: "center",
             headerSort: false,

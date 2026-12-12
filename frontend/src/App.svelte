@@ -20,7 +20,7 @@
   import FCCList from "./components/FCCList.svelte";
   import FreqList from "./components/FreqList.svelte";
   import LoggingList from "./components/LoggingList.svelte";
-  import LoggingForm from "./components/LoggingForm.svelte"; // Add this import
+  import LoggingForm from "./components/LoggingForm.svelte";
 
   let loading = false;
   let error = null;

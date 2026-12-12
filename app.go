@@ -150,6 +150,32 @@ func (a *App) ShowSettingsDialog() {
 	}()
 }
 
+// ShowMapWindow opens the map in a separate window (or focuses it if already
+// open). It is used by the app menu.
+func (a *App) ShowMapWindow() {
+	// If the map window is already open, just focus it
+	if w, exists := application.Get().Window.GetByName("map"); exists {
+		w.Focus()
+		return
+	}
+
+	// The Map window loads the "#map" route, which
+	// frontend/src/main.js mounts with the Map component. It is resizable and
+	// gets an empty per-window menu so it does not fall back to the app menu.
+	application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
+		Name:             "map",
+		Title:            "Map",
+		Width:            1000,
+		Height:           700,
+		InitialPosition:  application.WindowCentered,
+		URL:              "/#map",
+		BackgroundColour: themeBackground(a.currentSettings().Theme),
+		Linux: application.LinuxWindow{
+			Menu: application.NewMenu(),
+		},
+	})
+}
+
 func NewApp() *App {
 	return &App{
 		pollWake: make(chan struct{}, 1),
@@ -637,6 +663,10 @@ func (a *App) setupMenu() *application.Menu {
 		SetAccelerator("CmdOrCtrl+s").
 		OnClick(func(ctx *application.Context) {
 			a.ShowSettingsDialog()
+		})
+	appMenu.Add("Map").
+		OnClick(func(ctx *application.Context) {
+			a.ShowMapWindow()
 		})
 	appMenu.AddSeparator()
 	appMenu.Add("Exit").

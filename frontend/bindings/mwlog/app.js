@@ -220,6 +220,15 @@ export function SetFrequency(frequencykHz) {
 }
 
 /**
+ * ShowMapWindow opens the map in a separate window (or focuses it if already
+ * open). It is used by the app menu.
+ * @returns {$CancellablePromise<void>}
+ */
+export function ShowMapWindow() {
+    return $Call.ByID(4188141990);
+}
+
+/**
  * ShowSettingsDialog opens the settings window (or focuses it if already open).
  * It is used by the app menu and its CmdOrCtrl+s accelerator.
  * @returns {$CancellablePromise<void>}

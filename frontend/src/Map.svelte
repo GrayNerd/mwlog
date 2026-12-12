@@ -1,111 +1,337 @@
 <script>
-import { onMount } from 'svelte';
-import Map from 'ol/Map.js';
-import View from 'ol/View.js';
-import Overlay from 'ol/Overlay.js';
-import Feature from 'ol/Feature.js';
-import Point from 'ol/geom/Point.js';
-import TileLayer from 'ol/layer/Tile.js';
-import VectorLayer from 'ol/layer/Vector.js';
-import VectorSource from 'ol/source/Vector.js';
-import OSM from 'ol/source/OSM.js';
-import { Icon, Style } from 'ol/style.js';
+  import { onMount, onDestroy } from "svelte";
+  import { GetAllLoggings } from "../bindings/mwlog/app.js";
+  import Map from "ol/Map.js";
+  import View from "ol/View.js";
+  import TileLayer from "ol/layer/Tile.js";
+  import VectorLayer from "ol/layer/Vector.js";
+  import VectorSource from "ol/source/Vector.js";
+  import OSM from "ol/source/OSM.js";
+  import GeoJSON from "ol/format/GeoJSON.js";
+  import { Fill, Stroke, Style } from "ol/style.js";
+  import { transform } from "ol/proj.js";
 
-let map = null;
-let markers = [];
+  let loggings = [];
 
-onMount(() => {
-    // Initialize map
-    const vectorSource = new VectorSource({
-      useSpatialIndex: true,
+  let map = null;
+  let countriesLayer = null;
+  let statesLayer = null;
+
+  const CENTER = transform([-100, 40], "EPSG:4326", "EPSG:3857");
+
+  const LOGGED_FILL = new Fill({
+    color: "rgba(34, 139, 34, 0.6)",
+  });
+  const LOGGED_STROKE = new Stroke({
+    color: "rgba(0, 100, 0, 0.8)",
+    width: 1,
+  });
+  const LOGGED_STYLE = new Style({ fill: LOGGED_FILL, stroke: LOGGED_STROKE });
+
+  const UNLOGGED_FILL = new Fill({
+    color: "rgba(200, 200, 200, 0.15)",
+  });
+  const UNLOGGED_STROKE = new Stroke({
+    color: "rgba(120, 120, 120, 0.4)",
+    width: 0.5,
+  });
+  const UNLOGGED_STYLE = new Style({ fill: UNLOGGED_FILL, stroke: UNLOGGED_STROKE });
+
+  // Full state name -> USPS 2-letter code (matches the codes stored in
+  // loggings). Keys are normalised (lowercase, no accents/punctuation).
+  const US_STATE_CODES = {
+    "alabama": "AL", "alaska": "AK", "arizona": "AZ", "arkansas": "AR",
+    "california": "CA", "colorado": "CO", "connecticut": "CT",
+    "delaware": "DE", "district of columbia": "DC", "florida": "FL",
+    "georgia": "GA", "hawaii": "HI", "idaho": "ID", "illinois": "IL",
+    "indiana": "IN", "iowa": "IA", "kansas": "KS", "kentucky": "KY",
+    "louisiana": "LA", "maine": "ME", "maryland": "MD",
+    "massachusetts": "MA", "michigan": "MI", "minnesota": "MN",
+    "mississippi": "MS", "missouri": "MO", "montana": "MT",
+    "nebraska": "NE", "nevada": "NV", "new hampshire": "NH",
+    "new jersey": "NJ", "new mexico": "NM", "new york": "NY",
+    "north carolina": "NC", "north dakota": "ND", "ohio": "OH",
+    "oklahoma": "OK", "oregon": "OR", "pennsylvania": "PA",
+    "rhode island": "RI", "south carolina": "SC", "south dakota": "SD",
+    "tennessee": "TN", "texas": "TX", "utah": "UT", "vermont": "VT",
+    "virginia": "VA", "washington": "WA", "west virginia": "WV",
+    "wisconsin": "WI", "wyoming": "WY",
+  };
+
+  // Full province/territory name -> 2-letter code used in loggings.
+  const CA_PROVINCE_CODES = {
+    "alberta": "AB", "british columbia": "BC", "manitoba": "MB",
+    "new brunswick": "NB", "newfoundland and labrador": "NL",
+    "newfoundland": "NL", "labrador": "NL",
+    "northwest territories": "NT", "nova scotia": "NS", "nunavut": "NU",
+    "ontario": "ON", "prince edward island": "PE", "quebec": "QC",
+    "saskatchewan": "SK", "yukon": "YT", "yukon territory": "YT",
+  };
+
+  // Country name aliases so a logging's country matches the world GeoJSON
+  // "name" value (e.g. "United States" vs "United States of America").
+  const COUNTRY_ALIASES = {
+    "united states": "united states",
+    "united states of america": "united states",
+    "usa": "united states", "us": "united states",
+    "u s": "united states", "u s a": "united states",
+    "united kingdom": "united kingdom", "uk": "united kingdom",
+    "great britain": "united kingdom",
+    "russia": "russia", "russian federation": "russia",
+    "south korea": "south korea", "republic of korea": "south korea",
+    "korea republic of": "south korea",
+    "north korea": "north korea",
+    "czech republic": "czech republic", "czechia": "czech republic",
+    "mexico": "mexico", "united mexican states": "mexico",
+  };
+
+  function normalize(text) {
+    return String(text ?? "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+  }
+
+  function canonicalCountry(name) {
+    const n = normalize(name);
+    return COUNTRY_ALIASES[n] || n;
+  }
+
+  // Build the logged lookups from database rows:
+  //   countries - canonical country names with any logging
+  //   whole     - countries logged with no state (whole-country logging)
+  //   states    - "country|CODE" and "country|fullname" for state loggings
+  function buildLogged(loggings) {
+    const countries = new Set();
+    const whole = new Set();
+    const states = new Set();
+    for (const l of loggings) {
+      const country = canonicalCountry(l.country);
+      if (!country) continue;
+      countries.add(country);
+      const rawState = String(l.state ?? "").trim();
+      if (!rawState) {
+        whole.add(country);
+        continue;
+      }
+      states.add(`${country}|${rawState.toUpperCase()}`);
+      states.add(`${country}|${normalize(rawState)}`);
+    }
+    return { countries, whole, states };
+  }
+
+  function getFeatureName(feature) {
+    return (
+      feature.get("name") ??
+      feature.get("NAME") ??
+      feature.get("name_en") ??
+      ""
+    );
+  }
+
+  function featureStateCode(feature) {
+    const raw = normalize(getFeatureName(feature));
+    if (feature.get("layer") === "us-states") {
+      return US_STATE_CODES[raw] || raw.toUpperCase();
+    }
+    if (feature.get("layer") === "ca-provinces") {
+      return CA_PROVINCE_CODES[raw] || raw.toUpperCase();
+    }
+    return "";
+  }
+
+  function styleFunction(feature, logged) {
+    const name = normalize(getFeatureName(feature));
+
+    let isLogged = false;
+
+    if (feature.get("layer")) {
+      // A US state or Canadian province: colour it when that specific
+      // state/province was logged, or when the whole country was logged.
+      const country =
+        feature.get("layer") === "us-states" ? "united states" : "canada";
+      const code = featureStateCode(feature);
+      isLogged =
+        logged.whole.has(country) ||
+        logged.states.has(`${country}|${code}`) ||
+        logged.states.has(`${country}|${name}`);
+    } else {
+      // A country polygon. The US and Canada have state/province layers, so
+      // their country polygon is only coloured for a whole-country logging
+      // (a logging with no state); individual states are coloured instead.
+      const country = canonicalCountry(name);
+      const hasSubdivisions = country === "united states" || country === "canada";
+      isLogged = hasSubdivisions
+        ? logged.whole.has(country)
+        : logged.countries.has(country);
+    }
+
+    return isLogged ? LOGGED_STYLE : UNLOGGED_STYLE;
+  }
+
+  let logged = buildLogged(loggings);
+
+  $: if (loggings && countriesLayer && statesLayer) {
+    logged = buildLogged(loggings);
+    countriesLayer.setStyle((f) => styleFunction(f, logged));
+    statesLayer.setStyle((f) => styleFunction(f, logged));
+    countriesLayer.getSource().changed();
+    statesLayer.getSource().changed();
+  }
+
+  // Interval ID for refreshing loggings
+ let refreshInterval = null;
+
+ onMount(async () => {
+   // Load loggings from the database so the map can color logged entities.
+   // Rebuild `logged` explicitly here: the reactive statement above cannot
+   // run yet because the layers do not exist until just below.
+   try {
+     loggings = await GetAllLoggings();
+     logged = buildLogged(loggings);
+     console.log(
+       `✅ Map: loaded ${loggings.length} loggings ` +
+         `(${logged.countries.size} countries, ${logged.states.size} state keys)`
+     );
+   } catch (err) {
+     console.warn("Map: failed to load loggings:", err);
+   }
+
+   // Refresh loggings every 5 seconds so the map updates when new loggings are added
+   refreshInterval = setInterval(async () => {
+     try {
+       loggings = await GetAllLoggings();
+       logged = buildLogged(loggings);
+       // The reactive statement below will pick up the change and update styles
+     } catch (err) {
+       console.warn("Map: failed to refresh loggings:", err);
+     }
+   }, 5000);
+
+   countriesLayer = new VectorLayer({
+      source: new VectorSource({ wrapX: false }),
+      style: (f) => styleFunction(f, logged),
     });
-
-    const mapView = new View({
-      center: [0, 0],
-      zoom: 2
+    statesLayer = new VectorLayer({
+      source: new VectorSource({ wrapX: false }),
+      style: (f) => styleFunction(f, logged),
     });
 
     map = new Map({
-      target: 'map',
+      target: "map",
       layers: [
         new TileLayer({
-          source: new OSM()
+          source: new OSM(),
         }),
-        new VectorLayer({
-          source: vectorSource,
-          style: new Style({
-            image: new Icon({
-              src: 'https://openlayers.org/en/v6.4.1/doc/img/marker-icon.png',
-              scale: 0.5,
-              anchor: [12, 41]
-            })
-          })
-        })
+        countriesLayer,
+        statesLayer,
       ],
-      view: mapView
+      view: new View({
+        center: CENTER,
+        zoom: 3,
+        minZoom: 2,
+        maxZoom: 6,
+      }),
     });
 
-    // Add sample markers (replace with your actual data)
-    const sampleStations = [
-      { lat: 37.7749, lng: -122.4194, name: 'San Francisco' },
-      { lat: 40.7128, lng: -74.0060, name: 'New York' }
-    ];
+    // Load world countries GeoJSON
+    try {
+      const countryResp = await fetch(
+        "https://raw.githubusercontent.com/johan/world.geo.json/master/countries.geo.json"
+      );
+      const countryGeo = await countryResp.json();
+      const format = new GeoJSON();
+      const countryFeatures = format.readFeatures(countryGeo, {
+        featureProjection: "EPSG:3857",
+      });
+      countriesLayer.getSource().addFeatures(countryFeatures);
+    } catch (err) {
+      console.warn("Map: failed to load world countries GeoJSON:", err);
+    }
 
-    updateMarkers(sampleStations);
+    // Load US states GeoJSON (PublicaMundi us-states.json: has full state
+    // names in `properties.name`).
+    try {
+      const usResp = await fetch(
+        "https://raw.githubusercontent.com/PublicaMundi/MappingAPI/master/data/geojson/us-states.json"
+      );
+      if (!usResp.ok) throw new Error(`HTTP ${usResp.status}`);
+      const usGeo = await usResp.json();
+      const format = new GeoJSON();
+      const usFeatures = format.readFeatures(usGeo, {
+        featureProjection: "EPSG:3857",
+      });
+      usFeatures.forEach((f) => f.set("layer", "us-states"));
+      statesLayer.getSource().addFeatures(usFeatures);
+    } catch (err) {
+      console.warn("Map: failed to load US states GeoJSON:", err);
+    }
+
+    // Load Canadian provinces GeoJSON (codeforamerica click_that_hood:
+    // canada.geojson with full province names in `properties.name`).
+    try {
+      const caResp = await fetch(
+        "https://raw.githubusercontent.com/codeforamerica/click_that_hood/master/public/data/canada.geojson"
+      );
+      if (!caResp.ok) throw new Error(`HTTP ${caResp.status}`);
+      const caGeo = await caResp.json();
+      const format = new GeoJSON();
+      const caFeatures = format.readFeatures(caGeo, {
+        featureProjection: "EPSG:3857",
+      });
+      caFeatures.forEach((f) => f.set("layer", "ca-provinces"));
+      statesLayer.getSource().addFeatures(caFeatures);
+    } catch (err) {
+      console.warn("Map: failed to load Canadian provinces GeoJSON:", err);
+    }
   });
 
-  function updateMarkers(stations) {
+  onDestroy(() => {
     if (map) {
-      // Clear existing markers
-      markers.forEach(marker => map.removeOverlay(marker));
-      markers = [];
+      map.setTarget(null);
+      map = null;
+    }
+    // Clear the refresh interval to prevent memory leaks
+    if (refreshInterval) {
+      clearInterval(refreshInterval);
+      refreshInterval = null;
+    }
+  });
 
-      // Add new markers
-      stations.forEach(station => {
-        const lat = station.lat;
-        const lng = station.lng;
-        
-        const coordinate = [lng, lat];
-        const point = new Point(coordinate);
-        const feature = new Feature(point);
-        
-        feature.set('name', station.name);
-        
-        const style = new Style({
-          image: new Icon({
-            src: 'https://openlayers.org/en/v6.4.1/doc/img/marker-icon.png',
-            scale: 0.5,
-            anchor: [12, 41]
-          })
-        });
-        
-        feature.setStyle(style);
-
-        const element = document.createElement('div');
-        element.innerHTML = `
-          <div style="background: white; padding: 5px; border-radius: 50%; width: 20px; height: 20px; line-height: 20px; text-align: center; box-shadow: 0 0 5px rgba(0,0,0,0.5);">${station.name.substring(0, 1)}</div>
-        `;
-
-        const marker = new Overlay({
-          position: coordinate,
-          element,
-          stopEvent: false
-        });
-
-        map.addOverlay(marker);
-        markers.push(marker);
-      });
+  function resize() {
+    if (map) {
+      map.updateSize();
     }
   }
 </script>
 
-<!-- Map container -->
-<div id="map" style="width: 100%; height: 500px;"></div>
+<svelte:window on:resize={resize} />
+
+<div id="map" class="map"></div>
 
 <style>
   #map {
+    width: 100%;
+    height: 100%;
+    flex: 1;
+    min-height: 400px;
     border: 1px solid var(--fg-muted);
     border-radius: 4px;
     overflow: hidden;
+    background: var(--bg);
+  }
+
+  :global(.ol-zoom) {
+    background: var(--bg);
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+  }
+
+  :global(.ol-zoom button) {
+    color: var(--fg);
+    background: var(--bg);
+    border: 1px solid var(--border-strong);
   }
 </style>

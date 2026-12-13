@@ -104,6 +104,13 @@ var baudRateChoices = []int{1200, 2400, 4800, 9600, 14400, 19200, 28800, 38400, 
 // milliseconds. A stored value of 0 means "Never": the rig is not polled.
 var pollIntervalChoices = []int{250, 500, 1000, 2000, 5000}
 
+// FrequencySteps is the payload of the frequencyStepsChanged event. It tells
+// the main window which MW channel spacings the frequency list should show.
+type FrequencySteps struct {
+	Frequency10kHz bool `json:"frequency10kHz"`
+	Frequency9kHz  bool `json:"frequency9kHz"`
+}
+
 // Settings holds every persisted user preference. The Radio fields mirror the
 // Frequency Browser application so both apps configure hamlib identically;
 // the Location and Equipment sections are MW Log's own.
@@ -161,6 +168,12 @@ type Settings struct {
 	// form and list. Dates are stored in ISO form regardless of this value.
 	DateFormat string `json:"dateFormat"`
 
+	// Frequency10kHz and Frequency9kHz choose which MW channel spacings the
+	// main frequency list shows. The Americas 10 kHz plan is on by default;
+	// at least one spacing is always enabled.
+	Frequency10kHz bool `json:"frequency10kHz"`
+	Frequency9kHz  bool `json:"frequency9kHz"`
+
 	// MW Log's own settings sections.
 	Location  LocationConfig  `json:"location"`
 	Equipment EquipmentConfig `json:"equipment"`
@@ -200,6 +213,8 @@ func defaultSettings() Settings {
 		DistanceUnit:   DistanceKilometers,
 		TimeZone:       TimeZoneUTC,
 		DateFormat:     DateFormatISO,
+		Frequency10kHz: true,
+		Frequency9kHz:  false,
 		Location: LocationConfig{
 			// Empty coordinates mean "not set"; the logging features treat
 			// them accordingly.
@@ -267,6 +282,9 @@ func (s Settings) normalized() Settings {
 	}
 	if !containsString(dateFormatChoices, s.DateFormat) {
 		s.DateFormat = DateFormatISO
+	}
+	if !s.Frequency10kHz && !s.Frequency9kHz {
+		s.Frequency10kHz = true
 	}
 	s = normalizeRadio(s)
 	if s.Equipment.Receiver == "" {
@@ -582,6 +600,14 @@ func (a *App) SaveSettings(s Settings) error {
 	if previous.DateFormat != s.DateFormat {
 		// Tell the open main window to switch date formats immediately.
 		emitEvent("dateFormatChanged", s.DateFormat)
+	}
+	if previous.Frequency10kHz != s.Frequency10kHz ||
+		previous.Frequency9kHz != s.Frequency9kHz {
+		// Tell the open main window which MW channel spacings to list.
+		emitEvent("frequencyStepsChanged", FrequencySteps{
+			Frequency10kHz: s.Frequency10kHz,
+			Frequency9kHz:  s.Frequency9kHz,
+		})
 	}
 	if previous.Location != s.Location {
 		// Keep the main window's shack coordinates current for distance and

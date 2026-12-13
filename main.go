@@ -28,6 +28,7 @@ func init() {
 	application.RegisterEvent[string]("timeZoneChanged")
 	application.RegisterEvent[LocationConfig]("locationChanged")
 	application.RegisterEvent[string]("dateFormatChanged")
+	application.RegisterEvent[FrequencySteps]("frequencyStepsChanged")
 }
 
 // main function serves as the application's entry point. It initializes the

@@ -58,6 +58,8 @@
     distanceUnit: DISTANCE_KM,
     timeZone: DEFAULT_TIMEZONE,
     dateFormat: DEFAULT_DATE_FORMAT,
+    frequency10kHz: true,
+    frequency9kHz: false,
     location: { description: "", latitude: "", longitude: "" },
     equipment: { receiver: "", antenna: "" },
     locations: [],
@@ -110,11 +112,17 @@
     target[key] = formatted;
   }
 
+  // The frequency list needs at least one spacing, so clearing the last
+  // checkbox falls back to the Americas 10 kHz plan.
+  function ensureFrequencyChoice() {
+    if (!settings.frequency10kHz && !settings.frequency9kHz) {
+      settings.frequency10kHz = true;
+    }
+  }
+
   // The add-entry dialog opened by the "+" buttons beside the comboboxes.
   let entryDialog = null;
-  let entryDialogError = "";
-
-  function openEntryDialog(kind) {
+  let entryDialogError = "";  function openEntryDialog(kind) {
     entryDialogError = "";
     const titles = {
       location: "Add Location",
@@ -786,6 +794,27 @@
 
           <fieldset class="settings-group misc-group">
             <legend>Miscellaneous</legend>
+            <div class="input-group">
+              <span class="input-label">Frequencies:</span>
+              <div class="radio-row">
+                <label>
+                  <input
+                    type="checkbox"
+                    bind:checked={settings.frequency10kHz}
+                    on:change={ensureFrequencyChoice}
+                  />
+                  <span>10 kHz</span>
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    bind:checked={settings.frequency9kHz}
+                    on:change={ensureFrequencyChoice}
+                  />
+                  <span>9 kHz</span>
+                </label>
+              </div>
+            </div>
             <div class="input-group">
               <span class="input-label">Distance:</span>
               <div class="radio-row">

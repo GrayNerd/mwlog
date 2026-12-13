@@ -101,20 +101,8 @@
       }
 
       if (filteredFCC.length === 0) {
-        fccTable.setData([
-          {
-            station: "No FCC stations found",
-            khz: frequency.toString(),
-            city: "",
-            state: "",
-            country: "",
-            dayPower: "",
-            nightPower: "",
-            distance: "",
-            bearing: "",
-            status: "No stations on this frequency",
-          },
-        ]);
+        // Leave the table empty rather than showing a placeholder row.
+        fccTable.setData([]);
       } else {
         fccTable.setData(filteredFCC);
       }
@@ -309,9 +297,9 @@
           {
             title: "Country",
             field: "country",
-            width: 120,
+            widthGrow: 1,
             minWidth: 120,
-            maxWidth: 120,
+            maxWidth: 240,
             headerHozAlign: "center",
             hozAlign: "left",
           },
@@ -394,30 +382,14 @@
             headerHozAlign: "center",
             hozAlign: "center",
           },
-          {
-            title: "Actions",
-            field: "actions",
-            widthGrow: 1,
-            minWidth: 70,
-            maxWidth: 80,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            headerSort: false,
-            formatter: function () {
-              return '<button class="log-btn">Log</button>';
-            },
-            cellClick: function (e, cell) {
-              const target = e.target;
-              if (
-                target instanceof HTMLElement &&
-                target.classList.contains("log-btn")
-              ) {
-                const rowData = cell.getRow().getData();
-                handleLogStation(rowData);
-              }
-            },
-          },
         ],
+      });
+
+      fccTable.on("rowDblClick", function (e, row) {
+        const rowData = row.getData();
+        if (rowData && rowData.station) {
+          handleLogStation(rowData);
+        }
       });
 
       fccTable.on("tableBuilt", function () {
@@ -547,25 +519,5 @@
     background: transparent;
     border: none;
     font-size: 14px;
-  }
-
-  :global(.log-btn) {
-    background: var(--success) !important;
-    color: white !important;
-    border: none !important;
-    border-radius: 3px !important;
-    padding: 4px 8px !important;
-    font-size: 11px !important;
-    cursor: pointer !important;
-    font-weight: 600 !important;
-    transition: all 0.2s !important;
-    line-height: 1 !important;
-    height: 22px !important;
-    width: 100% !important;
-  }
-
-  :global(.log-btn:hover) {
-    background: var(--success-dark) !important;
-    transform: translateY(-1px) !important;
   }
 </style>

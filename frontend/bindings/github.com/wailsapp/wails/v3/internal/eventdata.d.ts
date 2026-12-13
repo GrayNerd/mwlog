@@ -15,6 +15,7 @@ declare module "@wailsio/runtime" {
             "connectionStatus": boolean;
             "dateFormatChanged": string;
             "distanceUnitChanged": string;
+            "frequencyStepsChanged": main$0.FrequencySteps;
             "frequencyUpdate": number;
             "locationChanged": main$0.LocationConfig;
             "modeUpdate": string;

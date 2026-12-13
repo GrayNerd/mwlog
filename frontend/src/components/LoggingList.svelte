@@ -35,50 +35,6 @@
 
   // Function to refresh the table - to be called by parent
 
-  function showEmptyTableState() {
-    if (!table || !localTableInitialized) {
-      console.warn("⚠️ Cannot show empty table state - table not initialized");
-      return;
-    }
-
-    try {
-      console.log("Showing empty table state");
-
-      let notesMessage = "Add your first logging using the form below!";
-
-      if (formData.callSign && formData.callSign.trim() !== "") {
-        notesMessage = `No previous loggings for callsign: ${formData.callSign.toUpperCase()}`;
-      } else if (formData.frequency && formData.frequency.trim() !== "") {
-        notesMessage = `No previous loggings for frequency: ${formData.frequency} kHz`;
-      }
-
-      const emptyData = [
-        {
-          callSign: "No loggings found",
-          frequency: "",
-          city: "",
-          state: "",
-          country: "",
-          dateHeard: "",
-          timeHeard: "",
-          latitude: "",
-          longitude: "",
-          distance: "",
-          bearing: "",
-          sunrise: "",
-          sunset: "",
-          notes: notesMessage,
-        },
-      ];
-
-      table.setData(emptyData);
-
-      console.log("✅ Empty table state shown");
-    } catch (err) {
-      console.error("❌ Error showing empty table state:", err);
-    }
-  }
-
   function enableActionsColumn() {
     if (!table || !localTableInitialized) return;
 
@@ -89,25 +45,11 @@
       if (actionsColumn) {
         actionsColumn.updateDefinition({
           formatter: function (cell, formatterParams, onRendered) {
-            const data = cell.getRow().getData();
-            if (
-              data.callSign === "No loggings found" ||
-              data.callSign === "No loggings yet"
-            ) {
-              return '<div style="color: var(--fg-dim); font-style: italic;">N/A</div>';
-            }
             return '<button class="edit-btn">Edit</button><button class="delete-btn">Delete</button>';
           },
           cellClick: function (e, cell) {
             const row = cell.getRow();
             const data = row.getData();
-
-            if (
-              data.callSign === "No loggings found" ||
-              data.callSign === "No loggings yet"
-            ) {
-              return;
-            }
 
             if (e.target.classList?.contains("delete-btn")) {
               requestDelete(data.id, data);
@@ -322,12 +264,6 @@
             headerSort: false,
             formatter: function (cell, formatterParams, onRendered) {
               const data = cell.getRow().getData();
-              if (
-                data.callSign === "No loggings found" ||
-                data.callSign === "No loggings yet"
-              ) {
-                return '<div style="color: var(--fg-dim); font-style: italic;">N/A</div>';
-              }
               return (
                 '<button class="edit-btn" data-id="' +
                 data.id +
@@ -342,12 +278,6 @@
               const row = cell.getRow();
               const data = row.getData();
 
-              if (
-                data.callSign === "No loggings found" ||
-                data.callSign === "No loggings yet"
-              ) {
-                return;
-              }
               if (
                 e.target instanceof HTMLElement &&
                 e.target.classList.contains("delete-btn")
@@ -436,14 +366,8 @@
 
       console.log("📊 Setting data to table...");
       table.setData(filteredData);
-
-      if (filteredData.length === 0) {
-        console.log("lö No data found, showing empty state");
-        showEmptyTableState();
-      } else {
-        console.log(`✅ Table updated with ${filteredData.length} records`);
-        enableActionsColumn();
-      }
+      console.log(`✅ Table updated with ${filteredData.length} records`);
+      enableActionsColumn();
 
       setTimeout(() => {
         table.redraw(true);
@@ -536,14 +460,8 @@
 
       table.clearData();
       table.setData(filteredData);
-
-      if (filteredData.length === 0) {
-        console.log("No data after filtering, showing empty state");
-        showEmptyTableState();
-      } else {
-        console.log(`✅ Table refreshed with ${filteredData.length} records`);
-        enableActionsColumn();
-      }
+      console.log(`✅ Table refreshed with ${filteredData.length} records`);
+      enableActionsColumn();
 
       setTimeout(() => {
         table.redraw(true);

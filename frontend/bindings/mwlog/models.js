@@ -38,6 +38,14 @@
  */
 
 /**
+ * FrequencySteps is the payload of the frequencyStepsChanged event. It tells
+ * the main window which MW channel spacings the frequency list should show.
+ * @typedef {Object} FrequencySteps
+ * @property {boolean} frequency10kHz
+ * @property {boolean} frequency9kHz
+ */
+
+/**
  * @typedef {Object} LocationConfig
  * @property {string} description
  * @property {string} latitude
@@ -115,6 +123,8 @@
  * @property {string} distanceUnit - DistanceUnit is how distances are shown in the main window: "km" or "mi". Distances are stored in kilometres and converted for display.
  * @property {string} timeZone - TimeZone is the zone used to enter and display logging times. Times are always stored in UTC; this only affects entry and display.
  * @property {string} dateFormat - DateFormat controls how dates are shown and accepted in the logging form and list. Dates are stored in ISO form regardless of this value.
+ * @property {boolean} frequency10kHz - Frequency10kHz and Frequency9kHz choose which MW channel spacings the main frequency list shows. The Americas 10 kHz plan is on by default; at least one spacing is always enabled.
+ * @property {boolean} frequency9kHz
  * @property {LocationConfig} location - MW Log's own settings sections.
  * @property {EquipmentConfig} equipment
  * @property {LocationEntry[] | null} locations - Saved choices for the Shack Details comboboxes. Each location carries the coordinates copied into the form when it is selected.

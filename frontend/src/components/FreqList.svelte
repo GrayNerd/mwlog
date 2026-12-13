@@ -1,7 +1,7 @@
 <script>
   import { onMount, onDestroy } from "svelte";
   import { createEventDispatcher } from "svelte";
-  import { SetFrequency, GetRadioStatus } from "../../bindings/mwlog/app.js";
+  import { SetFrequency, GetRadioStatus, GetSettings } from "../../bindings/mwlog/app.js";
   import { Events } from "@wailsio/runtime";
   import { TabulatorFull as Tabulator } from "tabulator-tables";
 
@@ -26,8 +26,64 @@
 
   let unsubscribers = [];
 
-  // MW frequencies array
-  const mwFrequencies = Array.from({ length: 118 }, (_, i) => 530 + i * 10);
+  // MW channel plans. The Americas use 10 kHz spacing (530-1700); most of
+  // the rest of the world uses 9 kHz spacing (531-1602). When both are
+  // enabled the list interleaves them and de-duplicates shared channels.
+  const MW_10KHZ = Array.from({ length: 118 }, (_, i) => 530 + i * 10);
+  const MW_9KHZ = Array.from({ length: 120 }, (_, i) => 531 + i * 9);
+
+  let show10kHz = true;
+  let show9kHz = false;
+  let mwFrequencies = MW_10KHZ;
+
+  function frequenciesFor(ten, nine) {
+    const frequencies = [];
+    if (ten) frequencies.push(...MW_10KHZ);
+    if (nine) frequencies.push(...MW_9KHZ);
+    return [...new Set(frequencies)].sort((a, b) => a - b);
+  }
+
+  function frequencyTableData() {
+    return mwFrequencies.map((freq) => ({
+      frequency: freq,
+      display: `${freq}`,
+    }));
+  }
+
+  function applyFrequencySteps(ten, nine) {
+    show10kHz = Boolean(ten);
+    show9kHz = Boolean(nine);
+    if (!show10kHz && !show9kHz) {
+      show10kHz = true;
+    }
+    mwFrequencies = frequenciesFor(show10kHz, show9kHz);
+
+    if (freqTable) {
+      freqTable.setData(frequencyTableData());
+      if (selectedFrequency !== null) {
+        setTimeout(() => updateFrequencySelection(selectedFrequency), 0);
+      }
+    }
+  }
+
+  async function loadFrequencySteps() {
+    try {
+      const settings = await GetSettings();
+      applyFrequencySteps(
+        settings?.frequency10kHz ?? true,
+        settings?.frequency9kHz ?? false
+      );
+    } catch (err) {
+      console.warn("Could not load frequency-step settings:", err);
+    }
+  }
+
+  function onFrequencyStepsChanged(ev) {
+    applyFrequencySteps(
+      ev.data?.frequency10kHz ?? true,
+      ev.data?.frequency9kHz ?? false
+    );
+  }
 
   // Reactive status message built from the backend-driven state
   $: rigStatusMessage = !connectionEnabled
@@ -152,10 +208,7 @@
         );
       }
 
-      const freqData = mwFrequencies.map((freq) => ({
-        frequency: freq,
-        display: `${freq}`,
-      }));
+      const freqData = frequencyTableData();
 
       freqTable = new Tabulator("#frequency-list", {
         data: freqData,
@@ -197,6 +250,7 @@
   }
 
   onMount(async () => {
+    await loadFrequencySteps();
     await initFrequencyTable();
 
     // The backend polls the rig and emits the events; this window only
@@ -205,6 +259,9 @@
     unsubscribers.push(Events.On("connectionStatus", onConnectionStatus));
     unsubscribers.push(Events.On("modeUpdate", onModeUpdate));
     unsubscribers.push(Events.On("radioRestarted", onRadioRestarted));
+    unsubscribers.push(
+      Events.On("frequencyStepsChanged", onFrequencyStepsChanged)
+    );
 
     // One direct read at startup so the widget shows real state without
     // waiting for the first poll event.

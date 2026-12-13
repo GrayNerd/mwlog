@@ -22,6 +22,11 @@ export const DateFormatChanged = "dateFormatChanged";
 export const DistanceUnitChanged = "distanceUnitChanged";
 
 /**
+ * Name of the custom event "frequencyStepsChanged".
+ */
+export const FrequencyStepsChanged = "frequencyStepsChanged";
+
+/**
  * Name of the custom event "frequencyUpdate".
  */
 export const FrequencyUpdate = "frequencyUpdate";

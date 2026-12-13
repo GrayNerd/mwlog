@@ -24,6 +24,12 @@ import * as $models from "./models.js";
  */
 
 /**
+ * FrequencySteps is the payload of the frequencyStepsChanged event. It tells
+ * the main window which MW channel spacings the frequency list should show.
+ * @typedef {$models.FrequencySteps} FrequencySteps
+ */
+
+/**
  * @typedef {$models.LocationConfig} LocationConfig
  */
 

@@ -3,19 +3,23 @@
   import { GetAllLoggings } from "../bindings/mwlog/app.js";
   import Map from "ol/Map.js";
   import View from "ol/View.js";
+  import Feature from "ol/Feature.js";
+  import Point from "ol/geom/Point.js";
   import TileLayer from "ol/layer/Tile.js";
   import VectorLayer from "ol/layer/Vector.js";
   import VectorSource from "ol/source/Vector.js";
   import OSM from "ol/source/OSM.js";
   import GeoJSON from "ol/format/GeoJSON.js";
-  import { Fill, Stroke, Style } from "ol/style.js";
-  import { transform } from "ol/proj.js";
+  import { Fill, Stroke, Style, Circle as CircleStyle } from "ol/style.js";
+  import { transform, fromLonLat } from "ol/proj.js";
 
   let loggings = [];
 
   let map = null;
   let countriesLayer = null;
   let statesLayer = null;
+  let stationsLayer = null;
+  let stationTooltip = null;
 
   const CENTER = transform([-100, 40], "EPSG:4326", "EPSG:3857");
 
@@ -49,6 +53,97 @@
     width: 0.5,
   });
   const UNLOGGED_STYLE = new Style({ fill: UNLOGGED_FILL, stroke: UNLOGGED_STROKE });
+
+  // Logged-station markers: a small point with the station name and frequency.
+  const STATION_POINT_FILL = new Fill({ color: "rgba(255, 213, 79, 0.95)" });
+  const STATION_POINT_STROKE = new Stroke({
+    color: "rgba(0, 0, 0, 0.85)",
+    width: 2,
+  });
+  const STATION_STYLE = new Style({
+    image: new CircleStyle({
+      radius: 5,
+      fill: STATION_POINT_FILL,
+      stroke: STATION_POINT_STROKE,
+    }),
+  });
+
+  function stationLabel(callSign, frequency, city) {
+    const stationLine = [callSign, frequency].filter(Boolean).join(" ");
+    return [stationLine, city].filter(Boolean).join("\n");
+  }
+
+  function stationFeatures(loggings) {
+    const features = [];
+    for (const logging of loggings) {
+      const rawLatitude = String(logging.latitude ?? "").trim();
+      const rawLongitude = String(logging.longitude ?? "").trim();
+      if (!rawLatitude || !rawLongitude) continue;
+
+      const latitude = Number(rawLatitude);
+      const longitude = Number(rawLongitude);
+      if (
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude) ||
+        latitude < -90 ||
+        latitude > 90 ||
+        longitude < -180 ||
+        longitude > 180
+      ) {
+        continue;
+      }
+
+      const callSign = String(logging.callSign ?? "").trim();
+      const frequency = String(logging.frequency ?? "").trim();
+      const city = String(logging.city ?? "").trim();
+      if (!callSign && !frequency) continue;
+
+      const feature = new Feature({
+        geometry: new Point(fromLonLat([longitude, latitude])),
+      });
+      const label = stationLabel(callSign, frequency, city);
+      feature.set("stationLabel", label);
+      features.push(feature);
+    }
+    return features;
+  }
+
+  function clearStationHover() {
+    stationTooltip = null;
+    if (map) {
+      map.getTargetElement().style.cursor = "";
+    }
+  }
+
+  function handleStationPointerMove(event) {
+    if (!map || !stationsLayer) return;
+    const feature = map.forEachFeatureAtPixel(
+      event.pixel,
+      (candidate) => candidate,
+      { layerFilter: (layer) => layer === stationsLayer, hitTolerance: 4 }
+    );
+
+    if (!feature) {
+      clearStationHover();
+      return;
+    }
+
+    const pointer = event.originalEvent;
+    stationTooltip = {
+      text: feature.get("stationLabel") || "",
+      x: pointer.clientX,
+      y: pointer.clientY,
+    };
+    map.getTargetElement().style.cursor = "pointer";
+  }
+
+  function updateStations() {
+    if (!stationsLayer) return;
+    clearStationHover();
+    const source = stationsLayer.getSource();
+    source.clear();
+    source.addFeatures(stationFeatures(loggings));
+  }
 
   // Full state name -> USPS 2-letter code (matches the codes stored in
   // loggings). Keys are normalised (lowercase, no accents/punctuation).
@@ -240,6 +335,7 @@
        loggings = await GetAllLoggings();
        logged = buildLogged(loggings);
        // The reactive statement below will pick up the change and update styles
+       updateStations();
      } catch (err) {
        console.warn("Map: failed to refresh loggings:", err);
      }
@@ -253,6 +349,11 @@
       source: new VectorSource({ wrapX: false }),
       style: (f) => styleFunction(f, logged),
     });
+    stationsLayer = new VectorLayer({
+      source: new VectorSource({ wrapX: false }),
+      style: STATION_STYLE,
+    });
+    updateStations();
 
     map = new Map({
       target: "map",
@@ -262,6 +363,7 @@
         }),
         countriesLayer,
         statesLayer,
+        stationsLayer,
       ],
       view: new View({
         center: CENTER,
@@ -270,6 +372,11 @@
         maxZoom: 6,
       }),
     });
+
+    map.on("pointermove", handleStationPointerMove);
+    map
+      .getTargetElement()
+      .addEventListener("mouseleave", clearStationHover);
 
     // Load world countries GeoJSON
     try {
@@ -325,6 +432,9 @@
 
   onDestroy(() => {
     if (map) {
+      map
+        .getTargetElement()
+        ?.removeEventListener("mouseleave", clearStationHover);
       map.setTarget(null);
       map = null;
     }
@@ -346,6 +456,13 @@
 
 <div id="map" class="map"></div>
 
+{#if stationTooltip}
+  <div
+    class="station-tooltip"
+    style={`left: ${stationTooltip.x}px; top: ${stationTooltip.y}px;`}
+  >{stationTooltip.text}</div>
+{/if}
+
 <style>
   #map {
     width: 100%;
@@ -356,6 +473,23 @@
     border-radius: 4px;
     overflow: hidden;
     background: var(--bg);
+  }
+
+  .station-tooltip {
+    position: fixed;
+    z-index: 30;
+    max-width: 260px;
+    padding: 4px 8px;
+    background: var(--bg-panel);
+    color: var(--fg);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    font-size: 9pt;
+    line-height: 1.25;
+    white-space: pre-line;
+    pointer-events: none;
+    transform: translate(-50%, calc(-100% - 16px));
   }
 
   :global(.ol-zoom) {

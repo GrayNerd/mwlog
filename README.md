@@ -11,9 +11,17 @@ MW band listening activities.
   poll the current frequency/mode, and tune from the app.
 - **MW frequency logging** — log contacts across the medium wave band
   (530–1700 kHz) with date/time, callsign, city, state/province, country, and
-  notes.
+  notes. The frequency list can show the Americas 10 kHz plan, the 9 kHz plan,
+  or both.
+- **Country autocomplete** — the logging form’s Country field searches a
+  reference list; only countries from that list are accepted. The United
+  States is listed as “United States” and mapped to the full GeoJSON name on
+  the map.
 - **FCC database integration** — import and search the FCC MW station database,
-  filtered by frequency.
+  filtered by frequency. Double-click a station row to pre-fill the logging
+  form.
+- **Map view** — colour logged countries red and US states/Canadian provinces
+  green, with markers and hover labels for logged stations.
 - **Location information** — automatic distance, bearing, sunrise and sunset
   for logged stations. Editing the latitude or longitude recalculates all four.
 - **Saved shack details** — manage locations (with coordinates), receivers, and
@@ -69,8 +77,10 @@ wails3 build DEV=true GOOS=windows  # Development cross-compile
 ## Usage
 
 1. **Launch the application** — run `bin/mwlog`.
-2. **Configure settings** — File > Settings. The dialog has two tabs:
-   - **General** — shack details, distance units, and appearance.
+2. **Configure settings** — open the app menu and choose **Settings**
+   (`Ctrl+S`). The dialog has two tabs:
+   - **General** — shack details, frequency plans, distance units, and
+     appearance.
    - **Radio** — rig model, polling, and CAT/serial configuration.
 3. **Connect the radio** (optional) — make sure `rigctld` is running and the
    settings match your radio.
@@ -79,15 +89,18 @@ wails3 build DEV=true GOOS=windows  # Development cross-compile
    - frequency (kHz)
    - callsign
    - city, state/province, country (city names use the same capitalization as
-     FCC data)
+     FCC data; type in Country to search the list and select an entry)
    - power (day or night power filled from the selected FCC station based on
      the logging time)
    - notes
    - latitude and longitude (editing these recalculates distance, bearing,
      sunrise, and sunset)
 5. **Browse FCC stations** — pick a frequency in the left panel to list
-   matching stations, and click **Log** to pre-fill the form.
-6. **Review logs** — every logged contact appears in the main table.
+   matching stations, then double-click a row to pre-fill the form.
+6. **Review logs** — every logged contact appears in the main table. An empty
+   filter result leaves the table blank.
+7. **Open the map** — choose **Map** (`Ctrl+M`) to see logged countries/states
+   and station markers. Hover a marker to see its callsign, frequency, and city.
 
 ## Settings
 
@@ -103,6 +116,10 @@ wails3 build DEV=true GOOS=windows  # Development cross-compile
   - **Receiver** and **Antenna** — comboboxes of saved names. Their **+**
     buttons open a single-field dialog to add a new name.
 - **Miscellaneous**
+  - **Frequencies** — choose which medium wave channel plans the main
+    frequency list shows: **10 kHz** (Americas, 530–1700 kHz) and/or **9 kHz**
+    (531–1602 kHz). **10 kHz** is enabled by default, and at least one plan
+    always remains selected. The main list updates when settings are saved.
   - **Distance** — show distances in **Kilometers** or **Miles**. Distances are
     always displayed as whole numbers; changing the unit does not alter stored
     data.
@@ -155,12 +172,13 @@ frequency at the configured interval (or never, if you choose *Never*).
 The FCC station data is imported from a pipe-delimited CSV and cached as
 `FCCData.json` in the per-user data directory. On first run the app tries to
 import it automatically; you can re-import at any time with
-**File > Import FCC Data** (`Ctrl+I`).
+**Import FCC Data** (`Ctrl+I`) in the app menu.
 
 ## Keyboard shortcuts
 
 | Shortcut | Action              |
 | -------- | ------------------- |
+| `Ctrl+M` | Open the map window |
 | `Ctrl+S` | Open Settings       |
 | `Ctrl+I` | Import FCC data     |
 | `Ctrl+Q` | Exit                |
@@ -200,6 +218,8 @@ Example `settings.json`:
   "distanceUnit": "km",
   "timeZone": "UTC",
   "dateFormat": "YYYY-MM-DD",
+  "frequency10kHz": true,
+  "frequency9kHz": false,
   "location": {
     "description": "",
     "latitude": "",
@@ -220,7 +240,9 @@ Example `settings.json`:
 listed in Settings (`UTC`, `Newfoundland`, `Atlantic`, `Eastern`, `Central`,
 `Mountain`, `Pacific`, `Alaska`, `Hawaii-Aleutian`); logging times are stored
 in UTC regardless. `dateFormat` is `YYYY-MM-DD`, `MM-DD-YYYY`, or
-`DD-MM-YYYY`; stored dates remain ISO.
+`DD-MM-YYYY`; stored dates remain ISO. `frequency10kHz` and `frequency9kHz`
+select the channel plans shown in the main frequency list; the default is the
+10 kHz plan, and at least one is always enabled.
 
 ## Development
 
@@ -262,7 +284,9 @@ mwlog/
 ├── frontend/
 │   ├── src/
 │   │   ├── App.svelte            # Main window
-│   │   ├── main.js               # Entry point (main vs. settings window)
+│   │   ├── Map.svelte            # Map window: coverage and station markers
+│   │   ├── main.js               # Entry point (main vs. settings/map window)
+│   │   ├── countries.js          # Country reference list and matching helpers
 │   │   ├── theme.js / theme.css  # Shared theme palettes and helpers
 │   │   ├── units.js              # Distance/coordinate formatting and store
 │   │   └── components/
@@ -293,4 +317,7 @@ Licensed under the MIT License.
 - Uses [Hamlib](https://hamlib.github.io/) for radio control.
 - FCC data integration for MW station information.
 - [Tabulator](https://tabulator.info/) for data tables.
+- [OpenLayers](https://openlayers.org/) for the map window.
+- Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright)
+  contributors.
 - [SunCalc](https://github.com/mourner/suncalc) for sunrise/sunset calculations.

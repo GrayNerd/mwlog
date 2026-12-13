@@ -38,57 +38,57 @@
 
   // Country mapping for states/provinces
   const stateToCountry = {
-    // US States -> United States of America
-    AL: "United States of America",
-    AK: "United States of America",
-    AZ: "United States of America",
-    AR: "United States of America",
-    CA: "United States of America",
-    CO: "United States of America",
-    CT: "United States of America",
-    DE: "United States of America",
-    FL: "United States of America",
-    GA: "United States of America",
-    HI: "United States of America",
-    ID: "United States of America",
-    IL: "United States of America",
-    IN: "United States of America",
-    IA: "United States of America",
-    KS: "United States of America",
-    KY: "United States of America",
-    LA: "United States of America",
-    ME: "United States of America",
-    MD: "United States of America",
-    MA: "United States of America",
-    MI: "United States of America",
-    MN: "United States of America",
-    MS: "United States of America",
-    MO: "United States of America",
-    MT: "United States of America",
-    NE: "United States of America",
-    NV: "United States of America",
-    NH: "United States of America",
-    NJ: "United States of America",
-    NM: "United States of America",
-    NY: "United States of America",
-    NC: "United States of America",
-    ND: "United States of America",
-    OH: "United States of America",
-    OK: "United States of America",
-    OR: "United States of America",
-    PA: "United States of America",
-    RI: "United States of America",
-    SC: "United States of America",
-    SD: "United States of America",
-    TN: "United States of America",
-    TX: "United States of America",
-    UT: "United States of America",
-    VT: "United States of America",
-    VA: "United States of America",
-    WA: "United States of America",
-    WV: "United States of America",
-    WI: "United States of America",
-    WY: "United States of America",
+    // US States -> United States
+    AL: "United States",
+    AK: "United States",
+    AZ: "United States",
+    AR: "United States",
+    CA: "United States",
+    CO: "United States",
+    CT: "United States",
+    DE: "United States",
+    FL: "United States",
+    GA: "United States",
+    HI: "United States",
+    ID: "United States",
+    IL: "United States",
+    IN: "United States",
+    IA: "United States",
+    KS: "United States",
+    KY: "United States",
+    LA: "United States",
+    ME: "United States",
+    MD: "United States",
+    MA: "United States",
+    MI: "United States",
+    MN: "United States",
+    MS: "United States",
+    MO: "United States",
+    MT: "United States",
+    NE: "United States",
+    NV: "United States",
+    NH: "United States",
+    NJ: "United States",
+    NM: "United States",
+    NY: "United States",
+    NC: "United States",
+    ND: "United States",
+    OH: "United States",
+    OK: "United States",
+    OR: "United States",
+    PA: "United States",
+    RI: "United States",
+    SC: "United States",
+    SD: "United States",
+    TN: "United States",
+    TX: "United States",
+    UT: "United States",
+    VT: "United States",
+    VA: "United States",
+    WA: "United States",
+    WV: "United States",
+    WI: "United States",
+    WY: "United States",
     // Canadian Provinces -> Canada
     AB: "Canada",
     BC: "Canada",
@@ -110,7 +110,7 @@
   // The country field is an autocomplete over the reference list in
   // countries.js. Typed text only filters the list; the value saved with the
   // logging is always a name from that list (aliases such as "United States"
-  // are mapped to "United States of America").
+  // are mapped to their reference-list spelling).
   let countryText = "";
   let countryMatches = [];
   let countryOpen = false;
@@ -223,7 +223,16 @@
         handleCountryInput(lastValidCountry);
       }
     } else if (event.key === "Tab") {
-      countryOpen = false;
+      if (
+        countryOpen &&
+        countryActive >= 0 &&
+        countryActive < countryMatches.length
+      ) {
+        // Accept the highlighted row, then let Tab move to the next field.
+        commitCountry(countryMatches[countryActive]);
+      } else {
+        countryOpen = false;
+      }
     }
   }
 

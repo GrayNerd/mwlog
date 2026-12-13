@@ -2,6 +2,8 @@
 // "name" field of
 // https://raw.githubusercontent.com/johan/world.geo.json/master/countries.geo.json
 // Do not hand-edit the list; regenerate it from the GeoJSON when needed.
+// The one display exception is the United States, which is listed and saved
+// as "United States"; the map maps it to the GeoJSON's full country name.
 
 export const COUNTRIES = [
   "Afghanistan",
@@ -173,7 +175,7 @@ export const COUNTRIES = [
   "United Arab Emirates",
   "United Kingdom",
   "United Republic of Tanzania",
-  "United States of America",
+  "United States",
   "Uruguay",
   "Uzbekistan",
   "Vanuatu",
@@ -204,13 +206,13 @@ const COUNTRY_ALIASES = {
   "Tanzania": "United Republic of Tanzania",
   "Timor-Leste": "East Timor",
   "U.K.": "United Kingdom",
-  "U.S.": "United States of America",
-  "U.S.A.": "United States of America",
+  "U.S.": "United States",
+  "U.S.A.": "United States",
   "UK": "United Kingdom",
-  "United States": "United States of America",
-  "United States of America": "United States of America",
-  "US": "United States of America",
-  "USA": "United States of America",
+  "United States": "United States",
+  "United States of America": "United States",
+  "US": "United States",
+  "USA": "United States",
 };
 
 // normalizeCountry folds accents, punctuation and case so searches and

@@ -297,9 +297,9 @@
           {
             title: "Country",
             field: "country",
-            widthGrow: 1,
+            widthGrow: 2,
             minWidth: 120,
-            maxWidth: 240,
+            // maxWidth: 240,
             headerHozAlign: "center",
             hozAlign: "left",
           },

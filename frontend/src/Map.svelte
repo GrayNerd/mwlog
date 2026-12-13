@@ -97,10 +97,10 @@
   // Country name aliases so a logging's country matches the world GeoJSON
   // "name" value (e.g. "United States" vs "United States of America").
   const COUNTRY_ALIASES = {
-    "united states": "united states",
-    "united states of america": "united states",
-    "usa": "united states", "us": "united states",
-    "u s": "united states", "u s a": "united states",
+    "united states": "united states of america",
+    "united states of america": "united states of america",
+    "usa": "united states of america", "us": "united states of america",
+    "u s": "united states of america", "u s a": "united states of america",
     "united kingdom": "united kingdom", "uk": "united kingdom",
     "great britain": "united kingdom",
     "russia": "russia", "russian federation": "russia",
@@ -183,7 +183,7 @@
       // A US state or Canadian province: colour it when that specific
       // state/province was logged, or when the whole country was logged.
       const country =
-        feature.get("layer") === "us-states" ? "united states" : "canada";
+        feature.get("layer") === "us-states" ? "united states of america" : "canada";
       const code = featureStateCode(feature);
       isLogged =
         logged.whole.has(country) ||
@@ -194,7 +194,7 @@
       // their country polygon is only coloured for a whole-country logging
       // (a logging with no state); individual states are coloured instead.
       const country = canonicalCountry(name);
-      const hasSubdivisions = country === "united states" || country === "canada";
+      const hasSubdivisions = country === "united states of america" || country === "canada";
       isLogged = hasSubdivisions
         ? logged.whole.has(country)
         : logged.countries.has(country);

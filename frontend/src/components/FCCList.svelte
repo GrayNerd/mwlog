@@ -508,6 +508,11 @@
     font-weight: 600;
   }
 
+  .frequency-display {
+    color: var(--success);
+    font-weight: bold;
+  }
+
   .table-info {
     font-size: 0.8rem;
     color: var(--fg-dim);

@@ -16,6 +16,7 @@
   import { setDistanceUnit } from "./units.js";
   import { loadDateFormat, setDateFormat } from "./dateformat.js";
   import { formatCityName } from "./city.js";
+  import { canonicalCountry } from "./countries.js";
   import { timeZone, toUtc, toZone, nowInZone, setTimeZone, msToZone } from "./timezone.js";
   import FCCList from "./components/FCCList.svelte";
   import FreqList from "./components/FreqList.svelte";
@@ -154,28 +155,45 @@
     }
   }
 
+  // Legacy Canadian abbreviations still present in older FCC data and saved
+  // loggings. They are treated as the current code for validation and are
+  // written as the current code when a logging is saved.
+  const CA_PROVINCE_ALIASES = {
+    NF: "NL",
+    PQ: "QC",
+    YK: "YT",
+    PEI: "PE",
+  };
+
+  function normalizeStateCode(value) {
+    const upper = String(value ?? "").trim().toUpperCase();
+    return CA_PROVINCE_ALIASES[upper] || upper;
+  }
+
   function handleStateInput(event) {
     const value = event.target.value.toUpperCase();
+    const stateCountry = stateToCountry[normalizeStateCode(value)];
     formData.state = value;
     stateValid = validateState();
 
     if (
       stateValid &&
-      stateToCountry[value] &&
+      stateCountry &&
       (!formData.country.trim() || fccCountryForStateValidation(formData.country))
     ) {
-      formData.country = stateToCountry[value];
+      formData.country = stateCountry;
     }
   }
 
-  function handleCountryInput(event) {
-    formData.country = event.target.value;
+  function handleCountryInput(value) {
+    formData.country =
+      typeof value === "string" ? value : String(value?.target?.value ?? "");
     stateValid = validateState();
   }
 
   function handleStateSelect(event) {
     const select = event.target;
-    const value = select.value;
+    const value = normalizeStateCode(select.value);
     // The dropdown is only a picker; clear it so it never keeps/echoes the
     // chosen state next to the text input that already shows it.
     select.value = "";
@@ -600,6 +618,11 @@
       );
     }
 
+    const country = String(formData.country || "").trim();
+    if (country && !canonicalCountry(country)) {
+      throw new Error("Country must be selected from the list");
+    }
+
     updateDateTimeFields();
   }
 
@@ -615,7 +638,7 @@
         normalized
       )
     ) {
-      return "United States";
+      return "United States of America";
     }
     if (["canada", "ca"].includes(normalized)) {
       return "Canada";
@@ -629,7 +652,7 @@
     const expectedCountry = fccCountryForStateValidation(formData.country);
     if (!expectedCountry) return true;
 
-    const stateUpper = formData.state.toUpperCase().trim();
+    const stateUpper = normalizeStateCode(formData.state);
     return stateToCountry[stateUpper] === expectedCountry;
   }
 
@@ -673,9 +696,10 @@
       validateForm();
 
       const upperCallSign = formData.callSign.toUpperCase().trim();
-      const upperState = formData.state.toUpperCase().trim();
+      const upperState = normalizeStateCode(formData.state);
 
       formData.city = formatCityName(formData.city);
+      formData.country = canonicalCountry(formData.country) || "";
 
       const submissionData = {
         callSign: upperCallSign,
@@ -1321,57 +1345,57 @@
 
   // Add stateToCountry back to app.svelte since it's used in handleStateInput
   const stateToCountry = {
-    // US States -> United States
-    AL: "United States",
-    AK: "United States",
-    AZ: "United States",
-    AR: "United States",
-    CA: "United States",
-    CO: "United States",
-    CT: "United States",
-    DE: "United States",
-    FL: "United States",
-    GA: "United States",
-    HI: "United States",
-    ID: "United States",
-    IL: "United States",
-    IN: "United States",
-    IA: "United States",
-    KS: "United States",
-    KY: "United States",
-    LA: "United States",
-    ME: "United States",
-    MD: "United States",
-    MA: "United States",
-    MI: "United States",
-    MN: "United States",
-    MS: "United States",
-    MO: "United States",
-    MT: "United States",
-    NE: "United States",
-    NV: "United States",
-    NH: "United States",
-    NJ: "United States",
-    NM: "United States",
-    NY: "United States",
-    NC: "United States",
-    ND: "United States",
-    OH: "United States",
-    OK: "United States",
-    OR: "United States",
-    PA: "United States",
-    RI: "United States",
-    SC: "United States",
-    SD: "United States",
-    TN: "United States",
-    TX: "United States",
-    UT: "United States",
-    VT: "United States",
-    VA: "United States",
-    WA: "United States",
-    WV: "United States",
-    WI: "United States",
-    WY: "United States",
+    // US States -> United States of America
+    AL: "United States of America",
+    AK: "United States of America",
+    AZ: "United States of America",
+    AR: "United States of America",
+    CA: "United States of America",
+    CO: "United States of America",
+    CT: "United States of America",
+    DE: "United States of America",
+    FL: "United States of America",
+    GA: "United States of America",
+    HI: "United States of America",
+    ID: "United States of America",
+    IL: "United States of America",
+    IN: "United States of America",
+    IA: "United States of America",
+    KS: "United States of America",
+    KY: "United States of America",
+    LA: "United States of America",
+    ME: "United States of America",
+    MD: "United States of America",
+    MA: "United States of America",
+    MI: "United States of America",
+    MN: "United States of America",
+    MS: "United States of America",
+    MO: "United States of America",
+    MT: "United States of America",
+    NE: "United States of America",
+    NV: "United States of America",
+    NH: "United States of America",
+    NJ: "United States of America",
+    NM: "United States of America",
+    NY: "United States of America",
+    NC: "United States of America",
+    ND: "United States of America",
+    OH: "United States of America",
+    OK: "United States of America",
+    OR: "United States of America",
+    PA: "United States of America",
+    RI: "United States of America",
+    SC: "United States of America",
+    SD: "United States of America",
+    TN: "United States of America",
+    TX: "United States of America",
+    UT: "United States of America",
+    VT: "United States of America",
+    VA: "United States of America",
+    WA: "United States of America",
+    WV: "United States of America",
+    WI: "United States of America",
+    WY: "United States of America",
     // Canadian Provinces -> Canada
     AB: "Canada",
     BC: "Canada",

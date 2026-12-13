@@ -1,6 +1,7 @@
 <script>
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { distanceUnit, formatDistance, formatBearing } from "../units.js";
+  import { canonicalCountry, countriesMatching } from "../countries.js";
   import { timeZone, nowInZone } from "../timezone.js";
   import {
     dateFormat,
@@ -37,57 +38,57 @@
 
   // Country mapping for states/provinces
   const stateToCountry = {
-    // US States -> United States
-    AL: "United States",
-    AK: "United States",
-    AZ: "United States",
-    AR: "United States",
-    CA: "United States",
-    CO: "United States",
-    CT: "United States",
-    DE: "United States",
-    FL: "United States",
-    GA: "United States",
-    HI: "United States",
-    ID: "United States",
-    IL: "United States",
-    IN: "United States",
-    IA: "United States",
-    KS: "United States",
-    KY: "United States",
-    LA: "United States",
-    ME: "United States",
-    MD: "United States",
-    MA: "United States",
-    MI: "United States",
-    MN: "United States",
-    MS: "United States",
-    MO: "United States",
-    MT: "United States",
-    NE: "United States",
-    NV: "United States",
-    NH: "United States",
-    NJ: "United States",
-    NM: "United States",
-    NY: "United States",
-    NC: "United States",
-    ND: "United States",
-    OH: "United States",
-    OK: "United States",
-    OR: "United States",
-    PA: "United States",
-    RI: "United States",
-    SC: "United States",
-    SD: "United States",
-    TN: "United States",
-    TX: "United States",
-    UT: "United States",
-    VT: "United States",
-    VA: "United States",
-    WA: "United States",
-    WV: "United States",
-    WI: "United States",
-    WY: "United States",
+    // US States -> United States of America
+    AL: "United States of America",
+    AK: "United States of America",
+    AZ: "United States of America",
+    AR: "United States of America",
+    CA: "United States of America",
+    CO: "United States of America",
+    CT: "United States of America",
+    DE: "United States of America",
+    FL: "United States of America",
+    GA: "United States of America",
+    HI: "United States of America",
+    ID: "United States of America",
+    IL: "United States of America",
+    IN: "United States of America",
+    IA: "United States of America",
+    KS: "United States of America",
+    KY: "United States of America",
+    LA: "United States of America",
+    ME: "United States of America",
+    MD: "United States of America",
+    MA: "United States of America",
+    MI: "United States of America",
+    MN: "United States of America",
+    MS: "United States of America",
+    MO: "United States of America",
+    MT: "United States of America",
+    NE: "United States of America",
+    NV: "United States of America",
+    NH: "United States of America",
+    NJ: "United States of America",
+    NM: "United States of America",
+    NY: "United States of America",
+    NC: "United States of America",
+    ND: "United States of America",
+    OH: "United States of America",
+    OK: "United States of America",
+    OR: "United States of America",
+    PA: "United States of America",
+    RI: "United States of America",
+    SC: "United States of America",
+    SD: "United States of America",
+    TN: "United States of America",
+    TX: "United States of America",
+    UT: "United States of America",
+    VT: "United States of America",
+    VA: "United States of America",
+    WA: "United States of America",
+    WV: "United States of America",
+    WI: "United States of America",
+    WY: "United States of America",
     // Canadian Provinces -> Canada
     AB: "Canada",
     BC: "Canada",
@@ -105,6 +106,138 @@
   };
 
   const statesAndProvinces = Object.keys(stateToCountry);
+
+  // The country field is an autocomplete over the reference list in
+  // countries.js. Typed text only filters the list; the value saved with the
+  // logging is always a name from that list (aliases such as "United States"
+  // are mapped to "United States of America").
+  let countryText = "";
+  let countryMatches = [];
+  let countryOpen = false;
+  let countryFocused = false;
+  let countryInvalid = false;
+  let countryActive = -1;
+  let lastValidCountry = "";
+
+  $: countryMatches = countriesMatching(countryText);
+
+  // Keep the field in sync when another part of the form fills in the country
+  // (an FCC lookup or the state/province picker).
+  $: if (!countryFocused && formData.country !== countryText) {
+    const canonical = canonicalCountry(formData.country);
+    countryText = canonical || formData.country || "";
+    lastValidCountry = canonical || "";
+    countryInvalid = !canonical && String(formData.country ?? "").trim() !== "";
+    if (canonical && formData.country !== canonical) {
+      formData.country = canonical;
+    }
+  }
+
+  function handleCountryFocus() {
+    countryFocused = true;
+    countryOpen = true;
+    countryActive = -1;
+  }
+
+  /**
+   * @param {Event} event
+   */
+  function handleCountryInputEvent(event) {
+    countryText = inputValue(event);
+    countryOpen = true;
+    countryActive = -1;
+    countryInvalid = false;
+    handleCountryInput(event);
+  }
+
+  function commitCountry(name) {
+    countryText = name;
+    formData.country = name;
+    lastValidCountry = name;
+    countryInvalid = false;
+    countryOpen = false;
+    countryActive = -1;
+    handleCountryInput(name);
+  }
+
+  function handleCountryBlur() {
+    countryFocused = false;
+    countryOpen = false;
+
+    const canonical = canonicalCountry(countryText);
+    if (canonical) {
+      if (canonical !== formData.country) {
+        formData.country = canonical;
+        handleCountryInput(canonical);
+      }
+      countryText = canonical;
+      lastValidCountry = canonical;
+      countryInvalid = false;
+    } else if (countriesMatching(countryText).length === 1) {
+      // Tabbing out with a single suggestion left accepts it, just like
+      // choosing it from the dropdown.
+      commitCountry(countriesMatching(countryText)[0]);
+    } else {
+      // Keep the text visible and mark it invalid; submitting is blocked until
+      // it matches a country from the list.
+      countryInvalid = countryText.trim() !== "";
+    }
+  }
+
+  function handleCountryKeydown(event) {
+    const count = countryMatches.length;
+
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      countryOpen = true;
+      if (count) {
+        countryActive = countryActive < 0 ? 0 : (countryActive + 1) % count;
+        scrollCountryOptionIntoView();
+      }
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      countryOpen = true;
+      if (count) {
+        countryActive = countryActive <= 0 ? count - 1 : countryActive - 1;
+        scrollCountryOptionIntoView();
+      }
+    } else if (event.key === "Enter") {
+      if (countryOpen && countryActive >= 0 && countryActive < count) {
+        event.preventDefault();
+        commitCountry(countryMatches[countryActive]);
+      } else if (countryOpen) {
+        const canonical = canonicalCountry(countryText);
+        if (canonical) {
+          event.preventDefault();
+          commitCountry(canonical);
+        }
+      }
+    } else if (event.key === "Escape") {
+      if (countryOpen) {
+        event.preventDefault();
+        countryOpen = false;
+        countryActive = -1;
+        countryText = lastValidCountry;
+        formData.country = lastValidCountry;
+        countryInvalid = false;
+        handleCountryInput(lastValidCountry);
+      }
+    } else if (event.key === "Tab") {
+      countryOpen = false;
+    }
+  }
+
+  function selectCountry(name) {
+    commitCountry(name);
+  }
+
+  function scrollCountryOptionIntoView() {
+    tick().then(() => {
+      document
+        .getElementById(`country-option-${countryActive}`)
+        ?.scrollIntoView({ block: "nearest" });
+    });
+  }
 
   // The date input is shown in the selected display format, while
   // formData.date stays ISO for UTC conversion and sunrise/sunset maths.
@@ -221,7 +354,7 @@
   });
 </script>
 
-<div class="form-container">
+<div class="form-container" class:country-open={countryOpen}>
   <form on:submit|preventDefault={handleSubmit}>
     <!-- First Line: All fields except Notes -->
     <div class="form-section">
@@ -421,15 +554,59 @@
 
         <div class="input-group compact country-group">
           <label for="country">Country</label>
-          <input
-            id="country"
-            type="text"
-            bind:value={formData.country}
-            on:input={handleCountryInput}
-            maxlength="50"
-            class:field-valid={formData.country}
-            class:field-empty={!formData.country}
-          />
+          <div class="country-input-container">
+            <input
+              id="country"
+              type="text"
+              bind:value={countryText}
+              on:focus={handleCountryFocus}
+              on:input={handleCountryInputEvent}
+              on:keydown={handleCountryKeydown}
+              on:blur={handleCountryBlur}
+              autocomplete="off"
+              spellcheck="false"
+              maxlength="80"
+              placeholder="Type to search..."
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={countryOpen}
+              aria-controls="country-options"
+              aria-activedescendant={countryActive >= 0
+                ? `country-option-${countryActive}`
+                : undefined}
+              aria-invalid={countryInvalid}
+              class:field-valid={formData.country && !countryInvalid}
+              class:field-invalid={countryInvalid}
+              class:field-empty={!formData.country}
+            />
+            {#if countryOpen}
+              <ul
+                id="country-options"
+                class="country-dropdown"
+                role="listbox"
+                aria-label="Countries"
+                on:mousedown|preventDefault
+              >
+                {#if countryMatches.length}
+                  {#each countryMatches as country, index (country)}
+                    <li
+                      id={`country-option-${index}`}
+                      role="option"
+                      aria-selected={index === countryActive}
+                      class:active={index === countryActive}
+                      on:mouseenter={() => (countryActive = index)}
+                      on:mousedown|preventDefault={() =>
+                        selectCountry(country)}
+                    >
+                      {country}
+                    </li>
+                  {/each}
+                {:else}
+                  <li class="country-no-results">No matching countries</li>
+                {/if}
+              </ul>
+            {/if}
+          </div>
         </div>
 
         <div class="input-group compact power-group">
@@ -568,6 +745,7 @@
 
 <style>
   .form-container {
+    position: relative;
     background: var(--bg-alt);
     padding: 4px;
     padding-bottom: 0px;
@@ -580,6 +758,13 @@
     min-height: 230px;
     max-height: 230px;
     overflow: hidden;
+  }
+
+  /* The country list opens below the field, extending past the form's fixed
+   * height, so the form has to let it escape instead of clipping it. */
+  .form-container.country-open {
+    z-index: 20;
+    overflow: visible;
   }
 
   .form-section {
@@ -722,6 +907,52 @@
 
   .country-group {
     margin-left: 40px;
+  }
+
+  .country-input-container {
+    position: relative;
+  }
+
+  .country-input-container input {
+    width: 100%;
+  }
+
+  .country-dropdown {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% + 3px);
+    z-index: 1000;
+    margin: 0;
+    padding: 2px 0;
+    list-style: none;
+    max-height: 220px;
+    overflow-y: auto;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  }
+
+  .country-dropdown li {
+    padding: 4px 8px;
+    font-size: 0.8rem;
+    color: var(--fg);
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .country-dropdown li.active,
+  .country-dropdown li:hover {
+    background: var(--bg-header);
+  }
+
+  .country-dropdown .country-no-results {
+    color: var(--fg-dim);
+    cursor: default;
+    font-style: italic;
   }
 
   .state-input-container {

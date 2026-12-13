@@ -19,6 +19,7 @@
 
   const CENTER = transform([-100, 40], "EPSG:4326", "EPSG:3857");
 
+  // States and provinces keep the original green; whole countries are red.
   const LOGGED_FILL = new Fill({
     color: "rgba(34, 139, 34, 0.6)",
   });
@@ -27,6 +28,18 @@
     width: 1,
   });
   const LOGGED_STYLE = new Style({ fill: LOGGED_FILL, stroke: LOGGED_STROKE });
+
+  const LOGGED_COUNTRY_FILL = new Fill({
+    color: "rgba(255, 0, 0, 0.6)",
+  });
+  const LOGGED_COUNTRY_STROKE = new Stroke({
+    color: "rgba(139, 0, 0, 0.8)",
+    width: 1,
+  });
+  const LOGGED_COUNTRY_STYLE = new Style({
+    fill: LOGGED_COUNTRY_FILL,
+    stroke: LOGGED_COUNTRY_STROKE,
+  });
 
   const UNLOGGED_FILL = new Fill({
     color: "rgba(200, 200, 200, 0.15)",
@@ -67,6 +80,19 @@
     "ontario": "ON", "prince edward island": "PE", "quebec": "QC",
     "saskatchewan": "SK", "yukon": "YT", "yukon territory": "YT",
   };
+
+  // Older FCC data and saved loggings still use these abbreviations.
+  const CA_PROVINCE_ALIASES = {
+    NF: "NL",
+    PQ: "QC",
+    YK: "YT",
+    PEI: "PE",
+  };
+
+  function canadianProvinceCode(value) {
+    const upper = String(value ?? "").trim().toUpperCase();
+    return CA_PROVINCE_ALIASES[upper] || CA_PROVINCE_CODES[normalize(value)] || upper;
+  }
 
   // Country name aliases so a logging's country matches the world GeoJSON
   // "name" value (e.g. "United States" vs "United States of America").
@@ -116,6 +142,12 @@
         whole.add(country);
         continue;
       }
+      const state =
+        country === "canada" ? canadianProvinceCode(rawState) : rawState.toUpperCase();
+      states.add(`${country}|${state}`);
+      states.add(`${country}|${normalize(state)}`);
+      // Keep the spelling that was actually saved too, so full province names
+      // and legacy codes still match their feature names.
       states.add(`${country}|${rawState.toUpperCase()}`);
       states.add(`${country}|${normalize(rawState)}`);
     }
@@ -168,7 +200,10 @@
         : logged.countries.has(country);
     }
 
-    return isLogged ? LOGGED_STYLE : UNLOGGED_STYLE;
+    if (isLogged) {
+      return feature.get("layer") ? LOGGED_STYLE : LOGGED_COUNTRY_STYLE;
+    }
+    return UNLOGGED_STYLE;
   }
 
   let logged = buildLogged(loggings);

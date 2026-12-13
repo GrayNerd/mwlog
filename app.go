@@ -654,6 +654,11 @@ func (a *App) GetFCCDataPath() (string, error) {
 func (a *App) setupMenu() *application.Menu {
 	appMenu := application.NewMenu()
 
+	appMenu.Add("Map").
+		SetAccelerator("CmdOrCtrl+m").
+		OnClick(func(ctx *application.Context) {
+			a.ShowMapWindow()
+		})
 	appMenu.Add("Import FCC Data").
 		SetAccelerator("CmdOrCtrl+i").
 		OnClick(func(ctx *application.Context) {
@@ -663,10 +668,6 @@ func (a *App) setupMenu() *application.Menu {
 		SetAccelerator("CmdOrCtrl+s").
 		OnClick(func(ctx *application.Context) {
 			a.ShowSettingsDialog()
-		})
-	appMenu.Add("Map").
-		OnClick(func(ctx *application.Context) {
-			a.ShowMapWindow()
 		})
 	appMenu.AddSeparator()
 	appMenu.Add("Exit").

@@ -56,6 +56,26 @@ html.theme-dark {
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23a8a8a8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
+/* Dark Mode tables: the column headings sit on a mid-grey strip. Use
+ * near-white, bolder text on a slightly darker strip so the headings stay
+ * legible against it, and brighten the sort arrows to match. */
+html.theme-dark .tabulator-header,
+html.theme-dark .tabulator-header .tabulator-col {
+  background: #2b2b2b !important;
+}
+
+html.theme-dark .tabulator-header,
+html.theme-dark .tabulator-header .tabulator-col,
+html.theme-dark .tabulator-header .tabulator-col-title {
+  color: #8f8f8f;
+  font-weight: 600;
+}
+
+html.theme-dark .tabulator-header .tabulator-arrow {
+  border-bottom-color: #d8d8d8;
+  border-top-color: #d8d8d8;
+}
+
 html.theme-light {
   color-scheme: light;
 

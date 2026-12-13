@@ -1573,7 +1573,7 @@
 
   :global(.tabulator-header) {
     background: var(--bg-header) !important;
-    color: var(--accent);
+    color: var(--fg);
     border: none;
     font-weight: 600;
     padding: 0 !important;

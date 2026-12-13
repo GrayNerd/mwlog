@@ -358,6 +358,11 @@ func buildCityStateFields(record []string) (string, string) {
 	rawCity := strings.TrimSpace(record[9])
 	city := formatCityName(rawCity)
 	state := strings.TrimSpace(record[10])
+	// The FCC feed still uses the retired Newfoundland abbreviation "NF";
+	// store the current "NL" code instead.
+	if strings.EqualFold(state, "NF") {
+		state = "NL"
+	}
 	return city, state
 }
 

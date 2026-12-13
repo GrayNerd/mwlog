@@ -600,10 +600,15 @@
   }
 
   .table-header h3 {
-    color: var(--accent);
+    color: var(--fg);
     font-size: 1rem;
     margin: 0;
     font-weight: 600;
+  }
+
+  :global(html.theme-dark) .table-header h3 {
+    color: #fff;
+    font-weight: 700;
   }
 
   .callsign-filter {
@@ -654,7 +659,7 @@
 
   :global(.tabulator-header) {
     background: var(--bg-header) !important;
-    color: var(--accent);
+    color: var(--fg);
     border: none;
     font-weight: 600;
     padding: 0 !important;

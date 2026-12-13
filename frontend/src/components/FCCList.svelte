@@ -269,7 +269,7 @@
         },
         columns: [
           {
-            title: "Station",
+            title: "Callsign",
             field: "station",
             widthGrow: 1,
             minWidth: 90,
@@ -474,10 +474,15 @@
   }
 
   .fcc-container .table-header h3 {
-    color: var(--accent);
+    color: var(--fg);
     font-size: 1rem;
     margin: 0;
     font-weight: 600;
+  }
+
+  :global(html.theme-dark) .fcc-container .table-header h3 {
+    color: #fff;
+    font-weight: 700;
   }
 
   .frequency-display {

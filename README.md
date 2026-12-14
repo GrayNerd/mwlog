@@ -17,9 +17,10 @@ MW band listening activities.
   reference list; only countries from that list are accepted. The United
   States is listed as “United States” and mapped to the full GeoJSON name on
   the map.
-- **FCC database integration** — import and search the FCC MW station database,
-  filtered by frequency. Double-click a station row to pre-fill the logging
-  form.
+- **FCC and ISED station databases** — download and search the FCC MW station
+  database and Canada’s ISED AM table, filtered by frequency. The list can show
+  FCC data, ISED data, or a hybrid that uses ISED for Canadian stations and FCC
+  data for the rest. Double-click a station row to pre-fill the logging form.
 - **Map view** — colour logged countries red and US states/Canadian provinces
   green, with markers and hover labels for logged stations.
 - **Location information** — automatic distance, bearing, sunrise and sunset
@@ -89,13 +90,13 @@ wails3 build DEV=true GOOS=windows  # Development cross-compile
    - frequency (kHz)
    - callsign
    - city, state/province, country (city names use the same capitalization as
-     FCC data; type in Country to search the list and select an entry)
-   - power (day or night power filled from the selected FCC station based on
+     data; type in Country to search the list and select an entry)
+   - power (day or night power filled from the selected station based on
      the logging time)
    - notes
    - latitude and longitude (editing these recalculates distance, bearing,
      sunrise, and sunset)
-5. **Browse FCC stations** — pick a frequency in the left panel to list
+5. **Browse stations** — pick a frequency in the left panel to list
    matching stations, then double-click a row to pre-fill the form.
 6. **Review logs** — every logged contact appears in the main table. An empty
    filter result leaves the table blank.
@@ -167,12 +168,31 @@ rigctld -m <model> -r <device> -p <port>
 Set the address in the Radio tab (default `localhost:4532`). The app polls the
 frequency at the configured interval (or never, if you choose *Never*).
 
-## FCC database
+## FCC and ISED databases
 
-The FCC station data is imported from a pipe-delimited CSV and cached as
-`FCCData.json` in the per-user data directory. On first run the app tries to
-import it automatically; you can re-import at any time with
-**Import FCC Data** (`Ctrl+I`) in the app menu.
+The FCC station data is downloaded from the FCC AM Query service (530–1700
+kHz) and cached as `FCCData.json`; the Canadian data is extracted from the
+ISED `baserad.zip` archive (`amstatio.dbf`) and cached as `ISEDData.json`.
+Both live in the per-user data directory.
+
+Choose **Import** (`Ctrl+I`) from the app menu, then press **Import FCC** or
+**Import ISED** in the dialog. Each import replaces only its own
+stored list and records the import date shown beside the button. On first run,
+when no FCC list exists yet, the dialog opens automatically.
+
+The FCC list header’s **FCC Data**, **ISED Data** and **Hybrid List** buttons
+choose which stored list the table shows. **Hybrid List** uses ISED data for
+Canadian stations and FCC data for all other countries.
+
+ISED rows whose call sign starts with a digit are skipped unless the digits are
+followed by a legal Canadian or US call sign (for example `850CFSR`); those are
+imported under that call sign with status **CP**. US placeholders built from
+the state code and the first two letters of the city (for example
+`WA` + `Airway Heights` → `WAAI`) are still skipped. Stations with a zero
+latitude or longitude take their coordinates from the matching province/city
+row in `city.dbf`. When the table lists the same station on a frequency more
+than once, later rows fill in missing details, and a zero day or night power
+is replaced by a non-zero value from the later row.
 
 ## Keyboard shortcuts
 
@@ -180,7 +200,7 @@ import it automatically; you can re-import at any time with
 | -------- | ------------------- |
 | `Ctrl+M` | Open the map window |
 | `Ctrl+S` | Open Settings       |
-| `Ctrl+I` | Import FCC data     |
+| `Ctrl+I` | Open the FCC import dialog |
 | `Ctrl+Q` | Exit                |
 
 ## Data and configuration
@@ -197,6 +217,7 @@ versions are migrated into the active directory.
 | `settings.json` | User preferences (see below)             |
 | `radio_log.db`  | SQLite database of logged contacts       |
 | `FCCData.json`  | Cached FCC station data                  |
+| `ISEDData.json` | Cached ISED station data                 |
 
 Example `settings.json`:
 
@@ -235,7 +256,7 @@ Example `settings.json`:
 }
 ```
 
-`theme` is one of `light`, `blue` (Blue Mode), or `dark` (Dark Mode).
+`theme` is one of `light` (Light Mode), `blue` (Blue Mode), or `dark` (Dark Mode).
 `distanceUnit` is `km` or `mi`. `timeZone` is one of the fixed-offset zone keys
 listed in Settings (`UTC`, `Newfoundland`, `Atlantic`, `Eastern`, `Central`,
 `Mountain`, `Pacific`, `Alaska`, `Hawaii-Aleutian`); logging times are stored
@@ -280,6 +301,7 @@ mwlog/
 ├── rigdaemon.go          # rigctld daemon lifecycle
 ├── rigmodels.go          # Hamlib rig model list
 ├── importFCC.go          # FCC data import and distance/bearing maths
+├── importISED.go         # ISED archive download and amstatio.dbf parsing
 ├── Taskfile.yml          # Build system entry point
 ├── frontend/
 │   ├── src/

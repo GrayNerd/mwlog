@@ -93,6 +93,24 @@ export function GetFCCDataPath() {
 }
 
 /**
+ * GetFCCImportTime returns when the FCC data was last imported as an RFC 3339
+ * timestamp, or an empty string when it has never been imported.
+ * @returns {$CancellablePromise<string>}
+ */
+export function GetFCCImportTime() {
+    return $Call.ByID(1989480049);
+}
+
+/**
+ * GetFCCListSource returns the last selected FCC list source, defaulting to
+ * the FCC list.
+ * @returns {$CancellablePromise<string>}
+ */
+export function GetFCCListSource() {
+    return $Call.ByID(4100020144);
+}
+
+/**
  * @returns {$CancellablePromise<string>}
  */
 export function GetFormattedDate() {
@@ -104,6 +122,15 @@ export function GetFormattedDate() {
  */
 export function GetFormattedTime() {
     return $Call.ByID(2831687764);
+}
+
+/**
+ * GetISEDImportTime returns when the ISED data was last imported as an RFC
+ * 3339 timestamp, or an empty string when it has never been imported.
+ * @returns {$CancellablePromise<string>}
+ */
+export function GetISEDImportTime() {
+    return $Call.ByID(2616741278);
 }
 
 /**
@@ -161,11 +188,21 @@ export function GetSettings() {
 }
 
 /**
- * ImportFCCData is the wrapper function for the app menu item
- * @returns {$CancellablePromise<void>}
+ * ImportFCCFromWeb downloads the FCC AM list and replaces the stored FCC data.
+ * It returns the number of stations that were saved.
+ * @returns {$CancellablePromise<number>}
  */
-export function ImportFCCData() {
-    return $Call.ByID(1016053236);
+export function ImportFCCFromWeb() {
+    return $Call.ByID(885116642);
+}
+
+/**
+ * ImportISEDFromWeb downloads the ISED archive and replaces the stored ISED
+ * station data. It returns the number of stations that were saved.
+ * @returns {$CancellablePromise<number>}
+ */
+export function ImportISEDFromWeb() {
+    return $Call.ByID(1813017777);
 }
 
 /**
@@ -175,6 +212,15 @@ export function ImportFCCData() {
  */
 export function LoadFCCList() {
     return $Call.ByID(1748955931);
+}
+
+/**
+ * LoadISEDList loads the ISED station data from ISEDData.json in the per-user
+ * data directory.
+ * @returns {$CancellablePromise<$models.FCCStation[] | null>}
+ */
+export function LoadISEDList() {
+    return $Call.ByID(1272201696);
 }
 
 /**
@@ -211,12 +257,31 @@ export function SendCustomCommand(command) {
 }
 
 /**
+ * SetFCCListSource records the selected FCC list source.
+ * @param {string} source
+ * @returns {$CancellablePromise<void>}
+ */
+export function SetFCCListSource(source) {
+    return $Call.ByID(355986436, source);
+}
+
+/**
  * SetFrequency tunes the radio to the given frequency in kHz.
  * @param {number} frequencykHz
  * @returns {$CancellablePromise<void>}
  */
 export function SetFrequency(frequencykHz) {
     return $Call.ByID(3370969459, frequencykHz);
+}
+
+/**
+ * ShowFCCImportDialog opens the FCC import dialog (or focuses it if already
+ * open). The dialog downloads the FCC AM Query results itself when its
+ * "Import FCC" button is pressed.
+ * @returns {$CancellablePromise<void>}
+ */
+export function ShowFCCImportDialog() {
+    return $Call.ByID(1881735437);
 }
 
 /**

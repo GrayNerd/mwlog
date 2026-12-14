@@ -8,6 +8,7 @@ import (
 	"log"
 	"math"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -176,6 +177,73 @@ func (a *App) ShowMapWindow() {
 	})
 }
 
+// ShowFCCImportDialog opens the FCC import dialog (or focuses it if already
+// open). The dialog downloads the FCC AM Query results itself when its
+// "Import FCC" button is pressed.
+func (a *App) ShowFCCImportDialog() {
+	if w, exists := application.Get().Window.GetByName("fccimport"); exists {
+		w.Focus()
+		return
+	}
+
+	win := application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
+		Name:             "fccimport",
+		Title:            "Import FCC Data",
+		Width:            500,
+		Height:           270,
+		DisableResize:    true,
+		InitialPosition:  application.WindowCentered,
+		URL:              "/#fccimport",
+		BackgroundColour: themeBackground(a.currentSettings().Theme),
+		// Like the Settings window, this dialog gets an empty menu so it does
+		// not fall back to the application menu.
+		Linux: application.LinuxWindow{
+			Menu: application.NewMenu(),
+		},
+	})
+	// Present it as a transient dialog so the window manager does not offer a
+	// minimise button on a fixed-size window.
+	configureSettingsWindow(win)
+}
+
+// ImportFCCFromWeb downloads the FCC AM list and replaces the stored FCC data.
+// It returns the number of stations that were saved.
+func (a *App) ImportFCCFromWeb() (int, error) {
+	count, err := ImportFCCFromWeb()
+	if err != nil {
+		return 0, err
+	}
+
+	// Tell the main window to reload its copy of the list.
+	application.Get().Event.Emit("fccDataImported", count)
+	return count, nil
+}
+
+// GetFCCImportTime returns when the FCC data was last imported as an RFC 3339
+// timestamp, or an empty string when it has never been imported.
+func (a *App) GetFCCImportTime() (string, error) {
+	return readFCCImportTime()
+}
+
+// ImportISEDFromWeb downloads the ISED archive and replaces the stored ISED
+// station data. It returns the number of stations that were saved.
+func (a *App) ImportISEDFromWeb() (int, error) {
+	count, err := ImportISEDFromWeb()
+	if err != nil {
+		return 0, err
+	}
+
+	// Tell the main window to reload its copy of the list.
+	application.Get().Event.Emit("isedDataImported", count)
+	return count, nil
+}
+
+// GetISEDImportTime returns when the ISED data was last imported as an RFC
+// 3339 timestamp, or an empty string when it has never been imported.
+func (a *App) GetISEDImportTime() (string, error) {
+	return readImportTime(isedImportTimeFile, isedDataFile)
+}
+
 func NewApp() *App {
 	return &App{
 		pollWake: make(chan struct{}, 1),
@@ -196,6 +264,9 @@ func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOpt
 	// Migrate any data files from the old next-to-the-executable layout
 	// into the per-user data directory.
 	migrateLegacyData()
+
+	// A fresh installation starts on the FCC list.
+	ensureFCCListSource()
 
 	// Load persisted settings before any window exists: the radio address
 	// configures the rigctld connection and the poll interval drives the
@@ -554,28 +625,6 @@ func (a *App) Shutdown() {
 	application.Get().Quit()
 }
 
-// ImportFCCData is the wrapper function for the app menu item
-func (a *App) ImportFCCData() {
-	data, err := ImportFCC()
-	if err != nil {
-		application.Get().Dialog.Error().
-			SetTitle("Import Error").
-			SetMessage(fmt.Sprintf("Failed to import FCC data: %v", err)).
-			Show()
-		return
-	}
-
-	if data != nil {
-		application.Get().Dialog.Info().
-			SetTitle("Import Successful").
-			SetMessage(fmt.Sprintf("Successfully imported %d FCC stations", len(data))).
-			Show()
-
-		// Emit event to notify frontend about new FCC data
-		application.Get().Event.Emit("fccDataImported", data)
-	}
-}
-
 // ServiceShutdown stops the rigctld daemon when this app started it (a
 // daemon that was already running is left alone), and closes the log
 // database.
@@ -619,6 +668,33 @@ func (a *App) LoadFCCList() ([]FCCStation, error) {
 	return fccStations, nil
 }
 
+// LoadISEDList loads the ISED station data from ISEDData.json in the per-user
+// data directory.
+func (a *App) LoadISEDList() ([]FCCStation, error) {
+	isedDataPath, err := appDataPath(isedDataFile)
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve ISED data path: %v", err)
+	}
+
+	if _, err := os.Stat(isedDataPath); os.IsNotExist(err) {
+		log.Printf("📝 ISED data file not found: %s", isedDataPath)
+		return []FCCStation{}, nil
+	}
+
+	data, err := os.ReadFile(isedDataPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read ISED data file: %v", err)
+	}
+
+	var stations []FCCStation
+	if err := json.Unmarshal(data, &stations); err != nil {
+		return nil, fmt.Errorf("failed to parse ISED JSON data: %v", err)
+	}
+
+	log.Printf("✅ Loaded %d ISED stations from %s", len(stations), isedDataPath)
+	return stations, nil
+}
+
 // SaveFCCList saves FCC data to a JSON file in the per-user data directory.
 func (a *App) SaveFCCList(stations []FCCStation) error {
 	fccDataPath, err := appDataPath("FCCData.json")
@@ -648,6 +724,77 @@ func (a *App) GetFCCDataPath() (string, error) {
 	return appDataPath("FCCData.json")
 }
 
+// fccListSourceFile stores which station list (FCC, ISED or hybrid) the table
+// was last showing, so the choice survives a restart.
+const fccListSourceFile = "FCCListSource.txt"
+
+// defaultFCCListSource is the list shown on first run, before the user has
+// chosen one.
+const defaultFCCListSource = "fcc"
+
+// validFCCListSources are the list choices accepted from the frontend.
+var validFCCListSources = map[string]bool{
+	"fcc":    true,
+	"ised":   true,
+	"hybrid": true,
+}
+
+// ensureFCCListSource writes the first-run default so a fresh installation
+// always starts on the FCC list.
+func ensureFCCListSource() {
+	path, err := appDataPath(fccListSourceFile)
+	if err != nil {
+		return
+	}
+	if _, err := os.Stat(path); err == nil {
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return
+	}
+	_ = os.WriteFile(path, []byte(defaultFCCListSource+"\n"), 0o644)
+}
+
+// GetFCCListSource returns the last selected FCC list source, defaulting to
+// the FCC list.
+func (a *App) GetFCCListSource() (string, error) {
+	path, err := appDataPath(fccListSourceFile)
+	if err != nil {
+		return defaultFCCListSource, err
+	}
+
+	content, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return defaultFCCListSource, nil
+	}
+	if err != nil {
+		return defaultFCCListSource, err
+	}
+
+	source := strings.TrimSpace(string(content))
+	if !validFCCListSources[source] {
+		return defaultFCCListSource, nil
+	}
+	return source, nil
+}
+
+// SetFCCListSource records the selected FCC list source.
+func (a *App) SetFCCListSource(source string) error {
+	source = strings.ToLower(strings.TrimSpace(source))
+	if !validFCCListSources[source] {
+		return fmt.Errorf("invalid FCC list source: %q", source)
+	}
+
+	path, err := appDataPath(fccListSourceFile)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(path, []byte(source+"\n"), 0o644)
+}
+
 // setupMenu builds the application menu. Linux shows it as a hamburger button
 // in the window's native header bar; the items are kept flat so the menu works
 // the same way in a primary-menu popover.
@@ -659,10 +806,10 @@ func (a *App) setupMenu() *application.Menu {
 		OnClick(func(ctx *application.Context) {
 			a.ShowMapWindow()
 		})
-	appMenu.Add("Import FCC Data").
+	appMenu.Add("Import").
 		SetAccelerator("CmdOrCtrl+i").
 		OnClick(func(ctx *application.Context) {
-			go a.ImportFCCData()
+			a.ShowFCCImportDialog()
 		})
 	appMenu.Add("Settings").
 		SetAccelerator("CmdOrCtrl+s").

@@ -85,6 +85,8 @@
       if (
         !Number.isFinite(latitude) ||
         !Number.isFinite(longitude) ||
+        latitude === 0 ||
+        longitude === 0 ||
         latitude < -90 ||
         latitude > 90 ||
         longitude < -180 ||
@@ -313,8 +315,24 @@
 
   // Interval ID for refreshing loggings
  let refreshInterval = null;
+ let mapClosing = false;
+
+  // stopRefresh ends the polling loop. It runs from onDestroy and from the
+  // window's beforeunload/pagehide events: closing the Map window natively
+  // does not always unmount the component first, and a timer that survives
+  // the window makes the runtime log "Window ID not found" errors for every
+  // call it sends.
+  function stopRefresh() {
+    mapClosing = true;
+    if (refreshInterval) {
+      clearInterval(refreshInterval);
+      refreshInterval = null;
+    }
+  }
 
  onMount(async () => {
+   window.addEventListener("beforeunload", stopRefresh);
+   window.addEventListener("pagehide", stopRefresh);
    // Load loggings from the database so the map can color logged entities.
    // Rebuild `logged` explicitly here: the reactive statement above cannot
    // run yet because the layers do not exist until just below.
@@ -331,6 +349,7 @@
 
    // Refresh loggings every 5 seconds so the map updates when new loggings are added
    refreshInterval = setInterval(async () => {
+     if (mapClosing) return;
      try {
        loggings = await GetAllLoggings();
        logged = buildLogged(loggings);
@@ -431,6 +450,8 @@
   });
 
   onDestroy(() => {
+    window.removeEventListener("beforeunload", stopRefresh);
+    window.removeEventListener("pagehide", stopRefresh);
     if (map) {
       map
         .getTargetElement()
@@ -439,10 +460,7 @@
       map = null;
     }
     // Clear the refresh interval to prevent memory leaks
-    if (refreshInterval) {
-      clearInterval(refreshInterval);
-      refreshInterval = null;
-    }
+    stopRefresh();
   });
 
   function resize() {

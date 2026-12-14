@@ -2,18 +2,42 @@
   import { onMount, onDestroy } from "svelte";
   import { createEventDispatcher } from "svelte";
 
-  import { LoadFCCList, GetFCCDataPath } from "../../bindings/mwlog/app.js";
   import { TabulatorFull as Tabulator } from "tabulator-tables";
+  import {
+    GetFCCListSource,
+    SetFCCListSource,
+  } from "../../bindings/mwlog/app.js";
   import { distanceUnit, formatDistance, formatCoordinate } from "../units.js";
 
   export let selectedFrequency = null;
   export let fccList = [];
+  export let isedList = [];
 
   let fccTable;
   let fccTableInitialized = false;
   let selectedStationData = null;
-  let error = null;
   let frequencyUpdateTimeout = null;
+
+  // The table can show the FCC list, the ISED list, or a hybrid that uses the
+  // ISED data for Canadian stations and FCC data for everything else.
+  let dataSource = "fcc";
+
+  function isCanadian(station) {
+    return String(station?.country ?? "").trim().toLowerCase() === "canada";
+  }
+
+  function sourceStations() {
+    if (dataSource === "ised") {
+      return isedList;
+    }
+    if (dataSource === "hybrid") {
+      return [
+        ...isedList.filter(isCanadian),
+        ...fccList.filter((station) => !isCanadian(station)),
+      ];
+    }
+    return fccList;
+  }
   
   // Reactive statement to handle selectedFrequency changes
   $: if (selectedFrequency !== null && fccTableInitialized) {
@@ -33,6 +57,34 @@
     fccTable.redraw();
   }
 
+  // The lists arrive from the parent. Refresh the visible rows when the data
+  // source or either list changes after the table is built.
+  let lastFccList = null;
+  let lastIsedList = null;
+  let lastSource = null;
+  $: if (
+    fccTableInitialized &&
+    (fccList !== lastFccList ||
+      isedList !== lastIsedList ||
+      dataSource !== lastSource)
+  ) {
+    lastFccList = fccList;
+    lastIsedList = isedList;
+    lastSource = dataSource;
+    if (selectedFrequency !== null) {
+      updateFCCListForFrequency(selectedFrequency);
+    }
+  }
+
+  // Remember the chosen list so the table reopens with it next time.
+  let savedSource = null;
+  $: if (fccTableInitialized && dataSource !== savedSource) {
+    savedSource = dataSource;
+    SetFCCListSource(dataSource).catch((err) => {
+      console.warn("Could not save the station list selection:", err);
+    });
+  }
+
   // update FCC list for a given frequency
   export function updateFCCListForFrequency(frequency) {
     try {
@@ -50,45 +102,21 @@
       // Validate frequency input
       if (frequency === undefined || frequency === null || isNaN(Number(frequency))) {
         console.warn('Invalid frequency provided:', frequency);
-        fccTable.setData([
-          {
-            station: "",
-            khz: String(frequency),
-            city: "",
-            state: "",
-            country: "",
-            dayPower: "",
-            nightPower: "",
-            distance: "",
-            bearing: "",
-            status: "",
-          },
-        ]);
+        fccTable.setData([]);
         return;
       }
 
-      // Ensure we have FCC data loaded
-      if (!fccList || fccList.length === 0) {
-        fccTable.setData([
-          {
-            station: "",
-            khz: "",
-            city: "",
-            state: "",
-            country: "",
-            dayPower: "",
-            nightPower: "",
-            distance: "",
-            bearing: "",
-            status: "t",
-          },
-        ]);
+      const stations = sourceStations();
+
+      // Ensure the selected source has data loaded
+      if (!stations || stations.length === 0) {
+        fccTable.setData([]);
         return;
       }
 
-      // Filter FCC stations by frequency with optimized comparison
+      // Filter stations by frequency with optimized comparison
       const targetFrequency = Number(frequency);
-      const filteredFCC = fccList.filter((station) => {
+      const filteredFCC = stations.filter((station) => {
         if (!station.khz) return false;
         
         // Parse the frequency string (remove leading spaces and convert to number)
@@ -161,76 +189,6 @@
       }
     } catch (error) {
       console.error('Error updating frequency display:', error);
-    }
-  }
-
-  async function loadFCCData(initialLoad = false) {
-    try {
-      fccList = await LoadFCCList();
-
-      try {
-        const fccDataPath = await GetFCCDataPath();
-      } catch (pathErr) {
-        console.error("Could not get FCC data path:", pathErr);
-      }
-
-      if (fccTable && fccTableInitialized) {
-        if (fccList.length > 0) {
-          if (selectedFrequency !== null) {
-            updateFCCListForFrequency(selectedFrequency);
-          } else {
-            fccTable.setData([
-              {
-                station: "",
-                khz: "",
-                city: "",
-                state: "",
-                country: "",
-                dayPower: "",
-                nightPower: "",
-                distance: "",
-                bearing: "",
-                status: "",
-              },
-            ]);
-          }
-        } else {
-          fccTable.setData([
-            {
-              station: "",
-              khz: "",
-              city: "",
-              state: "",
-              country: "",
-              dayPower: "",
-              nightPower: "",
-              distance: "",
-              bearing: "",
-              status: "",
-            },
-          ]);
-        }
-      }
-    } catch (err) {
-      console.error("Error loading FCC data:", err);
-      error = "Failed to load FCC data: " + err.message;
-
-      if (fccTable && fccTableInitialized) {
-        fccTable.setData([
-          {
-            station: "",
-            khz: "",
-            city: "",
-            state: "",
-            country: "",
-            dayPower: "",
-            nightPower: "",
-            distance: "",
-            bearing: "",
-            status: "",
-          },
-        ]);
-      }
     }
   }
 
@@ -394,8 +352,9 @@
 
       fccTable.on("tableBuilt", function () {
         fccTableInitialized = true;
-        // loadFCCDataAfterTableInit();
-        loadFCCData(true);
+        // The parent (App.svelte) owns the FCC list and passes it in as the
+        // fccList prop, so the table must not fetch the list a second time.
+        updateFrequencyDisplay();
       });
     } catch (err) {
       console.error("Error initializing FCC table:", err);
@@ -414,6 +373,15 @@
   }
 
   onMount(async () => {
+    try {
+      const saved = await GetFCCListSource();
+      if (saved === "fcc" || saved === "ised" || saved === "hybrid") {
+        dataSource = saved;
+      }
+    } catch (err) {
+      console.warn("Could not restore the station list selection:", err);
+    }
+
     await initFCCTable();
   });
 
@@ -439,11 +407,29 @@
           : "Select a frequency"}</span
       >
     </h3>
-    <div class="table-info">
-      {#if !selectedFrequency}
-        Click a frequency in the left panel to see FCC stations
-      {/if}
+    <div
+      class="source-options"
+      role="radiogroup"
+      aria-label="Station data source"
+    >
+      <label>
+        <input type="radio" bind:group={dataSource} value="fcc" />
+        FCC Data
+      </label>
+      <label>
+        <input type="radio" bind:group={dataSource} value="ised" />
+        ISED Data
+      </label>
+      <label>
+        <input type="radio" bind:group={dataSource} value="hybrid" />
+        Hybrid List
+      </label>
     </div>
+  </div>
+  <div class="table-info">
+    {#if !selectedFrequency}
+      Click a frequency in the left panel to see stations
+    {/if}
   </div>
   <div id="fcc-table" class="fcc-table">
     {#if !fccTableInitialized}
@@ -468,9 +454,35 @@
   }
 
   .fcc-container .table-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 14px;
     padding: 10px 15px;
     background: var(--bg-header);
     border-bottom: 1px solid var(--accent);
+  }
+
+  .source-options {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 9pt;
+    color: var(--fg);
+  }
+
+  .source-options label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .source-options input {
+    cursor: pointer;
+    accent-color: var(--accent);
   }
 
   .fcc-container .table-header h3 {
@@ -494,6 +506,11 @@
     font-size: 0.8rem;
     color: var(--fg-dim);
     margin-top: 2px;
+    padding: 0 15px;
+  }
+
+  .table-info:empty {
+    display: none;
   }
 
   .fcc-table {

@@ -9,7 +9,8 @@
     GetCurrentDateTime,
     GetSettings,
     LoadFCCList,
-    ImportFCCData,
+    LoadISEDList,
+    ShowFCCImportDialog,
   } from "../bindings/mwlog/app.js";
   import { Events } from "@wailsio/runtime";
   import { applyTheme } from "./theme.js";
@@ -32,6 +33,7 @@
   let updateInterval;
   let fccTable;
   let fccList = [];
+  let isedList = [];
   let fccTableInitialized = false;
   let selectedFrequency = null;
   let loggingListRef = null;
@@ -40,6 +42,8 @@
   let unsubscribeTimeZone = null;
   let unsubscribeLocation = null;
   let unsubscribeDateFormat = null;
+  let unsubscribeFCCImported = null;
+  let unsubscribeISEDImported = null;
 
   // The shack coordinates come from Settings and are the reference point for
   // distance and bearing when the station coordinates are edited by hand.
@@ -430,6 +434,24 @@
       setDateFormat(event.data);
     });
 
+    // The FCC import dialog tells the main window when it replaced the stored
+    // FCC data, so the station list refreshes without a restart.
+    unsubscribeFCCImported = Events.On("fccDataImported", async () => {
+      try {
+        fccList = await LoadFCCList();
+      } catch (err) {
+        console.error("Could not reload FCC data after import:", err);
+      }
+    });
+
+    unsubscribeISEDImported = Events.On("isedDataImported", async () => {
+      try {
+        isedList = await LoadISEDList();
+      } catch (err) {
+        console.error("Could not reload ISED data after import:", err);
+      }
+    });
+
     const backendConnected = await testBackendConnection();
 
     if (!backendConnected) {
@@ -448,15 +470,20 @@
 
       if (fccList.length === 0) {
         console.log(
-          "⚠️ No FCC stations found, attempting to import FCC data..."
+          "⚠️ No FCC stations found, opening the FCC import dialog..."
         );
-        await ImportFCCData();
-        fccList = await LoadFCCList();
-        console.log(`✅ Reloaded FCC data, now has ${fccList.length} stations`);
+        await ShowFCCImportDialog();
       }
     } catch (err) {
       console.error("❌ Error loading FCC data:", err);
       error = "Error loading FCC data: " + err.message;
+    }
+
+    try {
+      isedList = await LoadISEDList();
+      console.log(`✅ Loaded ${isedList.length} ISED stations`);
+    } catch (err) {
+      console.error("❌ Error loading ISED data:", err);
     }
 
     setTimeout(async () => {
@@ -489,6 +516,14 @@
     if (unsubscribeDateFormat) {
       unsubscribeDateFormat();
       unsubscribeDateFormat = null;
+    }
+    if (unsubscribeFCCImported) {
+      unsubscribeFCCImported();
+      unsubscribeFCCImported = null;
+    }
+    if (unsubscribeISEDImported) {
+      unsubscribeISEDImported();
+      unsubscribeISEDImported = null;
     }
   });
 
@@ -1485,6 +1520,7 @@
       <FCCList
         {selectedFrequency}
         {fccList}
+        {isedList}
         on:logStation={(e) => handleLogStation(e.detail)}
       />
     </div>

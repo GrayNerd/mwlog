@@ -4,15 +4,16 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"golang.org/x/text/encoding/charmap"
-
-	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // Your location coordinates - update these to your actual location
@@ -20,6 +21,11 @@ const (
 	myLatitude  = 50.433234
 	myLongitude = -104.541572
 )
+
+// fccImportURL is the FCC AM Query result page for the whole medium wave band
+// (530-1700 kHz), returned as a pipe-delimited list. It is the same data that
+// used to be saved by hand and imported from a CSV file.
+const fccImportURL = "https://transition.fcc.gov/fcc-bin/amq?call=&filenumber=&state=&city=&freq=530&fre2=1700&type=0&facid=&class=&hours=&list=4&NextTab=Results+to+Next+Page%2FTab&dist=&dlat2=&mlat2=&slat2=&NS=N&dlon2=&mlon2=&slon2=&EW=W&size=9"
 
 // stationPowerInfo holds power information for a station
 type stationPowerInfo struct {
@@ -34,48 +40,113 @@ type stationPowerInfo struct {
 	index      int
 }
 
-// ImportFCC imports a pipe-delimited CSV file and saves it to FCCData.json
-func ImportFCC() ([]CSVRow, error) {
-	// Open file dialog
-	filePath, err := application.Get().Dialog.OpenFileWithOptions(&application.OpenFileDialogOptions{
-		Title: "Select FCC CSV File",
-		Filters: []application.FileFilter{
-			{
-				DisplayName: "CSV Files (*.csv)",
-				Pattern:     "*.csv",
-			},
-		},
-	}).PromptForSingleSelection()
+// ImportFCCFromWeb downloads the FCC AM Query result and replaces
+// FCCData.json with it. It returns the number of stations that were saved.
+func ImportFCCFromWeb() (int, error) {
+	client := &http.Client{Timeout: 3 * time.Minute}
+
+	req, err := http.NewRequest(http.MethodGet, fccImportURL, nil)
 	if err != nil {
-		return nil, fmt.Errorf("error opening file dialog: %w", err)
+		return 0, fmt.Errorf("could not build the FCC request: %w", err)
 	}
+	req.Header.Set("User-Agent", "mwlog/1.0 (FCC AM data import)")
 
-	if filePath == "" {
-		return nil, nil // User cancelled
-	}
-
-	// Parse the FCC file
-	data, err := parseFCCFile(filePath)
+	resp, err := client.Do(req)
 	if err != nil {
-		return nil, err
+		return 0, fmt.Errorf("could not download FCC data: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return 0, fmt.Errorf("FCC download failed: %s", resp.Status)
 	}
 
-	// Save to JSON
+	// The full AM list is around 10 MB; the limit guards against a runaway
+	// response without truncating a legitimate one.
+	content, err := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
+	if err != nil {
+		return 0, fmt.Errorf("could not read FCC data: %w", err)
+	}
+
+	data, err := parseFCCContent(content)
+	if err != nil {
+		return 0, err
+	}
+	if len(data) == 0 {
+		return 0, fmt.Errorf("the FCC download contained no stations")
+	}
+
 	if err := saveFCCData(data); err != nil {
-		return nil, fmt.Errorf("error saving FCC data: %w", err)
+		return 0, fmt.Errorf("error saving FCC data: %w", err)
 	}
 
-	return data, nil
+	// Record when this list was downloaded for the import dialog.
+	if err := saveFCCImportTime(time.Now().UTC()); err != nil {
+		fmt.Printf("warning: could not record the FCC import time: %v\n", err)
+	}
+
+	return len(data), nil
 }
 
-// parseFCCFile parses the FCC CSV file
-func parseFCCFile(filePath string) ([]CSVRow, error) {
-	// Read the entire file content
-	content, err := os.ReadFile(filePath)
+// fccImportTimeFile stores the RFC 3339 timestamp of the last FCC import
+// beside the imported data.
+const fccImportTimeFile = "FCCImportTime.txt"
+
+// saveFCCImportTime writes the timestamp of a successful import.
+func saveFCCImportTime(at time.Time) error {
+	return saveImportTime(fccImportTimeFile, at)
+}
+
+// readFCCImportTime returns the timestamp of the last import as an RFC 3339
+// string, or an empty string when no import has been recorded yet. When the
+// timestamp file predates this feature, the data file's modification time is
+// used instead.
+func readFCCImportTime() (string, error) {
+	return readImportTime(fccImportTimeFile, "FCCData.json")
+}
+
+// saveImportTime writes the timestamp of a successful import to fileName.
+func saveImportTime(fileName string, at time.Time) error {
+	path, err := appDataPath(fileName)
 	if err != nil {
-		return nil, fmt.Errorf("error reading file: %w", err)
+		return err
+	}
+	return os.WriteFile(path, []byte(at.UTC().Format(time.RFC3339)+"\n"), 0o644)
+}
+
+// readImportTime returns the timestamp recorded in timeFile as an RFC 3339
+// string, or an empty string when no import has been recorded yet. When the
+// timestamp file is absent, the data file's modification time is used.
+func readImportTime(timeFile, dataFile string) (string, error) {
+	path, err := appDataPath(timeFile)
+	if err != nil {
+		return "", err
 	}
 
+	content, err := os.ReadFile(path)
+	if err == nil {
+		return strings.TrimSpace(string(content)), nil
+	}
+	if !os.IsNotExist(err) {
+		return "", err
+	}
+
+	dataPath, err := appDataPath(dataFile)
+	if err != nil {
+		return "", err
+	}
+	info, err := os.Stat(dataPath)
+	if os.IsNotExist(err) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return info.ModTime().UTC().Format(time.RFC3339), nil
+}
+
+// parseFCCContent parses the pipe-delimited FCC records held in content.
+func parseFCCContent(content []byte) ([]CSVRow, error) {
 	// Convert from Windows-1252 to UTF-8
 	decoder := charmap.Windows1252.NewDecoder()
 	utf8Content, err := decoder.Bytes(content)
@@ -274,10 +345,17 @@ func processFCCRecords(records [][]string) ([]CSVRow, error) {
 
 // saveFCCData saves the FCC data to FCCData.json in the per-user data
 // directory.
+// saveFCCData saves the FCC data to FCCData.json in the per-user data
+// directory.
 func saveFCCData(data []CSVRow) error {
-	jsonPath, err := appDataPath("FCCData.json")
+	return saveCSVData("FCCData.json", data)
+}
+
+// saveCSVData writes station rows to fileName in the per-user data directory.
+func saveCSVData(fileName string, data []CSVRow) error {
+	jsonPath, err := appDataPath(fileName)
 	if err != nil {
-		return fmt.Errorf("error getting FCC data path: %w", err)
+		return fmt.Errorf("error getting %s path: %w", fileName, err)
 	}
 	if err := os.MkdirAll(filepath.Dir(jsonPath), 0o755); err != nil {
 		return fmt.Errorf("error creating data directory: %w", err)

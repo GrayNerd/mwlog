@@ -1,6 +1,6 @@
 <script>
   import { onMount, onDestroy } from "svelte";
-  import SunCalc from "suncalc";
+
   import {
     GetAllLoggings,
     AddLogging,
@@ -11,6 +11,7 @@
     LoadFCCList,
     LoadISEDList,
     ShowFCCImportDialog,
+    CalculateSunTimes,
   } from "../bindings/mwlog/app.js";
   import { Events } from "@wailsio/runtime";
   import { applyTheme } from "./theme.js";
@@ -44,6 +45,7 @@
   let unsubscribeDateFormat = null;
   let unsubscribeFCCImported = null;
   let unsubscribeISEDImported = null;
+  let unsubscribeLoggingsImported = null;
 
   // The shack coordinates come from Settings and are the reference point for
   // distance and bearing when the station coordinates are edited by hand.
@@ -421,6 +423,7 @@
       if (autoUpdateEnabled) {
         loadCurrentDateTime();
       }
+      updateSunTimes();
     });
 
     unsubscribeLocation = Events.On("locationChanged", (event) => {
@@ -449,6 +452,18 @@
         isedList = await LoadISEDList();
       } catch (err) {
         console.error("Could not reload ISED data after import:", err);
+      }
+    });
+
+    // The logging import mapping window emits this after inserting rows.
+    unsubscribeLoggingsImported = Events.On("loggingsImported", async () => {
+      try {
+        if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
+          const allLoggings = await GetAllLoggings();
+          await loggingListRef.refreshTable(allLoggings);
+        }
+      } catch (err) {
+        console.error("Could not reload loggings after import:", err);
       }
     });
 
@@ -524,6 +539,10 @@
     if (unsubscribeISEDImported) {
       unsubscribeISEDImported();
       unsubscribeISEDImported = null;
+    }
+    if (unsubscribeLoggingsImported) {
+      unsubscribeLoggingsImported();
+      unsubscribeLoggingsImported = null;
     }
   });
 
@@ -1127,86 +1146,11 @@
     }
   }
 
-  function calculateSunrise() {
-    console.log("=== SUNRISE CALCULATION with SunCalc ===");
+  let sunTimesRequest = 0;
 
+  async function updateSunTimes() {
     const coordinates = stationCoordinates();
-    if (!formData.date) {
-      console.log("❌ No date");
-      return "N/A";
-    }
-    if (!coordinates) {
-      console.log("❌ Missing lat/lon");
-      return "N/A";
-    }
-
-    try {
-      const { lat, lon } = coordinates;
-
-      console.log("✅ Calculating sunrise with SunCalc:", {
-        date: formData.date,
-        lat,
-        lon,
-      });
-
-      const date = new Date(formData.date + "T00:00:00Z");
-
-      const times = SunCalc.getTimes(date, lat, lon);
-      const sunrise = times.sunrise;
-
-      // SunCalc returns an instant; show it as wall-clock time in the
-      // selected zone rather than the host's local zone.
-      const sunriseFormatted = msToZone(sunrise.getTime(), $timeZone).time;
-
-      console.log("✅ Calculated sunrise:", sunriseFormatted);
-      return sunriseFormatted;
-    } catch (error) {
-      console.error("Error in calculateSunrise with SunCalc:", error);
-      return "N/A";
-    }
-  }
-
-  function calculateSunset() {
-    console.log("=== SUNSET CALCULATION with SunCalc ===");
-
-    const coordinates = stationCoordinates();
-    if (!formData.date) {
-      console.log("❌ No date");
-      return "N/A";
-    }
-    if (!coordinates) {
-      console.log("❌ Missing lat/lon");
-      return "N/A";
-    }
-
-    try {
-      const { lat, lon } = coordinates;
-
-      console.log("✅ Calculating sunset with SunCalc:", {
-        date: formData.date,
-        lat,
-        lon,
-      });
-
-      const date = new Date(formData.date + "T00:00:00Z");
-
-      const times = SunCalc.getTimes(date, lat, lon);
-      const sunset = times.sunset;
-
-      // SunCalc returns an instant; show it as wall-clock time in the
-      // selected zone rather than the host's local zone.
-      const sunsetFormatted = msToZone(sunset.getTime(), $timeZone).time;
-
-      console.log("✅ Calculated sunset:", sunsetFormatted);
-      return sunsetFormatted;
-    } catch (error) {
-      console.error("Error in calculateSunset with SunCalc:", error);
-      return "N/A";
-    }
-  }
-
-  function updateSunTimes() {
-    if (!stationCoordinates() || !formData.date) {
+    if (!coordinates || !formData.date) {
       sunriseTime = "N/A";
       sunsetTime = "N/A";
       formData.sunrise = "";
@@ -1215,18 +1159,25 @@
       return;
     }
 
+    const request = ++sunTimesRequest;
     try {
-      const sunrise = calculateSunrise();
-      const sunset = calculateSunset();
+      const result = await CalculateSunTimes(
+        formData.date,
+        String(coordinates.lat),
+        String(coordinates.lon)
+      );
+      if (request !== sunTimesRequest) return;
 
-      formData.sunrise = sunrise;
-      formData.sunset = sunset;
+      const sunrise = result?.sunrise || "N/A";
+      const sunset = result?.sunset || "N/A";
 
-      sunriseTime = sunrise !== "N/A" ? sunrise : "N/A";
-      sunsetTime = sunset !== "N/A" ? sunset : "N/A";
-
+      formData.sunrise = sunrise === "N/A" ? "" : sunrise;
+      formData.sunset = sunset === "N/A" ? "" : sunset;
+      sunriseTime = sunrise;
+      sunsetTime = sunset;
       console.log("✅ Updated sun times:", sunriseTime, sunsetTime);
     } catch (error) {
+      if (request !== sunTimesRequest) return;
       console.error("Error updating sun times:", error);
       sunriseTime = "N/A";
       sunsetTime = "N/A";

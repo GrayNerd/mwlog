@@ -82,6 +82,40 @@
  */
 
 /**
+ * LoggingImportMapping describes which CSV columns fill which logging fields.
+ * Column indexes are 0-based; -1 means the field is not mapped.
+ * @typedef {Object} LoggingImportMapping
+ * @property {string} path
+ * @property {string} mode - "overwrite" or "append"
+ * @property {number} date
+ * @property {number} time
+ * @property {number} frequency
+ * @property {number} callSign
+ * @property {number} city
+ * @property {number} state
+ * @property {number} country
+ * @property {number} power
+ * @property {number} latitude
+ * @property {number} longitude
+ * @property {number} distance
+ * @property {number} bearing
+ * @property {number} sunrise
+ * @property {number} sunset
+ * @property {number[] | null} notes
+ */
+
+/**
+ * LoggingImportSelection is the CSV file chosen for a logging import. The
+ * mapping window reads it back after it opens.
+ * @typedef {Object} LoggingImportSelection
+ * @property {string} path
+ * @property {string[] | null} headers
+ * @property {number} totalRows
+ * @property {boolean} hasHeader
+ * @property {string} mode
+ */
+
+/**
  * RigModel is one radio Hamlib supports. ID is the internal model number
  * Hamlib assigns, which is exactly what rigctld's -m option takes (3078 is the
  * Icom IC-7610).
@@ -130,6 +164,13 @@
  * @property {LocationEntry[] | null} locations - Saved choices for the Shack Details comboboxes. Each location carries the coordinates copied into the form when it is selected.
  * @property {string[] | null} receivers
  * @property {string[] | null} antennas
+ */
+
+/**
+ * SunTimes is the sunrise/sunset result returned to the frontend.
+ * @typedef {Object} SunTimes
+ * @property {string} sunrise
+ * @property {string} sunset
  */
 
 // In interface mode, this file is likely to contain just comments.

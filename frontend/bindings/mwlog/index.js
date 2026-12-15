@@ -44,6 +44,18 @@ import * as $models from "./models.js";
  */
 
 /**
+ * LoggingImportMapping describes which CSV columns fill which logging fields.
+ * Column indexes are 0-based; -1 means the field is not mapped.
+ * @typedef {$models.LoggingImportMapping} LoggingImportMapping
+ */
+
+/**
+ * LoggingImportSelection is the CSV file chosen for a logging import. The
+ * mapping window reads it back after it opens.
+ * @typedef {$models.LoggingImportSelection} LoggingImportSelection
+ */
+
+/**
  * RigModel is one radio Hamlib supports. ID is the internal model number
  * Hamlib assigns, which is exactly what rigctld's -m option takes (3078 is the
  * Icom IC-7610).
@@ -62,4 +74,9 @@ import * as $models from "./models.js";
  * Frequency Browser application so both apps configure hamlib identically;
  * the Location and Equipment sections are MW Log's own.
  * @typedef {$models.Settings} Settings
+ */
+
+/**
+ * SunTimes is the sunrise/sunset result returned to the frontend.
+ * @typedef {$models.SunTimes} SunTimes
  */

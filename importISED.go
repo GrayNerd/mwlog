@@ -4,10 +4,12 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/binary"
+	"encoding/json"
 	"fmt"
 	"io"
 	"math"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -25,6 +27,11 @@ const isedDataFile = "ISEDData.json"
 
 // isedImportTimeFile stores the RFC 3339 timestamp of the last ISED import.
 const isedImportTimeFile = "ISEDImportTime.txt"
+
+// isedCitiesFile caches the city coordinate table extracted from the ISED
+// archive (city.dbf). It is used when importing loggings to fill in missing
+// latitude/longitude for a known province/state and city.
+const isedCitiesFile = "ISEDCities.json"
 
 // ImportISEDFromWeb downloads the ISED broadcast archive, extracts
 // amstatio.dbf, converts it to the same shape as the FCC data, and replaces
@@ -91,6 +98,9 @@ func ImportISEDFromWeb() (int, error) {
 	cities, err := parseISEDCities(cityContent)
 	if err != nil {
 		return 0, err
+	}
+	if err := saveISEDCities(cities); err != nil {
+		fmt.Printf("warning: could not save the ISED city table: %v\n", err)
 	}
 
 	data, err := parseISEDDBF(dbfContent, cities)
@@ -213,6 +223,74 @@ func withCityCoordinates(province, city string, latitude, longitude float64, cit
 		return reference.latitude, reference.longitude
 	}
 	return latitude, longitude
+}
+
+// saveISEDCities caches the city.dbf coordinate table as JSON so other
+// imports can reuse it without downloading the archive again.
+func saveISEDCities(cities map[string]cityCoordinate) error {
+	records := make([]isedCityRecord, 0, len(cities))
+	for key, coord := range cities {
+		parts := strings.SplitN(key, "|", 2)
+		if len(parts) != 2 {
+			continue
+		}
+		records = append(records, isedCityRecord{
+			Province:  parts[0],
+			City:      parts[1],
+			Latitude:  coord.latitude,
+			Longitude: coord.longitude,
+		})
+	}
+
+	path, err := appDataPath(isedCitiesFile)
+	if err != nil {
+		return err
+	}
+	data, err := json.Marshal(records)
+	if err != nil {
+		return fmt.Errorf("could not marshal city table: %w", err)
+	}
+	return os.WriteFile(path, data, 0o644)
+}
+
+// loadISEDCities loads the cached city.dbf coordinate table. It returns an
+// empty map when the cache does not exist yet.
+func loadISEDCities() (map[string]cityCoordinate, error) {
+	cities := make(map[string]cityCoordinate)
+
+	path, err := appDataPath(isedCitiesFile)
+	if err != nil {
+		return cities, err
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return cities, nil
+		}
+		return cities, fmt.Errorf("could not read city table: %w", err)
+	}
+
+	var records []isedCityRecord
+	if err := json.Unmarshal(data, &records); err != nil {
+		return cities, fmt.Errorf("could not parse city table: %w", err)
+	}
+
+	for _, record := range records {
+		key := isedCityKey(record.Province, record.City)
+		if key == "|" || record.Latitude == 0 || record.Longitude == 0 {
+			continue
+		}
+		cities[key] = cityCoordinate{latitude: record.Latitude, longitude: record.Longitude}
+	}
+	return cities, nil
+}
+
+// isedCityRecord is the JSON form of one city.dbf coordinate row.
+type isedCityRecord struct {
+	Province  string  `json:"province"`
+	City      string  `json:"city"`
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
 }
 
 // parseISEDCities reads the city.dbf table, whose first columns are the

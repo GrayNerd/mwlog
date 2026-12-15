@@ -194,13 +194,35 @@ row in `city.dbf`. When the table lists the same station on a frequency more
 than once, later rows fill in missing details, and a zero day or night power
 is replaced by a non-zero value from the later row.
 
+## Logging CSV import
+
+The **Import** dialog also has a **Logging Import** section for importing log
+entries from a CSV file. Press **Import Loggings**, choose a CSV file, then map
+CSV columns to logging fields in the mapping window.
+
+- Choose **Append** to add rows after existing loggings, or **Over Write** to
+  replace existing loggings before importing.
+- Set the **Delimiter** (default `,`; also supports `;`, `tab`, `|`) and press
+  **Reload** if the file uses a different separator.
+- If the CSV has no recognizable header row, columns are named `Column 1`,
+  `Column 2`, etc.
+- The **Notes** field can be built from up to 4 CSV columns, joined with spaces.
+- Date and time values in the CSV are interpreted in the time zone selected in
+  Settings and converted to UTC for storage (same as manual logging).
+- If a row’s country is empty but state/province is present, the country is
+  inferred from the state/province.
+- If latitude or longitude is missing, coordinates are looked up from the ISED
+  city table (cached during an ISED import; falls back to stored ISED station
+  coordinates when available).
+- Missing distance, bearing, sunrise, and sunset are calculated during import.
+
 ## Keyboard shortcuts
 
 | Shortcut | Action              |
 | -------- | ------------------- |
 | `Ctrl+M` | Open the map window |
 | `Ctrl+S` | Open Settings       |
-| `Ctrl+I` | Open the FCC import dialog |
+| `Ctrl+I` | Open the Import dialog |
 | `Ctrl+Q` | Exit                |
 
 ## Data and configuration

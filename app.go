@@ -40,6 +40,12 @@ type App struct {
 	pollWake chan struct{}
 
 	lastMode string
+
+	// pendingLoggingImport holds the CSV selected for the logging import
+	// mapping window.
+	pendingLoggingImport *LoggingImportSelection
+	pendingLoggingRows   [][]string
+	pendingLoggingMu     sync.Mutex
 }
 
 type LocationConfig struct {
@@ -177,9 +183,8 @@ func (a *App) ShowMapWindow() {
 	})
 }
 
-// ShowFCCImportDialog opens the FCC import dialog (or focuses it if already
-// open). The dialog downloads the FCC AM Query results itself when its
-// "Import FCC" button is pressed.
+// ShowFCCImportDialog opens the import dialog (or focuses it if already
+// open). The dialog downloads FCC/ISED reference data and imports logging CSVs.
 func (a *App) ShowFCCImportDialog() {
 	if w, exists := application.Get().Window.GetByName("fccimport"); exists {
 		w.Focus()
@@ -188,9 +193,9 @@ func (a *App) ShowFCCImportDialog() {
 
 	win := application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:             "fccimport",
-		Title:            "Import FCC Data",
+		Title:            "Import",
 		Width:            500,
-		Height:           270,
+		Height:           420,
 		DisableResize:    true,
 		InitialPosition:  application.WindowCentered,
 		URL:              "/#fccimport",

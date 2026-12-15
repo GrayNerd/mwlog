@@ -4,20 +4,20 @@ import './style.css'
 import App from './App.svelte'
 import SettingsWindow from './components/SettingsDialog.svelte'
 import FCCImportWindow from './components/FCCImportDialog.svelte'
+import LoggingImportWindow from './components/LoggingImportMapping.svelte'
 import MapWindow from './Map.svelte'
 import { loadTheme } from './theme.js'
 import { loadPrefs } from './units.js'
 import { loadTimeZone } from './timezone.js'
 import { loadDateFormat } from './dateformat.js'
 
-// The Go backend opens the settings, map and FCC import dialogs in separate
-// windows using the "#settings", "#map" and "#fccimport" URL fragments (see
-// App.ShowSettingsDialog / ShowMapWindow / ShowFCCImportDialog in app.go).
-// All windows load this same app entry point; the fragment decides which root
-// component to mount.
+// The Go backend opens the settings, map and import dialogs in separate
+// windows using URL fragments (see app.go). All windows load this same app
+// entry point; the fragment decides which root component to mount.
 const isSettingsWindow = window.location.hash === '#settings'
 const isMapWindow = window.location.hash === '#map'
 const isFCCImportWindow = window.location.hash === '#fccimport'
+const isLoggingImportWindow = window.location.hash === '#loggingimport'
 
 const target = document.getElementById('app')
 if (!target) {
@@ -28,9 +28,11 @@ const app = new (isSettingsWindow
   ? SettingsWindow
   : isFCCImportWindow
     ? FCCImportWindow
-    : isMapWindow
-      ? MapWindow
-      : App)({
+    : isLoggingImportWindow
+      ? LoggingImportWindow
+      : isMapWindow
+        ? MapWindow
+        : App)({
   target,
 })
 

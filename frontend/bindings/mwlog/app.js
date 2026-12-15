@@ -38,6 +38,26 @@ export function AddLogging(callSign, frequency, city, state, country, power, dat
 }
 
 /**
+ * CalculateSunTimes calculates sunrise and sunset for the given date and
+ * coordinates, formatted as HHMM in the configured display time zone.
+ * @param {string} date
+ * @param {string} latitude
+ * @param {string} longitude
+ * @returns {$CancellablePromise<$models.SunTimes>}
+ */
+export function CalculateSunTimes(date, latitude, longitude) {
+    return $Call.ByID(1937608903, date, latitude, longitude);
+}
+
+/**
+ * CloseLoggingImportWindows closes the mapping and import dialog windows.
+ * @returns {$CancellablePromise<void>}
+ */
+export function CloseLoggingImportWindows() {
+    return $Call.ByID(3139533006);
+}
+
+/**
  * @param {number} id
  * @returns {$CancellablePromise<void>}
  */
@@ -134,6 +154,14 @@ export function GetISEDImportTime() {
 }
 
 /**
+ * GetLoggingImportSelection returns the CSV currently waiting to be mapped.
+ * @returns {$CancellablePromise<$models.LoggingImportSelection | null>}
+ */
+export function GetLoggingImportSelection() {
+    return $Call.ByID(179441789);
+}
+
+/**
  * GetMode returns the current radio mode
  * @returns {$CancellablePromise<string>}
  */
@@ -206,6 +234,16 @@ export function ImportISEDFromWeb() {
 }
 
 /**
+ * ImportLoggingCSV imports the currently selected CSV using the provided
+ * column mapping. It returns the number of records imported.
+ * @param {$models.LoggingImportMapping} mapping
+ * @returns {$CancellablePromise<number>}
+ */
+export function ImportLoggingCSV(mapping) {
+    return $Call.ByID(1322822679, mapping);
+}
+
+/**
  * LoadFCCList loads FCC data from a JSON file in the per-user data
  * directory.
  * @returns {$CancellablePromise<$models.FCCStation[] | null>}
@@ -221,6 +259,16 @@ export function LoadFCCList() {
  */
 export function LoadISEDList() {
     return $Call.ByID(1272201696);
+}
+
+/**
+ * ReloadLoggingImportSelection re-reads the selected CSV using the given
+ * delimiter (defaults to comma when empty) and updates the pending import.
+ * @param {string} delimiter
+ * @returns {$CancellablePromise<$models.LoggingImportSelection | null>}
+ */
+export function ReloadLoggingImportSelection(delimiter) {
+    return $Call.ByID(301932698, delimiter);
 }
 
 /**
@@ -245,6 +293,15 @@ export function SaveFCCList(stations) {
  */
 export function SaveSettings(s) {
     return $Call.ByID(1949631069, s);
+}
+
+/**
+ * SelectLoggingCSVFile opens a file picker, reads the selected CSV, stores it
+ * for the mapping window, and opens that window. It returns the selection.
+ * @returns {$CancellablePromise<$models.LoggingImportSelection | null>}
+ */
+export function SelectLoggingCSVFile() {
+    return $Call.ByID(1615063384);
 }
 
 /**
@@ -275,13 +332,20 @@ export function SetFrequency(frequencykHz) {
 }
 
 /**
- * ShowFCCImportDialog opens the FCC import dialog (or focuses it if already
- * open). The dialog downloads the FCC AM Query results itself when its
- * "Import FCC" button is pressed.
+ * ShowFCCImportDialog opens the import dialog (or focuses it if already
+ * open). The dialog downloads FCC/ISED reference data and imports logging CSVs.
  * @returns {$CancellablePromise<void>}
  */
 export function ShowFCCImportDialog() {
     return $Call.ByID(1881735437);
+}
+
+/**
+ * ShowLoggingImportMappingWindow opens the mapping window (or focuses it).
+ * @returns {$CancellablePromise<void>}
+ */
+export function ShowLoggingImportMappingWindow() {
+    return $Call.ByID(629917390);
 }
 
 /**

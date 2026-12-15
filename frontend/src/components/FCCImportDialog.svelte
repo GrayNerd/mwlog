@@ -6,6 +6,7 @@
     GetISEDImportTime,
     ImportFCCFromWeb,
     ImportISEDFromWeb,
+    SelectLoggingCSVFile,
   } from "../../bindings/mwlog/app.js";
   import { dateFormat, formatDate, setDateFormat } from "../dateformat.js";
   import { timeZone, msToZone } from "../timezone.js";
@@ -13,6 +14,7 @@
 
   let importingFCC = false;
   let importingISED = false;
+  let pickingLog = false;
   let message = "";
   let messageIsError = false;
   let lastFCCRaw = "";
@@ -20,7 +22,7 @@
   let unsubscribeDateFormat = null;
   let unsubscribeTheme = null;
 
-  $: busy = importingFCC || importingISED;
+  $: busy = importingFCC || importingISED || pickingLog;
 
   // formatImportTime renders the stored RFC 3339 timestamp in the selected
   // display zone and date format.
@@ -77,6 +79,26 @@
     } finally {
       importingFCC = false;
       importingISED = false;
+    }
+  }
+
+  async function startLoggingImport() {
+    if (busy) return;
+    pickingLog = true;
+    message = "Select a CSV file to import…";
+    messageIsError = false;
+    try {
+      const selection = await SelectLoggingCSVFile();
+      if (!selection) {
+        message = "";
+      } else {
+        message = `Selected ${selection.path}. Mapping window opened.`;
+      }
+    } catch (err) {
+      message = `Import failed: ${err}`;
+      messageIsError = true;
+    } finally {
+      pickingLog = false;
     }
   }
 
@@ -143,6 +165,21 @@
     </div>
   </fieldset>
 
+  <fieldset class="reference-group logging-group">
+    <legend>Logging Import</legend>
+
+    <div class="import-row">
+      <button
+        type="button"
+        class="import-button"
+        on:click={startLoggingImport}
+        disabled={busy}
+      >
+        {pickingLog ? "Opening…" : "Import Loggings"}
+      </button>
+    </div>
+  </fieldset>
+
   <p class="message {messageIsError ? 'error' : ''}" role="status">
     {message}
   </p>
@@ -200,6 +237,10 @@
     font-size: 9pt;
     font-weight: 600;
     color: var(--fg-dim);
+  }
+
+  .logging-group {
+    margin-top: 10px;
   }
 
   .import-row {

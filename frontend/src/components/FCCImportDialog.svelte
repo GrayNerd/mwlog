@@ -4,6 +4,7 @@
   import {
     GetFCCImportTime,
     GetISEDImportTime,
+    GetLoggingImportTime,
     ImportFCCFromWeb,
     ImportISEDFromWeb,
     SelectLoggingCSVFile,
@@ -19,8 +20,10 @@
   let messageIsError = false;
   let lastFCCRaw = "";
   let lastISEDRaw = "";
+  let lastLoggingRaw = "";
   let unsubscribeDateFormat = null;
   let unsubscribeTheme = null;
+  let unsubscribeLoggingImported = null;
 
   $: busy = importingFCC || importingISED || pickingLog;
 
@@ -38,6 +41,7 @@
   // a changed format is reflected without reopening the dialog.
   $: lastFCC = formatImportTime(lastFCCRaw, $dateFormat, $timeZone);
   $: lastISED = formatImportTime(lastISEDRaw, $dateFormat, $timeZone);
+  $: lastLogging = formatImportTime(lastLoggingRaw, $dateFormat, $timeZone);
 
   async function loadImportTimes() {
     try {
@@ -49,6 +53,11 @@
       lastISEDRaw = await GetISEDImportTime();
     } catch (err) {
       console.warn("Could not read the last ISED import time:", err);
+    }
+    try {
+      lastLoggingRaw = await GetLoggingImportTime();
+    } catch (err) {
+      console.warn("Could not read the last logging import time:", err);
     }
   }
 
@@ -89,10 +98,9 @@
     messageIsError = false;
     try {
       const selection = await SelectLoggingCSVFile();
+      message = "";
       if (!selection) {
         message = "";
-      } else {
-        message = `Selected ${selection.path}. Mapping window opened.`;
       }
     } catch (err) {
       message = `Import failed: ${err}`;
@@ -119,6 +127,10 @@
       applyTheme(event.data);
     });
 
+    unsubscribeLoggingImported = Events.On("loggingsImported", () => {
+      loadImportTimes();
+    });
+
     loadImportTimes();
 
     return () => {
@@ -129,6 +141,10 @@
       if (unsubscribeTheme) {
         unsubscribeTheme();
         unsubscribeTheme = null;
+      }
+      if (unsubscribeLoggingImported) {
+        unsubscribeLoggingImported();
+        unsubscribeLoggingImported = null;
       }
     };
   });
@@ -175,8 +191,9 @@
         on:click={startLoggingImport}
         disabled={busy}
       >
-        {pickingLog ? "Opening…" : "Import Loggings"}
+        {pickingLog ? "Selecting…" : "Select CSV"}
       </button>
+      <span class="last-import">Last import: {lastLogging || "never"}</span>
     </div>
   </fieldset>
 
@@ -261,9 +278,8 @@
   }
 
   .message {
-    flex: 1;
-    margin: 12px 0 0;
-    min-height: 2.6em;
+    margin: 10px 0 0;
+    min-height: 1.3em;
     font-size: 10pt;
     line-height: 1.3;
     color: var(--fg);

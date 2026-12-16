@@ -183,6 +183,21 @@ type Settings struct {
 	Locations []LocationEntry `json:"locations"`
 	Receivers []string        `json:"receivers"`
 	Antennas  []string        `json:"antennas"`
+
+	// Custom logging form labels for the four extra fields. An empty label
+	// hides that extra field.
+	Extra1 string `json:"extra1"`
+	Extra2 string `json:"extra2"`
+	Extra3 string `json:"extra3"`
+	Extra4 string `json:"extra4"`
+}
+
+// CustomFields is the payload of the customFieldsChanged event.
+type CustomFields struct {
+	Extra1 string `json:"extra1"`
+	Extra2 string `json:"extra2"`
+	Extra3 string `json:"extra3"`
+	Extra4 string `json:"extra4"`
 }
 
 // legacyConfig is the shape of the settings file MW Log wrote before the
@@ -613,6 +628,15 @@ func (a *App) SaveSettings(s Settings) error {
 		// Keep the main window's shack coordinates current for distance and
 		// bearing calculations.
 		emitEvent("locationChanged", s.Location)
+	}
+	if previous.Extra1 != s.Extra1 || previous.Extra2 != s.Extra2 ||
+		previous.Extra3 != s.Extra3 || previous.Extra4 != s.Extra4 {
+		emitEvent("customFieldsChanged", CustomFields{
+			Extra1: s.Extra1,
+			Extra2: s.Extra2,
+			Extra3: s.Extra3,
+			Extra4: s.Extra4,
+		})
 	}
 
 	return nil

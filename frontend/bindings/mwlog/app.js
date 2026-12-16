@@ -31,10 +31,18 @@ import * as $models from "./models.js";
  * @param {string} bearing
  * @param {string} sunrise
  * @param {string} sunset
+ * @param {string} qslInfo
+ * @param {number} qslSent
+ * @param {number} qslPaper
+ * @param {number} qslEmail
+ * @param {string} extra1
+ * @param {string} extra2
+ * @param {string} extra3
+ * @param {string} extra4
  * @returns {$CancellablePromise<void>}
  */
-export function AddLogging(callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset) {
-    return $Call.ByID(2423601037, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset);
+export function AddLogging(callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslPaper, qslEmail, extra1, extra2, extra3, extra4) {
+    return $Call.ByID(2423601037, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslPaper, qslEmail, extra1, extra2, extra3, extra4);
 }
 
 /**
@@ -47,6 +55,14 @@ export function AddLogging(callSign, frequency, city, state, country, power, dat
  */
 export function CalculateSunTimes(date, latitude, longitude) {
     return $Call.ByID(1937608903, date, latitude, longitude);
+}
+
+/**
+ * ClearPendingAttachments discards attachments chosen for an unsaved logging.
+ * @returns {$CancellablePromise<void>}
+ */
+export function ClearPendingAttachments() {
+    return $Call.ByID(406318185);
 }
 
 /**
@@ -78,6 +94,16 @@ export function FindClosestMWFrequency() {
  */
 export function GetAllLoggings() {
     return $Call.ByID(2285853704);
+}
+
+/**
+ * GetAudioAttachmentDataURL returns the saved (or pending, for ID 0) audio
+ * attachment as a data URL for playback in the webview.
+ * @param {number} loggingID
+ * @returns {$CancellablePromise<string>}
+ */
+export function GetAudioAttachmentDataURL(loggingID) {
+    return $Call.ByID(147489303, loggingID);
 }
 
 /**
@@ -159,6 +185,15 @@ export function GetISEDImportTime() {
  */
 export function GetLoggingImportSelection() {
     return $Call.ByID(179441789);
+}
+
+/**
+ * GetLoggingImportTime returns when loggings were last imported from CSV as an
+ * RFC 3339 timestamp, or an empty string when they never have been.
+ * @returns {$CancellablePromise<string>}
+ */
+export function GetLoggingImportTime() {
+    return $Call.ByID(1023637180);
 }
 
 /**
@@ -259,6 +294,29 @@ export function LoadFCCList() {
  */
 export function LoadISEDList() {
     return $Call.ByID(1272201696);
+}
+
+/**
+ * PickAudioAttachment opens a file dialog for an audio file. When loggingID > 0
+ * the file is stored in that logging's audio_attach column; otherwise it is
+ * held for the next AddLogging call. It reports whether a file was selected.
+ * @param {number} loggingID
+ * @returns {$CancellablePromise<boolean>}
+ */
+export function PickAudioAttachment(loggingID) {
+    return $Call.ByID(2389955527, loggingID);
+}
+
+/**
+ * PickQSLAttachment opens a file dialog for a jpg, txt or pdf file. When
+ * loggingID > 0 the file is stored in that logging's qsl_attach column;
+ * otherwise it is held for the next AddLogging call. It reports whether a
+ * file was selected.
+ * @param {number} loggingID
+ * @returns {$CancellablePromise<boolean>}
+ */
+export function PickQSLAttachment(loggingID) {
+    return $Call.ByID(2199687809, loggingID);
 }
 
 /**
@@ -410,8 +468,26 @@ export function UpdateConfig(address) {
  * @param {string} bearing
  * @param {string} sunrise
  * @param {string} sunset
+ * @param {string} qslInfo
+ * @param {number} qslSent
+ * @param {number} qslPaper
+ * @param {number} qslEmail
+ * @param {string} extra1
+ * @param {string} extra2
+ * @param {string} extra3
+ * @param {string} extra4
  * @returns {$CancellablePromise<void>}
  */
-export function UpdateLogging(id, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset) {
-    return $Call.ByID(3445895805, id, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset);
+export function UpdateLogging(id, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslPaper, qslEmail, extra1, extra2, extra3, extra4) {
+    return $Call.ByID(3445895805, id, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslPaper, qslEmail, extra1, extra2, extra3, extra4);
+}
+
+/**
+ * ViewQSLAttachment opens the saved (or pending, for ID 0) QSL attachment in
+ * the system's default viewer by writing it to a temporary file.
+ * @param {number} loggingID
+ * @returns {$CancellablePromise<void>}
+ */
+export function ViewQSLAttachment(loggingID) {
+    return $Call.ByID(957808081, loggingID);
 }

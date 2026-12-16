@@ -199,25 +199,8 @@
         throw new Error("FCC table element #fcc-table not found in DOM");
       }
 
-      const initialData = [
-        {
-          station: "",
-          khz: "",
-          city: "",
-          state: "",
-          country: "",
-          dayPower: "",
-          nightPower: "",
-          distance: "",
-          bearing: "",
-          latitude: 0,
-          longitude: 0,
-          status: "",
-        },
-      ];
-
       fccTable = new Tabulator("#fcc-table", {
-        data: initialData,
+        data: [],
         layout: "fitColumns",
         responsiveLayout: "hide",
         rowHeight: 35,
@@ -426,11 +409,6 @@
       </label>
     </div>
   </div>
-  <div class="table-info">
-    {#if !selectedFrequency}
-      Click a frequency in the left panel to see stations
-    {/if}
-  </div>
   <div id="fcc-table" class="fcc-table">
     {#if !fccTableInitialized}
       <div class="loading">
@@ -449,8 +427,9 @@
     overflow: hidden;
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
     border: 2px solid var(--accent);
-    flex: 1 1 auto;
-    min-height: 200px;
+    flex: 1 1 0;
+    /* 10 rows (25px each from the global row style) plus the table header. */
+    min-height: 300px;
   }
 
   .fcc-container .table-header {

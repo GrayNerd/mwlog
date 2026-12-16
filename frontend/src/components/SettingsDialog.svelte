@@ -65,6 +65,10 @@
     locations: [],
     receivers: [],
     antennas: [],
+    extra1: "",
+    extra2: "",
+    extra3: "",
+    extra4: "",
   };
 
   // Combobox choices for the Shack Details fields. The saved lists come from
@@ -359,6 +363,10 @@
       settings.locations = settings.locations || [];
       settings.receivers = settings.receivers || [];
       settings.antennas = settings.antennas || [];
+      settings.extra1 = settings.extra1 || "";
+      settings.extra2 = settings.extra2 || "";
+      settings.extra3 = settings.extra3 || "";
+      settings.extra4 = settings.extra4 || "";
       settings.location = {
         ...settings.location,
         latitude: formatCoordinate(settings.location.latitude),
@@ -539,6 +547,12 @@
         on:click={() => changeTab("radio")}
       >
         Radio
+      </button>
+      <button
+        class="tab-button {activeTab === 'custom' ? 'active' : ''}"
+        on:click={() => changeTab("custom")}
+      >
+        Custom
       </button>
     </div>
 
@@ -873,6 +887,58 @@
             </div>
             <p class="hint appearance-hint">
               Applies to the main window when the settings are saved.
+            </p>
+          </fieldset>
+        </div>
+      {/if}
+
+      <!-- Custom tab: labels for the four user-defined logging fields -->
+      {#if activeTab === "custom"}
+        <div class="tab-content">
+          <fieldset class="settings-group">
+            <legend>Custom Logging Fields</legend>
+            <div class="input-group">
+              <label for="extra1" class="input-label">Extra 1:</label>
+              <input
+                id="extra1"
+                type="text"
+                class="input-field"
+                bind:value={settings.extra1}
+                maxlength="60"
+              />
+            </div>
+            <div class="input-group">
+              <label for="extra2" class="input-label">Extra 2:</label>
+              <input
+                id="extra2"
+                type="text"
+                class="input-field"
+                bind:value={settings.extra2}
+                maxlength="60"
+              />
+            </div>
+            <div class="input-group">
+              <label for="extra3" class="input-label">Extra 3:</label>
+              <input
+                id="extra3"
+                type="text"
+                class="input-field"
+                bind:value={settings.extra3}
+                maxlength="60"
+              />
+            </div>
+            <div class="input-group">
+              <label for="extra4" class="input-label">Extra 4:</label>
+              <input
+                id="extra4"
+                type="text"
+                class="input-field"
+                bind:value={settings.extra4}
+                maxlength="60"
+              />
+            </div>
+            <p class="hint">
+              Each label shows its field on the logging form when set.
             </p>
           </fieldset>
         </div>

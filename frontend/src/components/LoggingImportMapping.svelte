@@ -24,6 +24,14 @@
     { key: "bearing", label: "Bearing" },
     { key: "sunrise", label: "Sunrise" },
     { key: "sunset", label: "Sunset" },
+    { key: "qslInfo", label: "QSL Info" },
+    { key: "qslSent", label: "QSL Sent" },
+    { key: "qslPaper", label: "Paper QSL" },
+    { key: "qslEmail", label: "Electronic QSL" },
+    { key: "extra1", label: "Extra 1" },
+    { key: "extra2", label: "Extra 2" },
+    { key: "extra3", label: "Extra 3" },
+    { key: "extra4", label: "Extra 4" },
   ];
 
   let selection = null;
@@ -43,6 +51,14 @@
     bearing: "-1",
     sunrise: "-1",
     sunset: "-1",
+    qslInfo: "-1",
+    qslSent: "-1",
+    qslPaper: "-1",
+    qslEmail: "-1",
+    extra1: "-1",
+    extra2: "-1",
+    extra3: "-1",
+    extra4: "-1",
     notes: ["-1", "-1", "-1", "-1"],
   };
   let importing = false;
@@ -91,6 +107,14 @@
     mapping.bearing = find("bearing");
     mapping.sunrise = find("sunrise");
     mapping.sunset = find("sunset");
+    mapping.qslInfo = find("qsl_info", "qslinfo", "qsl_info_notes");
+    mapping.qslSent = find("qsl_sent", "qslsent");
+    mapping.qslPaper = find("qsl_paper", "qslpaper");
+    mapping.qslEmail = find("qsl_email", "qslemail", "electronic_qsl");
+    mapping.extra1 = find("extra1", "extra_1");
+    mapping.extra2 = find("extra2", "extra_2");
+    mapping.extra3 = find("extra3", "extra_3");
+    mapping.extra4 = find("extra4", "extra_4");
 
     const noteIdx = find("notes", "note");
     mapping.notes = [noteIdx, "-1", "-1", "-1"];
@@ -167,6 +191,14 @@
         bearing: Number(mapping.bearing),
         sunrise: Number(mapping.sunrise),
         sunset: Number(mapping.sunset),
+        qslInfo: Number(mapping.qslInfo),
+        qslSent: Number(mapping.qslSent),
+        qslPaper: Number(mapping.qslPaper),
+        qslEmail: Number(mapping.qslEmail),
+        extra1: Number(mapping.extra1),
+        extra2: Number(mapping.extra2),
+        extra3: Number(mapping.extra3),
+        extra4: Number(mapping.extra4),
         notes: mapping.notes.map((v) => Number(v)),
       });
       resultError = false;
@@ -394,7 +426,7 @@
 
   .mapping-header, .mapping-row {
     display: grid;
-    grid-template-columns: 180px minmax(0, 1fr);
+    grid-template-columns: 140px minmax(0, 1fr);
     gap: 10px;
     align-items: center;
     padding: 4px 0;

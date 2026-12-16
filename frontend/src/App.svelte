@@ -12,6 +12,7 @@
     LoadISEDList,
     ShowFCCImportDialog,
     CalculateSunTimes,
+    ClearPendingAttachments,
   } from "../bindings/mwlog/app.js";
   import { Events } from "@wailsio/runtime";
   import { applyTheme } from "./theme.js";
@@ -46,10 +47,12 @@
   let unsubscribeFCCImported = null;
   let unsubscribeISEDImported = null;
   let unsubscribeLoggingsImported = null;
+  let unsubscribeCustomFields = null;
 
   // The shack coordinates come from Settings and are the reference point for
   // distance and bearing when the station coordinates are edited by hand.
   let homeLocation = { latitude: "", longitude: "" };
+  let customLabels = { extra1: "", extra2: "", extra3: "", extra4: "" };
 
   let formData = {
     id: null,
@@ -70,6 +73,16 @@
     bearing: "",
     sunrise: "",
     sunset: "",
+    qslInfo: "",
+    qslSent: false,
+    qslPaper: false,
+    qslEmail: false,
+    extra1: "",
+    extra2: "",
+    extra3: "",
+    extra4: "",
+    hasQslAttach: false,
+    hasAudioAttach: false,
   };
 
   let stateValid = true;
@@ -292,6 +305,16 @@
       bearing: "",
       sunrise: "",
       sunset: "",
+      qslInfo: "",
+      qslSent: false,
+      qslPaper: false,
+      qslEmail: false,
+      extra1: "",
+      extra2: "",
+      extra3: "",
+      extra4: "",
+      hasQslAttach: false,
+      hasAudioAttach: false,
     };
 
     stateValid = true;
@@ -300,6 +323,12 @@
     sunsetTime = "N/A";
     error = null;
     selectedFrequency = null;
+
+    try {
+      await ClearPendingAttachments();
+    } catch (err) {
+      console.warn("Could not clear pending attachments:", err);
+    }
 
     autoUpdateEnabled = wasAutoUpdateEnabled;
     if (autoUpdateEnabled) {
@@ -359,6 +388,16 @@
       bearing: "",
       sunrise: "",
       sunset: "",
+      qslInfo: "",
+      qslSent: false,
+      qslPaper: false,
+      qslEmail: false,
+      extra1: "",
+      extra2: "",
+      extra3: "",
+      extra4: "",
+      hasQslAttach: false,
+      hasAudioAttach: false,
     };
 
     stateValid = true;
@@ -366,6 +405,12 @@
     sunriseTime = "N/A";
     sunsetTime = "N/A";
     error = null;
+
+    try {
+      await ClearPendingAttachments();
+    } catch (err) {
+      console.warn("Could not clear pending attachments:", err);
+    }
 
     autoUpdateEnabled = wasAutoUpdateEnabled;
     if (autoUpdateEnabled) {
@@ -456,6 +501,15 @@
     });
 
     // The logging import mapping window emits this after inserting rows.
+    unsubscribeCustomFields = Events.On("customFieldsChanged", (event) => {
+      customLabels = {
+        extra1: event.data?.extra1 || "",
+        extra2: event.data?.extra2 || "",
+        extra3: event.data?.extra3 || "",
+        extra4: event.data?.extra4 || "",
+      };
+    });
+
     unsubscribeLoggingsImported = Events.On("loggingsImported", async () => {
       try {
         if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
@@ -543,6 +597,10 @@
     if (unsubscribeLoggingsImported) {
       unsubscribeLoggingsImported();
       unsubscribeLoggingsImported = null;
+    }
+    if (unsubscribeCustomFields) {
+      unsubscribeCustomFields();
+      unsubscribeCustomFields = null;
     }
   });
 
@@ -771,6 +829,14 @@
         bearing: String(formData.bearing || "").trim(),
         sunrise: String(formData.sunrise || "").trim(),
         sunset: String(formData.sunset || "").trim(),
+        qslInfo: String(formData.qslInfo || "").trim(),
+        qslSent: formData.qslSent ? 1 : 0,
+        qslPaper: formData.qslPaper ? 1 : 0,
+        qslEmail: formData.qslEmail ? 1 : 0,
+        extra1: String(formData.extra1 || "").trim(),
+        extra2: String(formData.extra2 || "").trim(),
+        extra3: String(formData.extra3 || "").trim(),
+        extra4: String(formData.extra4 || "").trim(),
       };
 
       console.log("Submitting data:", submissionData);
@@ -793,7 +859,15 @@
           submissionData.distance,
           submissionData.bearing,
           submissionData.sunrise,
-          submissionData.sunset
+          submissionData.sunset,
+          submissionData.qslInfo,
+          submissionData.qslSent,
+          submissionData.qslPaper,
+          submissionData.qslEmail,
+          submissionData.extra1,
+          submissionData.extra2,
+          submissionData.extra3,
+          submissionData.extra4
         );
       } else {
         result = await AddLogging(
@@ -811,7 +885,15 @@
           submissionData.distance,
           submissionData.bearing,
           submissionData.sunrise,
-          submissionData.sunset
+          submissionData.sunset,
+          submissionData.qslInfo,
+          submissionData.qslSent,
+          submissionData.qslPaper,
+          submissionData.qslEmail,
+          submissionData.extra1,
+          submissionData.extra2,
+          submissionData.extra3,
+          submissionData.extra4
         );
       }
 
@@ -859,6 +941,16 @@
     formData.bearing = "";
     formData.sunrise = "";
     formData.sunset = "";
+    formData.qslInfo = "";
+    formData.qslSent = false;
+    formData.qslPaper = false;
+    formData.qslEmail = false;
+    formData.extra1 = "";
+    formData.extra2 = "";
+    formData.extra3 = "";
+    formData.extra4 = "";
+    formData.hasQslAttach = false;
+    formData.hasAudioAttach = false;
     stateValid = true;
     error = null;
     selectedFrequency = null;
@@ -913,6 +1005,17 @@
     formData.bearing = data.bearing || "";
     formData.sunrise = data.sunrise || "";
     formData.sunset = data.sunset || "";
+    formData.qslInfo = data.qslInfo || "";
+    formData.qslSent = Number(data.qslSent) === 1;
+    formData.qslPaper = Number(data.qslPaper) === 1;
+    formData.qslEmail = Number(data.qslEmail) === 1;
+    formData.extra1 = data.extra1 || "";
+    formData.extra2 = data.extra2 || "";
+    formData.extra3 = data.extra3 || "";
+    formData.extra4 = data.extra4 || "";
+    formData.hasQslAttach = Boolean(data.hasQslAttach);
+    formData.hasAudioAttach = Boolean(data.hasAudioAttach);
+    ClearPendingAttachments().catch(() => {});
     stateValid = validateState();
 
     selectedFrequency = data.frequency;
@@ -1140,6 +1243,12 @@
       homeLocation = {
         latitude: settings?.location?.latitude ?? "",
         longitude: settings?.location?.longitude ?? "",
+      };
+      customLabels = {
+        extra1: settings?.extra1 || "",
+        extra2: settings?.extra2 || "",
+        extra3: settings?.extra3 || "",
+        extra4: settings?.extra4 || "",
       };
     } catch (err) {
       console.error("Could not load the shack location:", err);
@@ -1442,6 +1551,7 @@
       <!-- Use the LoggingForm component -->
       <LoggingForm
         bind:formData
+        {customLabels}
         bind:stateValid
         bind:autoUpdateEnabled
         bind:loading

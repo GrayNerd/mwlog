@@ -13,6 +13,27 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
+// loggingImportTimeFile stores the RFC 3339 timestamp of the last logging CSV
+// import.
+const loggingImportTimeFile = "LoggingImportTime.txt"
+
+// readLoggingImportTime returns the time of the last logging import as an RFC
+// 3339 string, or an empty string when none has been recorded.
+func readLoggingImportTime() (string, error) {
+	path, err := appDataPath(loggingImportTimeFile)
+	if err != nil {
+		return "", err
+	}
+	content, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return "", nil
+		}
+		return "", err
+	}
+	return strings.TrimSpace(string(content)), nil
+}
+
 // LoggingImportSelection is the CSV file chosen for a logging import. The
 // mapping window reads it back after it opens.
 type LoggingImportSelection struct {
@@ -43,6 +64,14 @@ type LoggingImportMapping struct {
 	Sunrise   int    `json:"sunrise"`
 	Sunset    int    `json:"sunset"`
 	Notes     []int  `json:"notes"`
+	QSLInfo   int    `json:"qslInfo"`
+	QSLSent   int    `json:"qslSent"`
+	QSLPaper  int    `json:"qslPaper"`
+	QSLEmail  int    `json:"qslEmail"`
+	Extra1    int    `json:"extra1"`
+	Extra2    int    `json:"extra2"`
+	Extra3    int    `json:"extra3"`
+	Extra4    int    `json:"extra4"`
 }
 
 // loggingFieldNames are the CSV header names that identify a logging export.
@@ -56,6 +85,19 @@ var loggingFieldNames = map[string]bool{
 	"distance": true, "bearing": true, "sunrise": true, "sunset": true,
 	"notes": true, "note": true, "dateheard": true, "date_heard": true,
 	"timeheard": true, "time_heard": true,
+	"qslinfo": true, "qsl_info": true, "qslsent": true, "qsl_sent": true,
+	"qslpaper": true, "qsl_paper": true, "qslemail": true, "qsl_email": true,
+	"extra1": true, "extra2": true, "extra3": true, "extra4": true,
+}
+
+// importedBool converts a mapped CSV value to 0/1 for the checkbox columns.
+func importedBool(value string) int {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "1", "true", "yes", "y", "x", "on", "checked":
+		return 1
+	default:
+		return 0
+	}
 }
 
 // SelectLoggingCSVFile opens a file picker, reads the selected CSV, stores it
@@ -167,9 +209,9 @@ func (a *App) ShowLoggingImportMappingWindow() {
 	win := application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:             "loggingimport",
 		Title:            "Import Loggings",
-		Width:            760,
+		Width:            500,
 		Height:           620,
-		MinWidth:         680,
+		MinWidth:         440,
 		MinHeight:        520,
 		InitialPosition:  application.WindowCentered,
 		URL:              "/#loggingimport",
@@ -331,8 +373,8 @@ func (a *App) ImportLoggingCSV(mapping LoggingImportMapping) (int, error) {
 		}
 	}
 
-	stmt, err := tx.Prepare(`INSERT INTO loggings (call_sign, frequency, city, state, country, power, date_heard, time_heard, notes, latitude, longitude, distance, bearing, sunrise, sunset)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+	stmt, err := tx.Prepare(`INSERT INTO loggings (call_sign, frequency, city, state, country, power, date_heard, time_heard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qsl_info, qsl_sent, qsl_paper, qsl_email, extra1, extra2, extra3, extra4)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {
 		return 0, fmt.Errorf("could not prepare logging insert: %w", err)
 	}
@@ -366,6 +408,14 @@ func (a *App) ImportLoggingCSV(mapping LoggingImportMapping) (int, error) {
 		sunrise := strings.TrimSpace(mappedValue(row, mapping.Sunrise))
 		sunset := strings.TrimSpace(mappedValue(row, mapping.Sunset))
 		notes := buildImportedNotes(row, mapping.Notes)
+		qslInfo := strings.TrimSpace(mappedValue(row, mapping.QSLInfo))
+		qslSent := importedBool(mappedValue(row, mapping.QSLSent))
+		qslPaper := importedBool(mappedValue(row, mapping.QSLPaper))
+		qslEmail := importedBool(mappedValue(row, mapping.QSLEmail))
+		extra1 := strings.TrimSpace(mappedValue(row, mapping.Extra1))
+		extra2 := strings.TrimSpace(mappedValue(row, mapping.Extra2))
+		extra3 := strings.TrimSpace(mappedValue(row, mapping.Extra3))
+		extra4 := strings.TrimSpace(mappedValue(row, mapping.Extra4))
 
 		// Determine country from state/province when missing.
 		if country == "" && state != "" {
@@ -415,7 +465,7 @@ func (a *App) ImportLoggingCSV(mapping LoggingImportMapping) (int, error) {
 		// to UTC for storage, the same way the logging form does.
 		dateHeard, timeHeard := convertImportDateTimeToUTC(localDate, localTime, timeZone)
 
-		if _, err := stmt.Exec(callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset); err != nil {
+		if _, err := stmt.Exec(callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslPaper, qslEmail, extra1, extra2, extra3, extra4); err != nil {
 			return 0, fmt.Errorf("could not import row %d: %w", imported+1, err)
 		}
 		imported++
@@ -425,6 +475,10 @@ func (a *App) ImportLoggingCSV(mapping LoggingImportMapping) (int, error) {
 		return 0, fmt.Errorf("could not save imported loggings: %w", err)
 	}
 	committed = true
+
+	if err := saveImportTime(loggingImportTimeFile, time.Now().UTC()); err != nil {
+		fmt.Printf("warning: could not record the logging import time: %v\n", err)
+	}
 
 	application.Get().Event.Emit("loggingsImported", imported)
 	return imported, nil

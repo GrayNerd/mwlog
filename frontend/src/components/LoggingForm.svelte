@@ -1,5 +1,11 @@
 <script>
   import { onMount, tick } from "svelte";
+  import {
+    PickQSLAttachment,
+    PickAudioAttachment,
+    ViewQSLAttachment,
+    GetAudioAttachmentDataURL,
+  } from "../../bindings/mwlog/app.js";
   import { distanceUnit, formatDistance, formatBearing } from "../units.js";
   import { canonicalCountry, countriesMatching } from "../countries.js";
   import { timeZone, nowInZone } from "../timezone.js";
@@ -11,6 +17,7 @@
   } from "../dateformat.js";
 
   export let formData;
+  export let customLabels = { extra1: "", extra2: "", extra3: "", extra4: "" };
   export let stateValid = true;
   export let autoUpdateEnabled = true;
   export let loading = false;
@@ -349,6 +356,56 @@
       dateInvalid = false;
     }
     updateDateTimeFields();
+  }
+
+  let audioElement = null;
+  let audioUrl = "";
+  let showAudioPlayer = false;
+
+  $: if (!formData.hasAudioAttach && (audioUrl || showAudioPlayer)) {
+    audioUrl = "";
+    showAudioPlayer = false;
+  }
+
+  async function handleQSLAttachmentClick() {
+    try {
+      if (formData.hasQslAttach) {
+        await ViewQSLAttachment(Number(formData.id) || 0);
+        return;
+      }
+      const picked = await PickQSLAttachment(Number(formData.id) || 0);
+      if (picked) {
+        formData.hasQslAttach = true;
+      }
+    } catch (err) {
+      console.error("Could not open QSL attachment:", err);
+    }
+  }
+
+  async function handleAudioClick() {
+    try {
+      if (!formData.hasAudioAttach) {
+        const picked = await PickAudioAttachment(Number(formData.id) || 0);
+        if (picked) {
+          formData.hasAudioAttach = true;
+        }
+        return;
+      }
+      const url = await GetAudioAttachmentDataURL(Number(formData.id) || 0);
+      audioUrl = url;
+      showAudioPlayer = true;
+      await tick();
+      if (audioElement) {
+        audioElement.load();
+        await audioElement.play().catch((err) => {
+          // Autoplay can be blocked; the visible controls still allow
+          // starting playback manually.
+          console.warn("Audio autoplay was blocked:", err);
+        });
+      }
+    } catch (err) {
+      console.error("Could not load audio attachment:", err);
+    }
   }
 
   onMount(() => {
@@ -701,12 +758,7 @@
             </div>
           </div>
         </div>
-      </div>
-    </div>
 
-    <!-- Second Line: Notes Only -->
-    <div class="form-section">
-      <div class="form-row">
         <div class="input-group notes-full-width">
           <label for="notes">Notes</label>
           <textarea
@@ -718,6 +770,87 @@
             class:field-empty={!formData.notes}
           />
           <div class="char-count">{formData.notes.length}/500</div>
+        </div>
+
+        {#if customLabels?.extra1 || customLabels?.extra2 || customLabels?.extra3 || customLabels?.extra4}
+          <div class="extra-divider"></div>
+          <div class="extra-fields">
+            {#if customLabels?.extra1}
+              <div class="input-group compact">
+                <label for="extra1">{customLabels.extra1}</label>
+                <input id="extra1" type="text" bind:value={formData.extra1} />
+              </div>
+            {/if}
+            {#if customLabels?.extra2}
+              <div class="input-group compact">
+                <label for="extra2">{customLabels.extra2}</label>
+                <input id="extra2" type="text" bind:value={formData.extra2} />
+              </div>
+            {/if}
+            {#if customLabels?.extra3}
+              <div class="input-group compact">
+                <label for="extra3">{customLabels.extra3}</label>
+                <input id="extra3" type="text" bind:value={formData.extra3} />
+              </div>
+            {/if}
+            {#if customLabels?.extra4}
+              <div class="input-group compact">
+                <label for="extra4">{customLabels.extra4}</label>
+                <input id="extra4" type="text" bind:value={formData.extra4} />
+              </div>
+            {/if}
+          </div>
+        {/if}
+
+        <div class="form-divider"></div>
+
+        <div class="input-group compact qsl-info-group">
+          <label for="qslInfo">QSL Info</label>
+          <input
+            id="qslInfo"
+            type="text"
+            bind:value={formData.qslInfo}
+            maxlength="500"
+          />
+        </div>
+
+        <label class="qsl-checkbox qsl-sent-group" for="qslSent">
+          <input id="qslSent" type="checkbox" bind:checked={formData.qslSent} />
+          QSL Sent:
+        </label>
+
+        <div class="qsl-actions-row">
+          <label class="qsl-checkbox">
+            <input type="checkbox" bind:checked={formData.qslPaper} />
+            Paper QSL
+          </label>
+          <label class="qsl-checkbox">
+            <input type="checkbox" bind:checked={formData.qslEmail} />
+            Electronic QSL
+          </label>
+          <button
+            type="button"
+            class="attach-button"
+            on:click={handleQSLAttachmentClick}
+          >
+            {formData.hasQslAttach ? "View" : "Attach"}
+          </button>
+          <span class="audio-label">Audio</span>
+          <button
+            type="button"
+            class="audio-button"
+            on:click={handleAudioClick}
+          >
+            {formData.hasAudioAttach ? "Play" : "Load"}
+          </button>
+          {#if showAudioPlayer}
+            <audio
+              class="audio-player"
+              bind:this={audioElement}
+              src={audioUrl}
+              controls
+            ></audio>
+          {/if}
         </div>
       </div>
     </div>
@@ -733,7 +866,7 @@
           class="cancel-btn"
           disabled={loading}
         >
-          Cancel
+          Clear
         </button>
       {:else}
         <button type="submit" disabled={loading}>
@@ -757,15 +890,14 @@
     position: relative;
     background: var(--bg-alt);
     padding: 4px;
+    padding-top: 8px;
     padding-bottom: 0px;
     border-radius: 10px;
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
     border: 2px solid var(--accent);
     flex: 0 0 auto;
     min-width: 0;
-    height: 230px;
-    min-height: 230px;
-    max-height: 230px;
+    height: auto;
     overflow: hidden;
   }
 
@@ -801,16 +933,20 @@
   /* Native date inputs render taller than text inputs, so pin every compact
    * field to the same height as the selects and keep the row aligned. */
   .input-group.compact input {
-    height: 2.2rem;
+    height: 1.8rem;
   }
 
   /* Field sizing and looks come from the shared rule below so the main
    * window matches the Settings window's .input-field styling. */
 
   .input-group.notes-full-width {
+    /* Sits directly below the fields, spanning through the Power column so
+     * its right edge lines up with Power and it clears the location box. */
+    grid-column: 1 / 9;
+    grid-row: 2;
     width: 100%;
-    min-width: 200px;
-    flex: 1 1 auto;
+    min-width: 0;
+    flex: 0 0 auto;
   }
 
   .input-group.notes-full-width textarea {
@@ -818,6 +954,88 @@
     resize: vertical;
     min-height: 50px;
     max-height: 50px;
+  }
+
+  .qsl-info-group {
+    grid-column: 1 / 9;
+  }
+
+  .qsl-sent-group {
+    grid-column: 9;
+    align-self: end;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 1.8rem;
+    margin: 0;
+    font-size: 0.9rem;
+    font-weight: 300;
+    color: var(--accent);
+    cursor: pointer;
+  }
+
+  .qsl-actions-row {
+    grid-column: 1 / 10;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .form-divider,
+  .extra-divider {
+    grid-column: 1 / 10;
+    border-top: 1px solid var(--border-strong);
+    height: 0;
+  }
+
+  /* Match the button-group separator's inset (the compact row's generic
+   * child rule would otherwise reset margin-left to 0). */
+  .form-row.compact-line > .form-divider,
+  .form-row.compact-line > .extra-divider {
+    margin-left: -32px;
+    margin-right: 8px;
+  }
+
+  .qsl-checkbox {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 0.85rem;
+    font-weight: 300;
+    color: var(--accent);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .qsl-checkbox input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+
+  .audio-label {
+    margin-left: 8px;
+    font-size: 0.9rem;
+    font-weight: 300;
+    color: var(--accent);
+  }
+
+  .audio-player {
+    height: 30px;
+    width: 240px;
+    max-width: 100%;
+  }
+
+  .extra-fields {
+    grid-column: 1 / 10;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 20px;
   }
 
   /* Clock button styles */
@@ -829,7 +1047,7 @@
   .clock-container {
     position: absolute;
     left: -40px;
-    top: 17px;
+    top: 14px;
   }
 
   .clock-button {
@@ -1029,10 +1247,11 @@
       minmax(0, 1fr)
       60px
       313px;
-    gap: 10px;
+    column-gap: 10px;
+    row-gap: 4px;
     margin-bottom: 10px;
     padding-left: 40px;
-    align-items: end;
+    align-items: start;
   }
 
   /* The 40px offset keeps the clock button inside the form. Apply it to the
@@ -1061,7 +1280,7 @@
   /* Replace the native select chrome so its background and corners match the
    * text fields in every theme, and draw the dropdown arrow ourselves. */
   select {
-    height: 2.2rem;
+    height: 1.8rem;
     padding-top: 0;
     padding-bottom: 0;
     padding-right: 28px;
@@ -1113,11 +1332,12 @@
 
   .button-group {
     display: flex;
+    justify-content: flex-end;
     gap: 6px;
     flex-wrap: wrap;
-    margin-top: 8px;
-    margin-bottom: 0;
-    padding-top: 5px;
+    margin: 8px 8px 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border-strong);
   }
 
   button {
@@ -1165,7 +1385,14 @@
 
   /* Location information styles */
   .location-info {
+    grid-column: 9;
+    grid-row: 1 / span 2;
+    /* Line up with the top of the Power input, below its label, and stretch
+     * down to the bottom of the Notes field. */
+    margin-top: calc(0.8rem + 3px);
     margin-left: 40px;
+    margin-right: 8px;
+    align-self: stretch;
     padding: 8px;
     background: var(--bg-header);
     border-radius: 4px;
@@ -1174,7 +1401,8 @@
     min-width: 300px;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    justify-content: space-between;
+    gap: 0;
   }
 
   .location-row {

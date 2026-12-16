@@ -46,6 +46,13 @@ type App struct {
 	pendingLoggingImport *LoggingImportSelection
 	pendingLoggingRows   [][]string
 	pendingLoggingMu     sync.Mutex
+
+	// Attachments chosen for a new logging before it has been saved.
+	pendingQSL      []byte
+	pendingQSLSet   bool
+	pendingAudio    []byte
+	pendingAudioSet bool
+	pendingAttachMu sync.Mutex
 }
 
 type LocationConfig struct {
@@ -68,22 +75,32 @@ type EquipmentConfig struct {
 }
 
 type Logging struct {
-	ID        int    `json:"id"`
-	CallSign  string `json:"callSign"`
-	Frequency string `json:"frequency"`
-	City      string `json:"city"`
-	State     string `json:"state"`
-	Country   string `json:"country"`
-	Power     string `json:"power"`
-	DateHeard string `json:"dateHeard"`
-	TimeHeard string `json:"timeHeard"`
-	Notes     string `json:"notes"`
-	Latitude  string `json:"latitude"`
-	Longitude string `json:"longitude"`
-	Distance  string `json:"distance"`
-	Bearing   string `json:"bearing"`
-	Sunrise   string `json:"sunrise"`
-	Sunset    string `json:"sunset"`
+	ID             int    `json:"id"`
+	CallSign       string `json:"callSign"`
+	Frequency      string `json:"frequency"`
+	City           string `json:"city"`
+	State          string `json:"state"`
+	Country        string `json:"country"`
+	Power          string `json:"power"`
+	DateHeard      string `json:"dateHeard"`
+	TimeHeard      string `json:"timeHeard"`
+	Notes          string `json:"notes"`
+	Latitude       string `json:"latitude"`
+	Longitude      string `json:"longitude"`
+	Distance       string `json:"distance"`
+	Bearing        string `json:"bearing"`
+	Sunrise        string `json:"sunrise"`
+	Sunset         string `json:"sunset"`
+	QSLInfo        string `json:"qslInfo"`
+	QSLSent        int    `json:"qslSent"`
+	QSLPaper       int    `json:"qslPaper"`
+	QSLEmail       int    `json:"qslEmail"`
+	Extra1         string `json:"extra1"`
+	Extra2         string `json:"extra2"`
+	Extra3         string `json:"extra3"`
+	Extra4         string `json:"extra4"`
+	HasQSLAttach   bool   `json:"hasQslAttach"`
+	HasAudioAttach bool   `json:"hasAudioAttach"`
 }
 
 // CSVRow represents FCC station data
@@ -195,7 +212,7 @@ func (a *App) ShowFCCImportDialog() {
 		Name:             "fccimport",
 		Title:            "Import",
 		Width:            500,
-		Height:           420,
+		Height:           290,
 		DisableResize:    true,
 		InitialPosition:  application.WindowCentered,
 		URL:              "/#fccimport",
@@ -247,6 +264,12 @@ func (a *App) ImportISEDFromWeb() (int, error) {
 // 3339 timestamp, or an empty string when it has never been imported.
 func (a *App) GetISEDImportTime() (string, error) {
 	return readImportTime(isedImportTimeFile, isedDataFile)
+}
+
+// GetLoggingImportTime returns when loggings were last imported from CSV as an
+// RFC 3339 timestamp, or an empty string when they never have been.
+func (a *App) GetLoggingImportTime() (string, error) {
+	return readLoggingImportTime()
 }
 
 func NewApp() *App {
@@ -336,7 +359,17 @@ func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOpt
 		distance TEXT,
 		bearing TEXT,
 		sunrise TEXT,
-		sunset TEXT
+		sunset TEXT,
+		qsl_info TEXT,
+		qsl_sent INTEGER DEFAULT 0,
+		qsl_paper INTEGER DEFAULT 0,
+		qsl_email INTEGER DEFAULT 0,
+		qsl_attach BLOB,
+		audio_attach BLOB,
+		extra1 TEXT,
+		extra2 TEXT,
+		extra3 TEXT,
+		extra4 TEXT
 	);`
 
 	_, err = db.Exec(createTableSQL)
@@ -377,7 +410,22 @@ func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOpt
 // updateDatabaseSchema updates the database schema to add new columns if they don't exist
 func (a *App) updateDatabaseSchema() error {
 	// List of columns to add if they don't exist
-	columnsToAdd := []string{"power"}
+	columnsToAdd := []struct {
+		name string
+		typ  string
+	}{
+		{"power", "TEXT"},
+		{"qsl_info", "TEXT"},
+		{"qsl_sent", "INTEGER DEFAULT 0"},
+		{"qsl_paper", "INTEGER DEFAULT 0"},
+		{"qsl_email", "INTEGER DEFAULT 0"},
+		{"qsl_attach", "BLOB"},
+		{"audio_attach", "BLOB"},
+		{"extra1", "TEXT"},
+		{"extra2", "TEXT"},
+		{"extra3", "TEXT"},
+		{"extra4", "TEXT"},
+	}
 
 	for _, column := range columnsToAdd {
 		// Check if column exists
@@ -388,21 +436,21 @@ func (a *App) updateDatabaseSchema() error {
 				WHERE name = ?
 			)
 		`
-		err := a.db.QueryRow(checkQuery, column).Scan(&exists)
+		err := a.db.QueryRow(checkQuery, column.name).Scan(&exists)
 		if err != nil {
-			return fmt.Errorf("failed to check if column %s exists: %v", column, err)
+			return fmt.Errorf("failed to check if column %s exists: %v", column.name, err)
 		}
 
 		// Add column if it doesn't exist
 		if !exists {
-			alterQuery := fmt.Sprintf("ALTER TABLE loggings ADD COLUMN %s TEXT", column)
+			alterQuery := fmt.Sprintf("ALTER TABLE loggings ADD COLUMN %s %s", column.name, column.typ)
 			_, err = a.db.Exec(alterQuery)
 			if err != nil {
-				return fmt.Errorf("failed to add column %s: %v", column, err)
+				return fmt.Errorf("failed to add column %s: %v", column.name, err)
 			}
-			fmt.Printf("✅ Added column '%s' to loggings table\n", column)
+			fmt.Printf("✅ Added column '%s' to loggings table\n", column.name)
 		} else {
-			fmt.Printf("✅ Column '%s' already exists\n", column)
+			fmt.Printf("✅ Column '%s' already exists\n", column.name)
 		}
 	}
 
@@ -462,7 +510,11 @@ func (a *App) GetAllLoggings() ([]Logging, error) {
 		return []Logging{}, nil
 	}
 
-	query := `SELECT id, call_sign, frequency, city, state, country, power, date_heard, time_heard, notes, latitude, longitude, distance, bearing, sunrise, sunset
+	query := `SELECT id, call_sign, frequency, city, state, country, power, date_heard, time_heard, notes, latitude, longitude, distance, bearing, sunrise, sunset,
+              COALESCE(qsl_info, ''), COALESCE(qsl_sent, 0), COALESCE(qsl_paper, 0), COALESCE(qsl_email, 0),
+              COALESCE(extra1, ''), COALESCE(extra2, ''), COALESCE(extra3, ''), COALESCE(extra4, ''),
+              CASE WHEN qsl_attach IS NOT NULL AND length(qsl_attach) > 0 THEN 1 ELSE 0 END,
+              CASE WHEN audio_attach IS NOT NULL AND length(audio_attach) > 0 THEN 1 ELSE 0 END
               FROM loggings 
               ORDER BY date_heard DESC, time_heard DESC`
 	rows, err := a.db.Query(query)
@@ -480,6 +532,10 @@ func (a *App) GetAllLoggings() ([]Logging, error) {
 			latitude, longitude, distance, bearing, sunrise, sunset sql.NullString
 		)
 
+		var (
+			qslSent, qslPaper, qslEmail, hasQSL, hasAudio int
+			extra1, extra2, extra3, extra4                string
+		)
 		err := rows.Scan(
 			&l.ID,
 			&l.CallSign,
@@ -497,6 +553,16 @@ func (a *App) GetAllLoggings() ([]Logging, error) {
 			&bearing,
 			&sunrise,
 			&sunset,
+			&l.QSLInfo,
+			&qslSent,
+			&qslPaper,
+			&qslEmail,
+			&extra1,
+			&extra2,
+			&extra3,
+			&extra4,
+			&hasQSL,
+			&hasAudio,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan logging row: %v", err)
@@ -514,6 +580,15 @@ func (a *App) GetAllLoggings() ([]Logging, error) {
 		l.Bearing = bearing.String
 		l.Sunrise = sunrise.String
 		l.Sunset = sunset.String
+		l.QSLSent = qslSent
+		l.QSLPaper = qslPaper
+		l.QSLEmail = qslEmail
+		l.Extra1 = extra1
+		l.Extra2 = extra2
+		l.Extra3 = extra3
+		l.Extra4 = extra4
+		l.HasQSLAttach = hasQSL != 0
+		l.HasAudioAttach = hasAudio != 0
 
 		loggings = append(loggings, l)
 	}
@@ -525,7 +600,7 @@ func (a *App) GetAllLoggings() ([]Logging, error) {
 	return loggings, nil
 }
 
-func (a *App) AddLogging(callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset string) error {
+func (a *App) AddLogging(callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo string, qslSent, qslPaper, qslEmail int, extra1, extra2, extra3, extra4 string) error {
 	callSign = strings.ToUpper(strings.TrimSpace(callSign))
 
 	tableExists, err := a.tableExists()
@@ -537,16 +612,18 @@ func (a *App) AddLogging(callSign, frequency, city, state, country, power, dateH
 		return fmt.Errorf("loggings table does not exist")
 	}
 
-	query := `INSERT INTO loggings (call_sign, frequency, city, state, country, power, date_heard, time_heard, notes, latitude, longitude, distance, bearing, sunrise, sunset)
-	          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-	_, err = a.db.Exec(query, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset)
+	qslBlob, audioBlob := a.takePendingAttachments()
+
+	query := `INSERT INTO loggings (call_sign, frequency, city, state, country, power, date_heard, time_heard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qsl_info, qsl_sent, qsl_paper, qsl_email, extra1, extra2, extra3, extra4, qsl_attach, audio_attach)
+	          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	_, err = a.db.Exec(query, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslPaper, qslEmail, extra1, extra2, extra3, extra4, qslBlob, audioBlob)
 	if err != nil {
 		return fmt.Errorf("failed to insert logging: %v", err)
 	}
 	return nil
 }
 
-func (a *App) UpdateLogging(id int, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset string) error {
+func (a *App) UpdateLogging(id int, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo string, qslSent, qslPaper, qslEmail int, extra1, extra2, extra3, extra4 string) error {
 	callSign = strings.ToUpper(strings.TrimSpace(callSign))
 
 	tableExists, err := a.tableExists()
@@ -560,9 +637,10 @@ func (a *App) UpdateLogging(id int, callSign, frequency, city, state, country, p
 
 	query := `UPDATE loggings 
 	          SET call_sign=?, frequency=?, city=?, state=?, country=?, power=?, date_heard=?,
-			      time_heard=?, notes=?, latitude=?, longitude=?, distance=?, bearing=?, sunrise=?, sunset=?
+			      time_heard=?, notes=?, latitude=?, longitude=?, distance=?, bearing=?, sunrise=?, sunset=?,
+			      qsl_info=?, qsl_sent=?, qsl_paper=?, qsl_email=?, extra1=?, extra2=?, extra3=?, extra4=?
 	          WHERE id=?`
-	result, err := a.db.Exec(query, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, id)
+	result, err := a.db.Exec(query, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslPaper, qslEmail, extra1, extra2, extra3, extra4, id)
 	if err != nil {
 		return fmt.Errorf("failed to update logging: %v", err)
 	}

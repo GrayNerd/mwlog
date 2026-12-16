@@ -10,6 +10,11 @@ export {
 import * as $models from "./models.js";
 
 /**
+ * CustomFields is the payload of the customFieldsChanged event.
+ * @typedef {$models.CustomFields} CustomFields
+ */
+
+/**
  * DaemonStatus describes the rigctld daemon the app is talking to. It drives
  * the status line in the Radio tab of the Settings window.
  * @typedef {$models.DaemonStatus} DaemonStatus

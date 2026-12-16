@@ -10,9 +10,15 @@ MW band listening activities.
 - **Real-time radio control** — connect to radios through Hamlib's `rigctld`,
   poll the current frequency/mode, and tune from the app.
 - **MW frequency logging** — log contacts across the medium wave band
-  (530–1700 kHz) with date/time, callsign, city, state/province, country, and
-  notes. The frequency list can show the Americas 10 kHz plan, the 9 kHz plan,
-  or both.
+  (530–1700 kHz) with date/time, callsign, city, state/province, country,
+  notes, QSL details (QSL Info, QSL Sent, Paper QSL, Electronic QSL),
+  QSL/audio attachments, and up to four custom extra fields. The frequency
+  list can show the Americas 10 kHz plan, the 9 kHz plan, or both.
+- **QSL and audio attachments** — attach a JPG, TXT, or PDF QSL file and view
+  it later; load an audio clip and play it in an embedded audio player.
+- **Custom logging fields** — define labels for four extra fields in Settings;
+  labeled fields appear on the logging form and are stored/imported with each
+  logging.
 - **Country autocomplete** — the logging form’s Country field searches a
   reference list; only countries from that list are accepted. The United
   States is listed as “United States” and mapped to the full GeoJSON name on
@@ -79,10 +85,11 @@ wails3 build DEV=true GOOS=windows  # Development cross-compile
 
 1. **Launch the application** — run `bin/mwlog`.
 2. **Configure settings** — open the app menu and choose **Settings**
-   (`Ctrl+S`). The dialog has two tabs:
+   (`Ctrl+S`). The dialog has three tabs:
    - **General** — shack details, frequency plans, distance units, and
      appearance.
    - **Radio** — rig model, polling, and CAT/serial configuration.
+   - **Custom** — labels for the four extra logging-form fields.
 3. **Connect the radio** (optional) — make sure `rigctld` is running and the
    settings match your radio.
 4. **Log a contact** — fill in the logging form:
@@ -96,6 +103,9 @@ wails3 build DEV=true GOOS=windows  # Development cross-compile
    - notes
    - latitude and longitude (editing these recalculates distance, bearing,
      sunrise, and sunset)
+   - QSL Info, QSL Sent, Paper QSL, Electronic QSL, and QSL attachment
+     (Attach/View) plus an audio attachment (Load/Play with embedded player)
+   - any custom extra fields whose labels are set in Settings
 5. **Browse stations** — pick a frequency in the left panel to list
    matching stations, then double-click a row to pre-fill the form.
 6. **Review logs** — every logged contact appears in the main table. An empty
@@ -137,6 +147,12 @@ wails3 build DEV=true GOOS=windows  # Development cross-compile
 
 New combobox entries are kept in memory and saved with the rest of the form
 when **Save Settings** is pressed.
+
+### Custom
+
+- **Extra 1** to **Extra 4** — labels for the four custom logging fields.
+  Entering a label displays that field on the logging form; leaving it empty
+  hides the field. Labels and values are saved with the logging record.
 
 ### Radio
 
@@ -197,8 +213,8 @@ is replaced by a non-zero value from the later row.
 ## Logging CSV import
 
 The **Import** dialog also has a **Logging Import** section for importing log
-entries from a CSV file. Press **Import Loggings**, choose a CSV file, then map
-CSV columns to logging fields in the mapping window.
+entries from a CSV file. Press **Select CSV**, choose a CSV file, then map CSV
+columns to logging fields in the mapping window.
 
 - Choose **Append** to add rows after existing loggings, or **Over Write** to
   replace existing loggings before importing.
@@ -207,6 +223,9 @@ CSV columns to logging fields in the mapping window.
 - If the CSV has no recognizable header row, columns are named `Column 1`,
   `Column 2`, etc.
 - The **Notes** field can be built from up to 4 CSV columns, joined with spaces.
+- Mappings are also available for **QSL Info**, **QSL Sent**, **Paper QSL**,
+  **Electronic QSL**, and **Extra 1–4**. Checkbox fields accept values such as
+  `1`, `true`, `yes`, `y`, `x`, `on`, or `checked`.
 - Date and time values in the CSV are interpreted in the time zone selected in
   Settings and converted to UTC for storage (same as manual logging).
 - If a row’s country is empty but state/province is present, the country is
@@ -215,6 +234,7 @@ CSV columns to logging fields in the mapping window.
   city table (cached during an ISED import; falls back to stored ISED station
   coordinates when available).
 - Missing distance, bearing, sunrise, and sunset are calculated during import.
+- A last-import date/time is shown beside each import button.
 
 ## Keyboard shortcuts
 
@@ -234,12 +254,17 @@ and `wails3 dev`) use `~/.local/share/mwlog-dev/` so they cannot overwrite
 production data. On first start, files left next to the executable by older
 versions are migrated into the active directory.
 
-| File            | Purpose                                  |
-| --------------- | ---------------------------------------- |
-| `settings.json` | User preferences (see below)             |
-| `radio_log.db`  | SQLite database of logged contacts       |
-| `FCCData.json`  | Cached FCC station data                  |
-| `ISEDData.json` | Cached ISED station data                 |
+| File                    | Purpose                                       |
+| ----------------------- | --------------------------------------------- |
+| `settings.json`         | User preferences (see below)                  |
+| `radio_log.db`          | SQLite database of logged contacts            |
+| `FCCData.json`          | Cached FCC station data                       |
+| `ISEDData.json`         | Cached ISED station data                      |
+| `ISEDCities.json`       | Cached ISED city coordinate lookup            |
+| `FCCImportTime.txt`     | Last FCC import timestamp                     |
+| `ISEDImportTime.txt`    | Last ISED import timestamp                    |
+| `LoggingImportTime.txt` | Last CSV logging import timestamp             |
+| `FCCListSource.txt`     | Last selected station-list source             |
 
 Example `settings.json`:
 
@@ -274,7 +299,11 @@ Example `settings.json`:
   },
   "locations": [],
   "receivers": [],
-  "antennas": []
+  "antennas": [],
+  "extra1": "",
+  "extra2": "",
+  "extra3": "",
+  "extra4": ""
 }
 ```
 
@@ -285,7 +314,8 @@ listed in Settings (`UTC`, `Newfoundland`, `Atlantic`, `Eastern`, `Central`,
 in UTC regardless. `dateFormat` is `YYYY-MM-DD`, `MM-DD-YYYY`, or
 `DD-MM-YYYY`; stored dates remain ISO. `frequency10kHz` and `frequency9kHz`
 select the channel plans shown in the main frequency list; the default is the
-10 kHz plan, and at least one is always enabled.
+10 kHz plan, and at least one is always enabled. `extra1`–`extra4` hold the
+custom labels for the logging form's extra fields (empty hides the field).
 
 ## Development
 
@@ -324,6 +354,8 @@ mwlog/
 ├── rigmodels.go          # Hamlib rig model list
 ├── importFCC.go          # FCC data import and distance/bearing maths
 ├── importISED.go         # ISED archive download and amstatio.dbf parsing
+├── importLoggings.go     # Logging CSV selection/mapping/import and sun times
+├── attachments.go        # QSL and audio attachment storage/view/play helpers
 ├── Taskfile.yml          # Build system entry point
 ├── frontend/
 │   ├── src/
@@ -336,6 +368,8 @@ mwlog/
 │   │   └── components/
 │   │       ├── LoggingForm.svelte
 │   │       ├── LoggingList.svelte
+│   │       ├── LoggingImportMapping.svelte
+│   │       ├── FCCImportDialog.svelte
 │   │       ├── FCCList.svelte
 │   │       ├── FreqList.svelte
 │   │       └── SettingsDialog.svelte

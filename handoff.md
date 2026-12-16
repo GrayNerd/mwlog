@@ -1,32 +1,48 @@
 # Handoff
 
 ## Current state
-- Branch: `main` (pushed at commit `3e6d407` before this work; this session adds uncommitted changes described below).
+- Branch: `main`.
 - App: MW Log (Wails v3 Go + Svelte). Builds with `wails3 build`; Go tests pass with `go test ./...`.
+- Latest pushed commit before this docs update: `1e03abd` ("Add QSL/audio attachments, custom fields, logging import fields, and UI updates").
 
-## What changed in this session
-- **Logging CSV import** (Import dialog -> “Logging Import”):
-  - `frontend/src/components/FCCImportDialog.svelte`: added Logging Import box with **Import Loggings** button (opens CSV picker). Overwrite/Append moved to mapping screen.
-  - `importLoggings.go`: backend CSV parsing/import. `SelectLoggingCSVFile()` opens file picker, parses CSV (default comma; delimiter selectable in UI), stores pending selection, opens mapping window. `ReloadLoggingImportSelection(delimiter)` reparses. `ImportLoggingCSV(mapping)` imports rows.
-  - `frontend/src/components/LoggingImportMapping.svelte`: mapping window (`#loggingimport`). Shows delimiter input (default `,`, supports `;`, `tab`, `|`) + Reload, file/row/column counts, Over Write/Append radios, DB-field-to-CSV-column comboboxes, 4 Notes comboboxes (joined with spaces), Import/Close buttons. Confirmation dialog shows `<n> Records Imported`; OK closes mapping + import dialog on success, dismisses on error.
-  - `frontend/src/main.js`: mounts `#loggingimport` route.
-  - `app.go`: import dialog title/size adjusted; pending logging import state on App.
-- **Import behavior rules**:
-  - Overwrite clears loggings then inserts; Append inserts.
-  - CSV date/time treated as Settings time zone and converted to UTC for storage (same as manual logging). Original local date used for sun calculation.
-  - Country is taken from CSV when non-empty; only inferred from state/province when CSV country is empty.
-  - Missing lat/long looked up from cached ISED city table (`ISEDCities.json`, saved during ISED import from `city.dbf`) with fallback to stored `ISEDData.json` station coordinates.
+## Recently implemented
+- **Logging CSV import** (`importLoggings.go`, `frontend/src/components/LoggingImportMapping.svelte`, `FCCImportDialog.svelte`):
+  - Import dialog has **Logging Import** section with **Select CSV** button and last-import timestamp.
+  - Mapping window (`#loggingimport`) supports delimiter input (default comma; supports `;`, `tab`, `|`) + Reload, Over Write/Append radios, DB-field comboboxes, 4 Notes comboboxes, plus QSL Info / QSL Sent / Paper QSL / Electronic QSL / Extra 1–4 mappings.
+  - Result dialog shows `<n> Records Imported`; OK closes mapping and import windows; mapping has a Close button.
+  - Country uses CSV value when present; only infers from state/province when empty.
+  - CSV date/time interpreted in Settings time zone and stored as UTC.
+  - Missing lat/long looked up from cached ISED city coordinates (`ISEDCities.json`, saved during ISED import from `city.dbf`; falls back to `ISEDData.json` station coords).
   - Missing distance/bearing/sunrise/sunset calculated at import time.
-- **Sunrise/sunset moved to Go backend**:
-  - `importLoggings.go`: `CalculateSunTimes` + NOAA-style calculation (`HHMM` in configured display zone).
-  - `frontend/src/App.svelte`: removed `SunCalc` usage; calls backend `CalculateSunTimes`; refreshes on timezone changes. `suncalc` npm dep is now unused in code.
-- **ISED city cache**: `importISED.go` saves `ISEDCities.json` during ISED import for logging-import coordinate lookup.
-- **Map**: logged-station markers skip lat/long 0 (from earlier in session, now in this commit set).
-- **Bindings regenerated** (`frontend/bindings/*`) after Go method changes.
+- **Sunrise/sunset in Go backend**: `CalculateSunTimes` in `importLoggings.go` (NOAA-style approximation, HHMM in configured zone); frontend no longer uses SunCalc.
+- **Database fields added** (with startup migration in `app.go`):
+  - `qsl_info TEXT`, `qsl_sent INTEGER`, `qsl_paper INTEGER`, `qsl_email INTEGER`
+  - `qsl_attach BLOB`, `audio_attach BLOB`
+  - `extra1`–`extra4 TEXT`
+- **Logging form** (`frontend/src/components/LoggingForm.svelte`, `App.svelte`):
+  - QSL Info single-line field same width as Notes; QSL Sent checkbox to its right.
+  - Paper QSL / Electronic QSL checkboxes, Attach/View button for QSL blob (jpg/txt/pdf), Audio label with Load/Play button. Play loads an embedded HTML5 `<audio controls>` player.
+  - Extra fields appear between Notes and QSL Info (2 per row, 2 rows) only when custom labels are set; separator lines above extra fields (when visible) and above QSL Info match button-row separator width.
+  - Form height is auto-sized to fit visible fields; main window minimum height raised (980) so the FCC list still shows 10 rows.
+  - Edit-mode buttons are right-aligned below a separator; Cancel renamed Clear.
+  - Attachments use `attachments.go` bindings (`PickQSLAttachment`, `PickAudioAttachment`, `ViewQSLAttachment`, `GetAudioAttachmentDataURL`, `ClearPendingAttachments`). Pending blobs are saved with the next `AddLogging`; existing loggings update attachments directly.
+- **Settings**: new **Custom** tab with Extra 1–4 label fields, persisted in `settings.json` (`extra1`–`extra4`); saving broadcasts `customFieldsChanged` to update the logging form live.
+- **UI/theme fixes**: light-mode buttons match Import dialog OK button styling; FCC list source/list sizing; 10-row minimum height; mapping/import dialog widths/heights; status/error dialogs opaque; map marker lat/long=0 filtering.
+
+## Files / areas
+- `app.go`: logging struct/schema/queries, import dialog window, pending import/attachment state.
+- `attachments.go`: native file pickers, blob storage/retrieval, QSL temp-file open, audio data URL/mime detection.
+- `importLoggings.go`: CSV parsing/import, logging import time persistence, sun time calculations.
+- `importISED.go`: ISED import + city coordinate cache.
+- `settings.go`, `main.go`: custom labels, events.
+- `frontend/src/App.svelte`: state wiring, custom labels, save/edit/reset, event subscriptions.
+- `frontend/src/components/LoggingForm.svelte`: form layout, QSL/audio/custom fields.
+- `frontend/src/components/LoggingImportMapping.svelte`, `FCCImportDialog.svelte`, `FCCList.svelte`, `SettingsDialog.svelte`, `theme.css`.
 
 ## Notes / caveats
-- The mapping window is reused if already open; backend emits `loggingImportSelectionChanged` so it reloads.
-- City-coordinate lookup for logging import is best after an ISED import (creates `ISEDCities.json`); fallback uses `ISEDData.json`.
-- Sunrise/sunset calculation is NOAA approximation in Go (not identical to former SunCalc JS).
-- Test files created outside repo: `/home/ken/tmp/mwlog/test1.csv` (20 rows, header) and `/home/ken/tmp/mwlog/test2.csv` (20 rows, no header).
-- Untracked build artifacts left uncommitted: `build/linux/appimage/build/`, `build/linux/appimage/mwlog`, `build/linux/appimage/mwlog.png`.
+- Existing databases are migrated automatically on startup by `updateDatabaseSchema`; old rows get default/empty new columns.
+- QSL attachment viewer writes the blob to a temp file and opens it with the system viewer.
+- Audio playback uses a base64 data URL in a native `<audio controls>` element (no external player library).
+- ISED city lookup is most complete after an ISED import has created `ISEDCities.json`.
+- Test CSVs live outside the repo: `/home/ken/tmp/mwlog/test1.csv` (20 rows with header) and `/home/ken/tmp/mwlog/test2.csv` (200 rows with header, 95% US/Canada, QSL/extra fields populated).
+- Untracked build artifacts intentionally excluded: `build/linux/appimage/build/`, `build/linux/appimage/mwlog`, `build/linux/appimage/mwlog.png`.

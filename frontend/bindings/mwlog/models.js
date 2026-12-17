@@ -90,8 +90,10 @@
  * @property {string} sunset
  * @property {string} qslInfo
  * @property {number} qslSent
+ * @property {string} qslSentDate
  * @property {number} qslPaper
  * @property {number} qslEmail
+ * @property {string} dateRcvd
  * @property {string} extra1
  * @property {string} extra2
  * @property {string} extra3
@@ -123,8 +125,10 @@
  * @property {number[] | null} notes
  * @property {number} qslInfo
  * @property {number} qslSent
+ * @property {number} qslSentDate
  * @property {number} qslPaper
  * @property {number} qslEmail
+ * @property {number} dateRcvd
  * @property {number} extra1
  * @property {number} extra2
  * @property {number} extra3

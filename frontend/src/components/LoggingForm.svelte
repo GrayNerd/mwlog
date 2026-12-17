@@ -9,12 +9,6 @@
   import { distanceUnit, formatDistance, formatBearing } from "../units.js";
   import { canonicalCountry, countriesMatching } from "../countries.js";
   import { timeZone, nowInZone } from "../timezone.js";
-  import {
-    dateFormat,
-    datePlaceholder,
-    formatDate,
-    parseDateInput,
-  } from "../dateformat.js";
 
   export let formData;
   export let customLabels = { extra1: "", extra2: "", extra3: "", extra4: "" };
@@ -255,26 +249,16 @@
     });
   }
 
-  // The date input is shown in the selected display format, while
-  // formData.date stays ISO for UTC conversion and sunrise/sunset maths.
-  let dateText = "";
-  let dateEditing = false;
-  let dateInvalid = false;
-  let appliedDateFormat = null;
-
-  // When the saved format changes, resync immediately even if the field had
-  // focus when the Settings dialog was opened.
-  $: if ($dateFormat !== appliedDateFormat) {
-    appliedDateFormat = $dateFormat;
-    dateEditing = false;
-    dateInvalid = false;
-    dateText = formData.date ? formatDate(formData.date, $dateFormat) : "";
+  // Days is calculated from the stored ISO dates: date_rcvd - date_sent.
+  function daysBetween(startDate, endDate) {
+    if (!startDate || !endDate) return "";
+    const start = Date.parse(`${startDate}T00:00:00Z`);
+    const end = Date.parse(`${endDate}T00:00:00Z`);
+    if (!Number.isFinite(start) || !Number.isFinite(end)) return "";
+    return String(Math.round((end - start) / 86400000));
   }
 
-  $: if (!dateEditing) {
-    dateText = formData.date ? formatDate(formData.date, $dateFormat) : "";
-    dateInvalid = false;
-  }
+  $: qslDays = daysBetween(formData.qslSentDate, formData.dateRcvd);
 
   // Computed property for time validation
   $: isTimeValid = (() => {
@@ -331,31 +315,6 @@
   /** @param {Event} event */
   function inputValue(event) {
     return /** @type {HTMLInputElement} */ (event.target).value;
-  }
-
-  function handleDateFocus() {
-    dateEditing = true;
-  }
-
-  function handleDateInput(event) {
-    dateEditing = true;
-    dateText = event.target.value;
-    const iso = parseDateInput(dateText, $dateFormat);
-    formData.date = iso || "";
-    dateInvalid = !iso && dateText.trim() !== "";
-    updateDateTimeFields();
-  }
-
-  function handleDateBlur() {
-    dateEditing = false;
-    if (formData.date) {
-      dateText = formatDate(formData.date, $dateFormat);
-      dateInvalid = false;
-    } else {
-      dateText = "";
-      dateInvalid = false;
-    }
-    updateDateTimeFields();
   }
 
   let audioElement = null;
@@ -508,21 +467,13 @@
           <label for="date">Date</label>
           <input
             id="date"
-            type="text"
-            inputmode="numeric"
-            autocomplete="off"
-            spellcheck="false"
-            maxlength="10"
-            bind:value={dateText}
-            on:focus={handleDateFocus}
-            on:input={handleDateInput}
-            on:blur={handleDateBlur}
-            placeholder={datePlaceholder($dateFormat)}
-            title={`Enter date as ${$dateFormat}`}
+            type="date"
+            bind:value={formData.date}
+            on:input={updateDateTimeFields}
+            on:change={updateDateTimeFields}
             required
-            class:field-valid={formData.date && !dateInvalid}
-            class:field-invalid={dateInvalid}
-            class:field-empty={!dateText}
+            class:field-valid={formData.date}
+            class:field-empty={!formData.date}
           />
         </div>
 
@@ -768,7 +719,7 @@
             maxlength="500"
             class:field-valid={formData.notes}
             class:field-empty={!formData.notes}
-          />
+          ></textarea>
           <div class="char-count">{formData.notes.length}/500</div>
         </div>
 
@@ -814,10 +765,23 @@
           />
         </div>
 
-        <label class="qsl-checkbox qsl-sent-group" for="qslSent">
-          <input id="qslSent" type="checkbox" bind:checked={formData.qslSent} />
-          QSL Sent:
-        </label>
+        <div class="qsl-sent-group">
+          <label class="qsl-checkbox" for="qslSent">
+            <input id="qslSent" type="checkbox" bind:checked={formData.qslSent} />
+            QSL Sent
+          </label>
+          {#if formData.qslSent}
+            <div class="qsl-sent-date-group">
+              <input
+                id="qslSentDate"
+                class="qsl-sent-date"
+                aria-label="Date Sent"
+                type="date"
+                bind:value={formData.qslSentDate}
+              />
+            </div>
+          {/if}
+        </div>
 
         <div class="qsl-actions-row">
           <label class="qsl-checkbox">
@@ -828,6 +792,30 @@
             <input type="checkbox" bind:checked={formData.qslEmail} />
             Electronic QSL
           </label>
+          {#if formData.qslPaper || formData.qslEmail}
+            <div class="date-rcvd-group">
+              <label class="date-rcvd-label" for="dateRcvd">Received</label>
+              <input
+                id="dateRcvd"
+                class="qsl-sent-date"
+                type="date"
+                bind:value={formData.dateRcvd}
+              />
+            </div>
+          {/if}
+          {#if formData.dateRcvd && formData.qslSentDate}
+            <div class="date-rcvd-group">
+              <label class="date-rcvd-label" for="qslDays">Days</label>
+              <input
+                id="qslDays"
+                class="qsl-sent-date days-value"
+                type="text"
+                readonly
+                tabindex="-1"
+                value={qslDays}
+              />
+            </div>
+          {/if}
           <button
             type="button"
             class="attach-button"
@@ -949,6 +937,10 @@
     flex: 0 0 auto;
   }
 
+  .input-group.notes-full-width > label {
+    font-size: 0.8rem;
+  }
+
   .input-group.notes-full-width textarea {
     height: 50px;
     resize: vertical;
@@ -962,16 +954,57 @@
 
   .qsl-sent-group {
     grid-column: 9;
-    align-self: end;
-    display: inline-flex;
+    align-self: stretch;
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    margin: 0;
+  }
+
+  /* Offset past the QSL Info label so the checkbox centres on the QSL Info
+   * input field rather than the whole label+input row. */
+  .qsl-sent-group .qsl-checkbox {
+    align-self: stretch;
+    box-sizing: border-box;
+    padding-top: calc(0.8rem + 3px);
+  }
+
+  .qsl-sent-date-group {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    /* Keep the input aligned with the QSL Info input when its label is
+     * omitted. */
+    padding-top: calc(0.8rem + 3px);
+  }
+
+  .date-rcvd-group {
+    display: flex;
     align-items: center;
     gap: 6px;
-    height: 1.8rem;
+    min-width: 0;
+  }
+
+  .date-rcvd-label {
     margin: 0;
-    font-size: 0.9rem;
+    font-size: 0.8rem;
     font-weight: 400;
     color: var(--accent);
-    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .qsl-sent-date {
+    width: 125px;
+    min-width: 0;
+    height: 1.8rem;
+    padding: 0 4px;
+    font-size: 0.8rem;
+    font-weight: 500;
+  }
+
+  .qsl-sent-date.days-value {
+    width: 55px;
+    text-align: center;
   }
 
   .qsl-actions-row {
@@ -1002,7 +1035,7 @@
     align-items: center;
     gap: 6px;
     margin: 0;
-    font-size: 0.85rem;
+    font-size: 0.8rem;
     font-weight: 400;
     color: var(--accent);
     cursor: pointer;
@@ -1020,7 +1053,7 @@
 
   .audio-label {
     margin-left: 8px;
-    font-size: 0.9rem;
+    font-size: 0.8rem;
     font-weight: 400;
     color: var(--accent);
   }
@@ -1229,7 +1262,7 @@
     margin-bottom: 4px;
     font-weight: 400;
     color: var(--accent);
-    font-size: 0.9rem;
+    font-size: 0.8rem;
   }
 
   .form-row {
@@ -1291,6 +1324,12 @@
     background-image: var(--select-arrow);
     background-repeat: no-repeat;
     background-position: right 10px center;
+  }
+
+  /* Native date fields include a calendar picker button; reduce horizontal
+   * padding so the date text and picker fit the compact field width. */
+  input[type="date"] {
+    padding: 0 4px;
   }
 
   /* Remove spinner buttons from number input */
@@ -1450,7 +1489,7 @@
   .location-label {
     color: var(--accent);
     font-weight: 400;
-    font-size: 0.7rem;
+    font-size: 0.8rem;
     white-space: nowrap;
     text-align: left;
     min-width: 60px;

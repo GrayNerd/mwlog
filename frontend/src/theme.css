@@ -134,6 +134,14 @@ html.theme-light .form-container button {
   color: #000 !important;
 }
 
+/* Labels (and label-like text) keep their blue accent colour in light mode
+ * while retaining the updated font weights. */
+html.theme-light .form-container label,
+html.theme-light .form-container .location-label,
+html.theme-light .form-container .audio-label {
+  color: var(--accent) !important;
+}
+
 /* The state/prov select is only a caret picker; keep its closed text hidden
  * so it does not show through over the dropdown arrow in light mode. */
 html.theme-light .form-container select.state-dropdown {

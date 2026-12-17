@@ -1,3 +1,4 @@
+import { mount } from 'svelte'
 import './theme.css'
 import './style.css'
 // Remove Tabulator CSS import here - we'll use CDN in index.html
@@ -24,7 +25,7 @@ if (!target) {
   throw new Error('App target element #app not found')
 }
 
-const app = new (isSettingsWindow
+const Root = isSettingsWindow
   ? SettingsWindow
   : isFCCImportWindow
     ? FCCImportWindow
@@ -32,9 +33,9 @@ const app = new (isSettingsWindow
       ? LoggingImportWindow
       : isMapWindow
         ? MapWindow
-        : App)({
-  target,
-})
+        : App
+
+const app = mount(Root, { target })
 
 // Apply the saved theme before the window renders its first frame.
 loadTheme()

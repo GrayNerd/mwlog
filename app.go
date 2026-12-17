@@ -93,8 +93,10 @@ type Logging struct {
 	Sunset         string `json:"sunset"`
 	QSLInfo        string `json:"qslInfo"`
 	QSLSent        int    `json:"qslSent"`
+	QSLSentDate    string `json:"qslSentDate"`
 	QSLPaper       int    `json:"qslPaper"`
 	QSLEmail       int    `json:"qslEmail"`
+	DateRcvd       string `json:"dateRcvd"`
 	Extra1         string `json:"extra1"`
 	Extra2         string `json:"extra2"`
 	Extra3         string `json:"extra3"`
@@ -362,8 +364,10 @@ func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOpt
 		sunset TEXT,
 		qsl_info TEXT,
 		qsl_sent INTEGER DEFAULT 0,
+		qsl_sent_date TEXT,
 		qsl_paper INTEGER DEFAULT 0,
 		qsl_email INTEGER DEFAULT 0,
+		date_rcvd TEXT,
 		qsl_attach BLOB,
 		audio_attach BLOB,
 		extra1 TEXT,
@@ -454,7 +458,7 @@ func (a *App) GetAllLoggings() ([]Logging, error) {
 	}
 
 	query := `SELECT id, call_sign, frequency, city, state, country, power, date_heard, time_heard, notes, latitude, longitude, distance, bearing, sunrise, sunset,
-              COALESCE(qsl_info, ''), COALESCE(qsl_sent, 0), COALESCE(qsl_paper, 0), COALESCE(qsl_email, 0),
+              COALESCE(qsl_info, ''), COALESCE(qsl_sent, 0), COALESCE(qsl_sent_date, ''), COALESCE(qsl_paper, 0), COALESCE(qsl_email, 0), COALESCE(date_rcvd, ''),
               COALESCE(extra1, ''), COALESCE(extra2, ''), COALESCE(extra3, ''), COALESCE(extra4, ''),
               CASE WHEN qsl_attach IS NOT NULL AND length(qsl_attach) > 0 THEN 1 ELSE 0 END,
               CASE WHEN audio_attach IS NOT NULL AND length(audio_attach) > 0 THEN 1 ELSE 0 END
@@ -498,8 +502,10 @@ func (a *App) GetAllLoggings() ([]Logging, error) {
 			&sunset,
 			&l.QSLInfo,
 			&qslSent,
+			&l.QSLSentDate,
 			&qslPaper,
 			&qslEmail,
+			&l.DateRcvd,
 			&extra1,
 			&extra2,
 			&extra3,
@@ -543,7 +549,7 @@ func (a *App) GetAllLoggings() ([]Logging, error) {
 	return loggings, nil
 }
 
-func (a *App) AddLogging(callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo string, qslSent, qslPaper, qslEmail int, extra1, extra2, extra3, extra4 string) error {
+func (a *App) AddLogging(callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo string, qslSent int, qslSentDate string, qslPaper, qslEmail int, dateRcvd string, extra1, extra2, extra3, extra4 string) error {
 	callSign = strings.ToUpper(strings.TrimSpace(callSign))
 
 	tableExists, err := a.tableExists()
@@ -557,16 +563,16 @@ func (a *App) AddLogging(callSign, frequency, city, state, country, power, dateH
 
 	qslBlob, audioBlob := a.takePendingAttachments()
 
-	query := `INSERT INTO loggings (call_sign, frequency, city, state, country, power, date_heard, time_heard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qsl_info, qsl_sent, qsl_paper, qsl_email, extra1, extra2, extra3, extra4, qsl_attach, audio_attach)
-	          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-	_, err = a.db.Exec(query, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslPaper, qslEmail, extra1, extra2, extra3, extra4, qslBlob, audioBlob)
+	query := `INSERT INTO loggings (call_sign, frequency, city, state, country, power, date_heard, time_heard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qsl_info, qsl_sent, qsl_sent_date, qsl_paper, qsl_email, date_rcvd, extra1, extra2, extra3, extra4, qsl_attach, audio_attach)
+	          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	_, err = a.db.Exec(query, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslSentDate, qslPaper, qslEmail, dateRcvd, extra1, extra2, extra3, extra4, qslBlob, audioBlob)
 	if err != nil {
 		return fmt.Errorf("failed to insert logging: %v", err)
 	}
 	return nil
 }
 
-func (a *App) UpdateLogging(id int, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo string, qslSent, qslPaper, qslEmail int, extra1, extra2, extra3, extra4 string) error {
+func (a *App) UpdateLogging(id int, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo string, qslSent int, qslSentDate string, qslPaper, qslEmail int, dateRcvd string, extra1, extra2, extra3, extra4 string) error {
 	callSign = strings.ToUpper(strings.TrimSpace(callSign))
 
 	tableExists, err := a.tableExists()
@@ -581,9 +587,9 @@ func (a *App) UpdateLogging(id int, callSign, frequency, city, state, country, p
 	query := `UPDATE loggings 
 	          SET call_sign=?, frequency=?, city=?, state=?, country=?, power=?, date_heard=?,
 			      time_heard=?, notes=?, latitude=?, longitude=?, distance=?, bearing=?, sunrise=?, sunset=?,
-			      qsl_info=?, qsl_sent=?, qsl_paper=?, qsl_email=?, extra1=?, extra2=?, extra3=?, extra4=?
+			      qsl_info=?, qsl_sent=?, qsl_sent_date=?, qsl_paper=?, qsl_email=?, date_rcvd=?, extra1=?, extra2=?, extra3=?, extra4=?
 	          WHERE id=?`
-	result, err := a.db.Exec(query, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslPaper, qslEmail, extra1, extra2, extra3, extra4, id)
+	result, err := a.db.Exec(query, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslSentDate, qslPaper, qslEmail, dateRcvd, extra1, extra2, extra3, extra4, id)
 	if err != nil {
 		return fmt.Errorf("failed to update logging: %v", err)
 	}

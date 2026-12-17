@@ -26,8 +26,10 @@
     { key: "sunset", label: "Sunset" },
     { key: "qslInfo", label: "QSL Info" },
     { key: "qslSent", label: "QSL Sent" },
+    { key: "qslSentDate", label: "Date Sent" },
     { key: "qslPaper", label: "Paper QSL" },
     { key: "qslEmail", label: "Electronic QSL" },
+    { key: "dateRcvd", label: "Date Rcvd" },
     { key: "extra1", label: "Extra 1" },
     { key: "extra2", label: "Extra 2" },
     { key: "extra3", label: "Extra 3" },
@@ -53,8 +55,10 @@
     sunset: "-1",
     qslInfo: "-1",
     qslSent: "-1",
+    qslSentDate: "-1",
     qslPaper: "-1",
     qslEmail: "-1",
+    dateRcvd: "-1",
     extra1: "-1",
     extra2: "-1",
     extra3: "-1",
@@ -109,8 +113,10 @@
     mapping.sunset = find("sunset");
     mapping.qslInfo = find("qsl_info", "qslinfo", "qsl_info_notes");
     mapping.qslSent = find("qsl_sent", "qslsent");
+    mapping.qslSentDate = find("qsl_sent_date", "qslsentdate", "date_sent", "datesent");
     mapping.qslPaper = find("qsl_paper", "qslpaper");
     mapping.qslEmail = find("qsl_email", "qslemail", "electronic_qsl");
+    mapping.dateRcvd = find("date_rcvd", "datercvd", "datereceived");
     mapping.extra1 = find("extra1", "extra_1");
     mapping.extra2 = find("extra2", "extra_2");
     mapping.extra3 = find("extra3", "extra_3");
@@ -193,8 +199,10 @@
         sunset: Number(mapping.sunset),
         qslInfo: Number(mapping.qslInfo),
         qslSent: Number(mapping.qslSent),
+        qslSentDate: Number(mapping.qslSentDate),
         qslPaper: Number(mapping.qslPaper),
         qslEmail: Number(mapping.qslEmail),
+        dateRcvd: Number(mapping.dateRcvd),
         extra1: Number(mapping.extra1),
         extra2: Number(mapping.extra2),
         extra3: Number(mapping.extra3),

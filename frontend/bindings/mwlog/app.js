@@ -33,16 +33,18 @@ import * as $models from "./models.js";
  * @param {string} sunset
  * @param {string} qslInfo
  * @param {number} qslSent
+ * @param {string} qslSentDate
  * @param {number} qslPaper
  * @param {number} qslEmail
+ * @param {string} dateRcvd
  * @param {string} extra1
  * @param {string} extra2
  * @param {string} extra3
  * @param {string} extra4
  * @returns {$CancellablePromise<void>}
  */
-export function AddLogging(callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslPaper, qslEmail, extra1, extra2, extra3, extra4) {
-    return $Call.ByID(2423601037, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslPaper, qslEmail, extra1, extra2, extra3, extra4);
+export function AddLogging(callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslSentDate, qslPaper, qslEmail, dateRcvd, extra1, extra2, extra3, extra4) {
+    return $Call.ByID(2423601037, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslSentDate, qslPaper, qslEmail, dateRcvd, extra1, extra2, extra3, extra4);
 }
 
 /**
@@ -470,16 +472,18 @@ export function UpdateConfig(address) {
  * @param {string} sunset
  * @param {string} qslInfo
  * @param {number} qslSent
+ * @param {string} qslSentDate
  * @param {number} qslPaper
  * @param {number} qslEmail
+ * @param {string} dateRcvd
  * @param {string} extra1
  * @param {string} extra2
  * @param {string} extra3
  * @param {string} extra4
  * @returns {$CancellablePromise<void>}
  */
-export function UpdateLogging(id, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslPaper, qslEmail, extra1, extra2, extra3, extra4) {
-    return $Call.ByID(3445895805, id, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslPaper, qslEmail, extra1, extra2, extra3, extra4);
+export function UpdateLogging(id, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslSentDate, qslPaper, qslEmail, dateRcvd, extra1, extra2, extra3, extra4) {
+    return $Call.ByID(3445895805, id, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslSentDate, qslPaper, qslEmail, dateRcvd, extra1, extra2, extra3, extra4);
 }
 
 /**

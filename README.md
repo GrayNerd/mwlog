@@ -45,7 +45,7 @@ MW band listening activities.
 ## Requirements
 
 - **Go 1.26 or newer**
-- **Node.js and npm**
+- **Node.js 22.12 or newer and npm**
 - **Wails v3 CLI**
   (`go install github.com/wailsapp/wails/v3/cmd/wails3@latest`)
 - A **C compiler** (GCC/Clang), used by CGO for the SQLite driver

@@ -296,6 +296,8 @@
         ? 'connected'
         : 'disconnected'}
         {connectionEnabled ? 'enabled' : 'disabled'}"
+      role="button"
+      tabindex="0"
       on:click={toggleRigConnection}
       on:keydown={(e) =>
         (e.key === "Enter" || e.key === " ") && toggleRigConnection()}

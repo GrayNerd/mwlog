@@ -75,8 +75,10 @@
     sunset: "",
     qslInfo: "",
     qslSent: false,
+    qslSentDate: "",
     qslPaper: false,
     qslEmail: false,
+    dateRcvd: "",
     extra1: "",
     extra2: "",
     extra3: "",
@@ -307,8 +309,10 @@
       sunset: "",
       qslInfo: "",
       qslSent: false,
+      qslSentDate: "",
       qslPaper: false,
       qslEmail: false,
+      dateRcvd: "",
       extra1: "",
       extra2: "",
       extra3: "",
@@ -390,8 +394,10 @@
       sunset: "",
       qslInfo: "",
       qslSent: false,
+      qslSentDate: "",
       qslPaper: false,
       qslEmail: false,
+      dateRcvd: "",
       extra1: "",
       extra2: "",
       extra3: "",
@@ -831,8 +837,10 @@
         sunset: String(formData.sunset || "").trim(),
         qslInfo: String(formData.qslInfo || "").trim(),
         qslSent: formData.qslSent ? 1 : 0,
+        qslSentDate: String(formData.qslSentDate || "").trim(),
         qslPaper: formData.qslPaper ? 1 : 0,
         qslEmail: formData.qslEmail ? 1 : 0,
+        dateRcvd: String(formData.dateRcvd || "").trim(),
         extra1: String(formData.extra1 || "").trim(),
         extra2: String(formData.extra2 || "").trim(),
         extra3: String(formData.extra3 || "").trim(),
@@ -862,8 +870,10 @@
           submissionData.sunset,
           submissionData.qslInfo,
           submissionData.qslSent,
+          submissionData.qslSentDate,
           submissionData.qslPaper,
           submissionData.qslEmail,
+          submissionData.dateRcvd,
           submissionData.extra1,
           submissionData.extra2,
           submissionData.extra3,
@@ -888,8 +898,10 @@
           submissionData.sunset,
           submissionData.qslInfo,
           submissionData.qslSent,
+          submissionData.qslSentDate,
           submissionData.qslPaper,
           submissionData.qslEmail,
+          submissionData.dateRcvd,
           submissionData.extra1,
           submissionData.extra2,
           submissionData.extra3,
@@ -943,8 +955,10 @@
     formData.sunset = "";
     formData.qslInfo = "";
     formData.qslSent = false;
+    formData.qslSentDate = "";
     formData.qslPaper = false;
     formData.qslEmail = false;
+    formData.dateRcvd = "";
     formData.extra1 = "";
     formData.extra2 = "";
     formData.extra3 = "";
@@ -1007,8 +1021,10 @@
     formData.sunset = data.sunset || "";
     formData.qslInfo = data.qslInfo || "";
     formData.qslSent = Number(data.qslSent) === 1;
+    formData.qslSentDate = data.qslSentDate || "";
     formData.qslPaper = Number(data.qslPaper) === 1;
     formData.qslEmail = Number(data.qslEmail) === 1;
+    formData.dateRcvd = data.dateRcvd || "";
     formData.extra1 = data.extra1 || "";
     formData.extra2 = data.extra2 || "";
     formData.extra3 = data.extra3 || "";

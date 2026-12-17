@@ -47,31 +47,33 @@ type LoggingImportSelection struct {
 // LoggingImportMapping describes which CSV columns fill which logging fields.
 // Column indexes are 0-based; -1 means the field is not mapped.
 type LoggingImportMapping struct {
-	Path      string `json:"path"`
-	Mode      string `json:"mode"` // "overwrite" or "append"
-	Date      int    `json:"date"`
-	Time      int    `json:"time"`
-	Frequency int    `json:"frequency"`
-	CallSign  int    `json:"callSign"`
-	City      int    `json:"city"`
-	State     int    `json:"state"`
-	Country   int    `json:"country"`
-	Power     int    `json:"power"`
-	Latitude  int    `json:"latitude"`
-	Longitude int    `json:"longitude"`
-	Distance  int    `json:"distance"`
-	Bearing   int    `json:"bearing"`
-	Sunrise   int    `json:"sunrise"`
-	Sunset    int    `json:"sunset"`
-	Notes     []int  `json:"notes"`
-	QSLInfo   int    `json:"qslInfo"`
-	QSLSent   int    `json:"qslSent"`
-	QSLPaper  int    `json:"qslPaper"`
-	QSLEmail  int    `json:"qslEmail"`
-	Extra1    int    `json:"extra1"`
-	Extra2    int    `json:"extra2"`
-	Extra3    int    `json:"extra3"`
-	Extra4    int    `json:"extra4"`
+	Path        string `json:"path"`
+	Mode        string `json:"mode"` // "overwrite" or "append"
+	Date        int    `json:"date"`
+	Time        int    `json:"time"`
+	Frequency   int    `json:"frequency"`
+	CallSign    int    `json:"callSign"`
+	City        int    `json:"city"`
+	State       int    `json:"state"`
+	Country     int    `json:"country"`
+	Power       int    `json:"power"`
+	Latitude    int    `json:"latitude"`
+	Longitude   int    `json:"longitude"`
+	Distance    int    `json:"distance"`
+	Bearing     int    `json:"bearing"`
+	Sunrise     int    `json:"sunrise"`
+	Sunset      int    `json:"sunset"`
+	Notes       []int  `json:"notes"`
+	QSLInfo     int    `json:"qslInfo"`
+	QSLSent     int    `json:"qslSent"`
+	QSLSentDate int    `json:"qslSentDate"`
+	QSLPaper    int    `json:"qslPaper"`
+	QSLEmail    int    `json:"qslEmail"`
+	DateRcvd    int    `json:"dateRcvd"`
+	Extra1      int    `json:"extra1"`
+	Extra2      int    `json:"extra2"`
+	Extra3      int    `json:"extra3"`
+	Extra4      int    `json:"extra4"`
 }
 
 // loggingFieldNames are the CSV header names that identify a logging export.
@@ -86,7 +88,9 @@ var loggingFieldNames = map[string]bool{
 	"notes": true, "note": true, "dateheard": true, "date_heard": true,
 	"timeheard": true, "time_heard": true,
 	"qslinfo": true, "qsl_info": true, "qslsent": true, "qsl_sent": true,
+	"qslsentdate": true, "qsl_sent_date": true, "datesent": true,
 	"qslpaper": true, "qsl_paper": true, "qslemail": true, "qsl_email": true,
+	"datercvd": true, "date_rcvd": true, "datereceived": true,
 	"extra1": true, "extra2": true, "extra3": true, "extra4": true,
 }
 
@@ -373,8 +377,8 @@ func (a *App) ImportLoggingCSV(mapping LoggingImportMapping) (int, error) {
 		}
 	}
 
-	stmt, err := tx.Prepare(`INSERT INTO loggings (call_sign, frequency, city, state, country, power, date_heard, time_heard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qsl_info, qsl_sent, qsl_paper, qsl_email, extra1, extra2, extra3, extra4)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+	stmt, err := tx.Prepare(`INSERT INTO loggings (call_sign, frequency, city, state, country, power, date_heard, time_heard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qsl_info, qsl_sent, qsl_sent_date, qsl_paper, qsl_email, date_rcvd, extra1, extra2, extra3, extra4)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {
 		return 0, fmt.Errorf("could not prepare logging insert: %w", err)
 	}
@@ -410,8 +414,10 @@ func (a *App) ImportLoggingCSV(mapping LoggingImportMapping) (int, error) {
 		notes := buildImportedNotes(row, mapping.Notes)
 		qslInfo := strings.TrimSpace(mappedValue(row, mapping.QSLInfo))
 		qslSent := importedBool(mappedValue(row, mapping.QSLSent))
+		qslSentDate := normalizeImportedDate(mappedValue(row, mapping.QSLSentDate))
 		qslPaper := importedBool(mappedValue(row, mapping.QSLPaper))
 		qslEmail := importedBool(mappedValue(row, mapping.QSLEmail))
+		dateRcvd := normalizeImportedDate(mappedValue(row, mapping.DateRcvd))
 		extra1 := strings.TrimSpace(mappedValue(row, mapping.Extra1))
 		extra2 := strings.TrimSpace(mappedValue(row, mapping.Extra2))
 		extra3 := strings.TrimSpace(mappedValue(row, mapping.Extra3))
@@ -465,7 +471,7 @@ func (a *App) ImportLoggingCSV(mapping LoggingImportMapping) (int, error) {
 		// to UTC for storage, the same way the logging form does.
 		dateHeard, timeHeard := convertImportDateTimeToUTC(localDate, localTime, timeZone)
 
-		if _, err := stmt.Exec(callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslPaper, qslEmail, extra1, extra2, extra3, extra4); err != nil {
+		if _, err := stmt.Exec(callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslSentDate, qslPaper, qslEmail, dateRcvd, extra1, extra2, extra3, extra4); err != nil {
 			return 0, fmt.Errorf("could not import row %d: %w", imported+1, err)
 		}
 		imported++
@@ -802,4 +808,17 @@ func detectCSVDelimiter(path string) rune {
 		return ','
 	}
 	return best
+}
+
+// normalizeImportedDate converts common CSV date spellings for the Date Sent
+// column to ISO YYYY-MM-DD; unrecognised values are kept trimmed.
+func normalizeImportedDate(value string) string {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return ""
+	}
+	if t, err := parseImportDate(value); err == nil {
+		return t.Format("2006-01-02")
+	}
+	return value
 }

@@ -377,13 +377,6 @@ func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOpt
 		return fmt.Errorf("failed to create table: %w", err)
 	}
 
-	// Update database schema to ensure new columns exist
-	if err = a.updateDatabaseSchema(); err != nil {
-		log.Printf("⚠️ Warning: Failed to update database schema: %v", err)
-	} else {
-		log.Printf("✅ Database schema updated successfully")
-	}
-
 	// Log database status
 	if dbExists {
 		fmt.Printf("✅ Database opened successfully: %s\n", dbPath)
@@ -403,56 +396,6 @@ func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOpt
 	// mode at the configured interval and emits the events the windows
 	// listen for (frequencyUpdate, modeUpdate, connectionStatus).
 	go a.pollRadioFrequency()
-
-	return nil
-}
-
-// updateDatabaseSchema updates the database schema to add new columns if they don't exist
-func (a *App) updateDatabaseSchema() error {
-	// List of columns to add if they don't exist
-	columnsToAdd := []struct {
-		name string
-		typ  string
-	}{
-		{"power", "TEXT"},
-		{"qsl_info", "TEXT"},
-		{"qsl_sent", "INTEGER DEFAULT 0"},
-		{"qsl_paper", "INTEGER DEFAULT 0"},
-		{"qsl_email", "INTEGER DEFAULT 0"},
-		{"qsl_attach", "BLOB"},
-		{"audio_attach", "BLOB"},
-		{"extra1", "TEXT"},
-		{"extra2", "TEXT"},
-		{"extra3", "TEXT"},
-		{"extra4", "TEXT"},
-	}
-
-	for _, column := range columnsToAdd {
-		// Check if column exists
-		var exists bool
-		checkQuery := `
-			SELECT EXISTS (
-				SELECT 1 FROM pragma_table_info('loggings') 
-				WHERE name = ?
-			)
-		`
-		err := a.db.QueryRow(checkQuery, column.name).Scan(&exists)
-		if err != nil {
-			return fmt.Errorf("failed to check if column %s exists: %v", column.name, err)
-		}
-
-		// Add column if it doesn't exist
-		if !exists {
-			alterQuery := fmt.Sprintf("ALTER TABLE loggings ADD COLUMN %s %s", column.name, column.typ)
-			_, err = a.db.Exec(alterQuery)
-			if err != nil {
-				return fmt.Errorf("failed to add column %s: %v", column.name, err)
-			}
-			fmt.Printf("✅ Added column '%s' to loggings table\n", column.name)
-		} else {
-			fmt.Printf("✅ Column '%s' already exists\n", column.name)
-		}
-	}
 
 	return nil
 }

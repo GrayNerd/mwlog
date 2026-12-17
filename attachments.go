@@ -43,16 +43,12 @@ func (a *App) takePendingAttachments() (qsl []byte, audio []byte) {
 // otherwise it is held for the next AddLogging call. It reports whether a
 // file was selected.
 func (a *App) PickQSLAttachment(loggingID int) (bool, error) {
-	path, err := application.Get().Dialog.OpenFile().
-		SetTitle("Attach QSL").
-		AddFilter("QSL files", "*.jpg;*.jpeg;*.txt;*.pdf").
-		AddFilter("All files", "*").
-		PromptForSingleSelection()
+	path, err := chooseFile("Attach QSL", []fileDialogFilter{
+		{name: "QSL files", patterns: []string{"*.jpg", "*.jpeg", "*.txt", "*.pdf"}},
+		{name: "All files", patterns: []string{"*"}},
+	})
 	if err != nil {
-		if strings.Contains(strings.ToLower(err.Error()), "cancel") {
-			return false, nil
-		}
-		return false, fmt.Errorf("could not open file dialog: %w", err)
+		return false, err
 	}
 	if path == "" {
 		return false, nil
@@ -85,16 +81,12 @@ func (a *App) PickQSLAttachment(loggingID int) (bool, error) {
 // the file is stored in that logging's audio_attach column; otherwise it is
 // held for the next AddLogging call. It reports whether a file was selected.
 func (a *App) PickAudioAttachment(loggingID int) (bool, error) {
-	path, err := application.Get().Dialog.OpenFile().
-		SetTitle("Load Audio").
-		AddFilter("Audio files", "*.mp3;*.wav;*.ogg;*.m4a;*.aac;*.flac").
-		AddFilter("All files", "*").
-		PromptForSingleSelection()
+	path, err := chooseFile("Load Audio", []fileDialogFilter{
+		{name: "Audio files", patterns: []string{"*.mp3", "*.wav", "*.ogg", "*.m4a", "*.aac", "*.flac"}},
+		{name: "All files", patterns: []string{"*"}},
+	})
 	if err != nil {
-		if strings.Contains(strings.ToLower(err.Error()), "cancel") {
-			return false, nil
-		}
-		return false, fmt.Errorf("could not open file dialog: %w", err)
+		return false, err
 	}
 	if path == "" {
 		return false, nil

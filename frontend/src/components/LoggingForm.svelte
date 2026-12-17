@@ -969,7 +969,7 @@
     height: 1.8rem;
     margin: 0;
     font-size: 0.9rem;
-    font-weight: 300;
+    font-weight: 400;
     color: var(--accent);
     cursor: pointer;
   }
@@ -1003,7 +1003,7 @@
     gap: 6px;
     margin: 0;
     font-size: 0.85rem;
-    font-weight: 300;
+    font-weight: 400;
     color: var(--accent);
     cursor: pointer;
     white-space: nowrap;
@@ -1021,7 +1021,7 @@
   .audio-label {
     margin-left: 8px;
     font-size: 0.9rem;
-    font-weight: 300;
+    font-weight: 400;
     color: var(--accent);
   }
 
@@ -1227,7 +1227,7 @@
 
   label {
     margin-bottom: 4px;
-    font-weight: 300;
+    font-weight: 400;
     color: var(--accent);
     font-size: 0.9rem;
   }
@@ -1269,6 +1269,7 @@
     box-sizing: border-box;
     padding: 7px;
     font-size: 11pt;
+    font-weight: 500;
     color: var(--fg);
     background: var(--bg-header);
     border: 1px solid var(--border);
@@ -1326,6 +1327,7 @@
   .char-count {
     text-align: right;
     font-size: 0.7rem;
+    font-weight: 500;
     color: var(--fg-dim);
     margin-top: 2px;
   }
@@ -1447,7 +1449,7 @@
 
   .location-label {
     color: var(--accent);
-    font-weight: 300;
+    font-weight: 400;
     font-size: 0.7rem;
     white-space: nowrap;
     text-align: left;
@@ -1457,7 +1459,7 @@
 
   .location-value {
     color: var(--fg);
-    font-weight: 400;
+    font-weight: 500;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

@@ -164,9 +164,6 @@
       const frequencyDisplayElement = document.querySelector(
         ".fcc-container .frequency-display"
       );
-      const tableInfoElement = document.querySelector(
-        ".fcc-container .table-info"
-      );
 
       // Log in development mode only
       if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
@@ -177,15 +174,6 @@
         frequencyDisplayElement.textContent = selectedFrequency
           ? selectedFrequency + " kHz"
           : "Select a frequency";
-      }
-
-      if (tableInfoElement) {
-        if (selectedFrequency) {
-          tableInfoElement.textContent = "";
-        } else {
-          tableInfoElement.textContent =
-            "Click a frequency in the left panel to see FCC stations";
-        }
       }
     } catch (error) {
       console.error('Error updating frequency display:', error);
@@ -479,17 +467,6 @@
   .frequency-display {
     color: var(--success);
     font-weight: bold;
-  }
-
-  .table-info {
-    font-size: 0.8rem;
-    color: var(--fg-dim);
-    margin-top: 2px;
-    padding: 0 15px;
-  }
-
-  .table-info:empty {
-    display: none;
   }
 
   .fcc-table {

@@ -121,3 +121,21 @@ html.theme-light button:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+/* In light mode every text label, value and control in the logging form is
+ * black for readability. */
+html.theme-light .form-container,
+html.theme-light .form-container label,
+html.theme-light .form-container span,
+html.theme-light .form-container input,
+html.theme-light .form-container select,
+html.theme-light .form-container textarea,
+html.theme-light .form-container button {
+  color: #000 !important;
+}
+
+/* The state/prov select is only a caret picker; keep its closed text hidden
+ * so it does not show through over the dropdown arrow in light mode. */
+html.theme-light .form-container select.state-dropdown {
+  color: transparent !important;
+}

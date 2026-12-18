@@ -1738,6 +1738,7 @@
     gap: 8px;
     min-width: 0;
     height: 100%;
+    overflow-y: auto;
   }
 
   .close-btn {
@@ -1750,26 +1751,24 @@
     background: transparent;
     border: none;
     border-radius: 6px;
-    height: 100%;
   }
 
   :global(#fcc-table) {
     background: transparent;
     border: none;
     border-radius: 6px;
-    height: 100%;
   }
 
   :global(#fcc-table .tabulator) {
     background: transparent;
     border: none;
-    font-size: 14px;
+    font-size: 0.8rem;
   }
 
   :global(.tabulator) {
     background: transparent;
     border: none;
-    font-size: 14px;
+    font-size: 0.8rem;
   }
 
   :global(.tabulator .tabulator-tableholder) {

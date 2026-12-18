@@ -589,9 +589,11 @@
     overflow: hidden;
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
     border: 2px solid var(--accent);
-    flex: 1 1 auto;
-    min-height: 200px;
-    height: 200px;
+    /* Shares the window's spare height equally with the FCC list. */
+    flex: 1 1 0;
+    min-height: 120px;
+    display: flex;
+    flex-direction: column;
   }
 
   .table-header {
@@ -624,7 +626,9 @@
 
   .logging-table {
     padding: 0;
-    height: 100%;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
   }
 
   .loading {
@@ -651,7 +655,7 @@
   :global(.tabulator) {
     background: transparent;
     border: none;
-    font-size: 14px;
+    font-size: 0.8rem;
   }
 
   :global(.tabulator .tabulator-tableholder) {

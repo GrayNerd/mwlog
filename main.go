@@ -67,14 +67,11 @@ func main() {
 
 	// Create a new window with the necessary options.
 	mainWindow := wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:    "MW Log",
-		Width:    1200,
-		Height:   1000,
-		MinWidth: 1200,
-		// Layout minimum: logging list (200) + logging form with all custom
-		// fields (~365) + FCC list (300) + gaps (16) + app padding (20)
-		// + window header/decorations.
-		MinHeight:        980,
+		Title:            "MW Log",
+		Width:            1200,
+		Height:           1000,
+		MinWidth:         1200,
+		MinHeight:        768,
 		BackgroundColour: application.NewRGB(27, 38, 54),
 		URL:              "/",
 		// Use the application menu in this window. On Linux, the primary-menu

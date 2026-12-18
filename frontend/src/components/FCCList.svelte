@@ -420,8 +420,10 @@
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
     border: 2px solid var(--accent);
     flex: 1 1 0;
-    /* 10 rows (25px each from the global row style) plus the table header. */
-    min-height: 300px;
+    display: flex;
+    flex-direction: column;
+    /* Shares the window's spare height equally with the logging list. */
+    min-height: 120px;
   }
 
   .fcc-container .table-header {
@@ -474,7 +476,9 @@
   }
 
   .fcc-table {
-    height: 100%;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
   }
 
   .loading {
@@ -500,6 +504,6 @@
   :global(#fcc-table .tabulator) {
     background: transparent;
     border: none;
-    font-size: 14px;
+    font-size: 0.8rem;
   }
 </style>

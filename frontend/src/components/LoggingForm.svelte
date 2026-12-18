@@ -9,6 +9,12 @@
   import { distanceUnit, formatDistance, formatBearing } from "../units.js";
   import { canonicalCountry, countriesMatching } from "../countries.js";
   import { timeZone, nowInZone } from "../timezone.js";
+  import {
+    dateFormat,
+    datePlaceholder,
+    formatDate,
+    parseDateInput,
+  } from "../dateformat.js";
 
   let {
     formData = $bindable(),
@@ -267,6 +273,155 @@
     return String(Math.round((end - start) / 86400000));
   }
 
+  // The QSL dates use text fields shown in the Settings date format plus a
+  // small built-in calendar popup. WebKitGTK's native type="date" picker does
+  // not reliably commit the picked day inside this form.
+  let dateText = $state("");
+  let dateEditing = $state(false);
+  let dateSentText = $state("");
+  let dateSentEditing = $state(false);
+  let dateRcvdText = $state("");
+  let dateRcvdEditing = $state(false);
+
+  $effect(() => {
+    if (!dateEditing) {
+      dateText = formData.date ? formatDate(formData.date, $dateFormat) : "";
+    }
+  });
+
+  $effect(() => {
+    if (!dateSentEditing) {
+      dateSentText = formData.qslSentDate
+        ? formatDate(formData.qslSentDate, $dateFormat)
+        : "";
+    }
+  });
+
+  $effect(() => {
+    if (!dateRcvdEditing) {
+      dateRcvdText = formData.dateRcvd
+        ? formatDate(formData.dateRcvd, $dateFormat)
+        : "";
+    }
+  });
+
+  function handleDateFocus() {
+    dateEditing = true;
+  }
+
+  function handleDateInput(event) {
+    const text = event.target.value;
+    dateText = text;
+    formData.date = parseDateInput(text, $dateFormat) || "";
+    updateDateTimeFields();
+  }
+
+  function handleDateBlur() {
+    dateEditing = false;
+    updateDateTimeFields();
+  }
+
+  function handleDateSentFocus() {
+    dateSentEditing = true;
+  }
+
+  function handleDateSentInput(event) {
+    const text = event.target.value;
+    dateSentText = text;
+    formData.qslSentDate = parseDateInput(text, $dateFormat) || "";
+  }
+
+  function handleDateSentBlur() {
+    dateSentEditing = false;
+  }
+
+  function handleDateRcvdFocus() {
+    dateRcvdEditing = true;
+  }
+
+  function handleDateRcvdInput(event) {
+    const text = event.target.value;
+    dateRcvdText = text;
+    formData.dateRcvd = parseDateInput(text, $dateFormat) || "";
+  }
+
+  function handleDateRcvdBlur() {
+    dateRcvdEditing = false;
+  }
+
+  const MONTH_NAMES = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+  ];
+  const WEEKDAY_NAMES = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+
+  let calendarFor = $state(null); // "sent" | "rcvd" | null
+  let calendarYear = $state(new Date().getFullYear());
+  let calendarMonth = $state(new Date().getMonth());
+  let todayISO = $derived(nowInZone($timeZone).date);
+  let calendarLabel = $derived(`${MONTH_NAMES[calendarMonth]} ${calendarYear}`);
+  let calendarDays = $derived.by(() => {
+    const firstWeekday = new Date(calendarYear, calendarMonth, 1).getDay();
+    const totalDays = new Date(calendarYear, calendarMonth + 1, 0).getDate();
+    const cells = [];
+    for (let i = 0; i < firstWeekday; i++) {
+      cells.push({ key: `blank-${i}`, day: null, iso: "" });
+    }
+    for (let day = 1; day <= totalDays; day++) {
+      const month = String(calendarMonth + 1).padStart(2, "0");
+      const d = String(day).padStart(2, "0");
+      cells.push({ key: `day-${day}`, day, iso: `${calendarYear}-${month}-${d}` });
+    }
+    return cells;
+  });
+
+  function calendarValue(kind) {
+    if (kind === "date") return formData.date;
+    if (kind === "sent") return formData.qslSentDate;
+    return formData.dateRcvd;
+  }
+
+  function toggleCalendar(kind) {
+    if (calendarFor === kind) {
+      calendarFor = null;
+      return;
+    }
+    const iso = calendarValue(kind);
+    const base = iso ? new Date(`${iso}T00:00:00`) : new Date();
+    calendarYear = base.getFullYear();
+    calendarMonth = base.getMonth();
+    calendarFor = kind;
+  }
+
+  function stepCalendar(delta) {
+    let month = calendarMonth + delta;
+    let year = calendarYear;
+    if (month < 0) {
+      month = 11;
+      year -= 1;
+    } else if (month > 11) {
+      month = 0;
+      year += 1;
+    }
+    calendarMonth = month;
+    calendarYear = year;
+  }
+
+  function pickCalendarDate(kind, iso) {
+    if (kind === "date") {
+      formData.date = iso;
+      dateEditing = false;
+      updateDateTimeFields();
+    } else if (kind === "sent") {
+      formData.qslSentDate = iso;
+      dateSentEditing = false;
+    } else {
+      formData.dateRcvd = iso;
+      dateRcvdEditing = false;
+    }
+    calendarFor = null;
+  }
+
   let qslDays = $derived(daysBetween(formData.qslSentDate, formData.dateRcvd));
   let hasReportLabels = $derived(
     Boolean(
@@ -398,7 +553,56 @@
   });
 </script>
 
-<div class="form-container" class:country-open={countryOpen}>
+{#snippet calendarPopover(kind)}
+  <div
+    class="date-calendar"
+    role="dialog"
+    aria-label="Choose date"
+    onmousedown={(event) => event.preventDefault()}
+  >
+    <div class="calendar-header">
+      <button
+        type="button"
+        class="calendar-nav"
+        aria-label="Previous month"
+        onclick={() => stepCalendar(-1)}
+      >
+        ‹
+      </button>
+      <span class="calendar-month">{calendarLabel}</span>
+      <button
+        type="button"
+        class="calendar-nav"
+        aria-label="Next month"
+        onclick={() => stepCalendar(1)}
+      >
+        ›
+      </button>
+    </div>
+    <div class="calendar-grid">
+      {#each WEEKDAY_NAMES as weekday}
+        <span class="calendar-weekday">{weekday}</span>
+      {/each}
+      {#each calendarDays as cell (cell.key)}
+        {#if cell.day}
+          <button
+            type="button"
+            class="calendar-day"
+            class:today={cell.iso === todayISO}
+            class:selected={calendarValue(kind) === cell.iso}
+            onclick={() => pickCalendarDate(kind, cell.iso)}
+          >
+            {cell.day}
+          </button>
+        {:else}
+          <span></span>
+        {/if}
+      {/each}
+    </div>
+  </div>
+{/snippet}
+
+<div class="form-container" class:country-open={countryOpen} class:calendar-open={calendarFor !== null}>
   <form onsubmit={handleSubmit}>
     <!-- First Line: All fields except Notes -->
     <div class="form-section">
@@ -484,16 +688,37 @@
             </button>
           </div>
           <label for="date">Date</label>
-          <input
-            id="date"
-            type="date"
-            bind:value={formData.date}
-            oninput={updateDateTimeFields}
-            onchange={updateDateTimeFields}
-            required
-            class:field-valid={formData.date}
-            class:field-empty={!formData.date}
-          />
+          <div class="qsl-date-wrap main-date-wrap">
+            <input
+              id="date"
+              class="qsl-sent-date"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              spellcheck="false"
+              maxlength="10"
+              placeholder={datePlaceholder($dateFormat)}
+              value={dateText}
+              onfocus={handleDateFocus}
+              oninput={handleDateInput}
+              onblur={handleDateBlur}
+              required
+              class:field-valid={formData.date}
+              class:field-empty={!formData.date}
+            />
+            <button
+              type="button"
+              class="calendar-toggle"
+              aria-label="Choose logging date"
+              title="Choose date"
+              onclick={() => toggleCalendar("date")}
+            >
+              ▾
+            </button>
+            {#if calendarFor === "date"}
+              {@render calendarPopover("date")}
+            {/if}
+          </div>
         </div>
 
         <div class="input-group compact time-group">
@@ -795,13 +1020,35 @@
             </label>
             {#if formData.qslSent}
               <div class="qsl-sent-date-group">
-                <input
-                  id="qslSentDate"
-                  class="qsl-sent-date"
-                  aria-label="Date Sent"
-                  type="date"
-                  bind:value={formData.qslSentDate}
-                />
+                <div class="qsl-date-wrap">
+                  <input
+                    id="qslSentDate"
+                    class="qsl-sent-date"
+                    aria-label="Date Sent"
+                    type="text"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    spellcheck="false"
+                    maxlength="10"
+                    placeholder={datePlaceholder($dateFormat)}
+                    value={dateSentText}
+                    onfocus={handleDateSentFocus}
+                    oninput={handleDateSentInput}
+                    onblur={handleDateSentBlur}
+                  />
+                  <button
+                    type="button"
+                    class="calendar-toggle"
+                    aria-label="Choose Date Sent"
+                    title="Choose date"
+                    onclick={() => toggleCalendar("sent")}
+                  >
+                    ▾
+                  </button>
+                  {#if calendarFor === "sent"}
+                    {@render calendarPopover("sent")}
+                  {/if}
+                </div>
               </div>
             {/if}
           </div>
@@ -819,12 +1066,34 @@
           {#if formData.qslPaper || formData.qslEmail}
             <div class="date-rcvd-group">
               <label class="date-rcvd-label" for="dateRcvd">Received</label>
-              <input
-                id="dateRcvd"
-                class="qsl-sent-date"
-                type="date"
-                bind:value={formData.dateRcvd}
-              />
+              <div class="qsl-date-wrap">
+                <input
+                  id="dateRcvd"
+                  class="qsl-sent-date"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  spellcheck="false"
+                  maxlength="10"
+                  placeholder={datePlaceholder($dateFormat)}
+                  value={dateRcvdText}
+                  onfocus={handleDateRcvdFocus}
+                  oninput={handleDateRcvdInput}
+                  onblur={handleDateRcvdBlur}
+                />
+                <button
+                  type="button"
+                  class="calendar-toggle"
+                  aria-label="Choose Received date"
+                  title="Choose date"
+                  onclick={() => toggleCalendar("rcvd")}
+                >
+                  ▾
+                </button>
+                {#if calendarFor === "rcvd"}
+                  {@render calendarPopover("rcvd")}
+                {/if}
+              </div>
             </div>
           {/if}
           {#if formData.dateRcvd && formData.qslSentDate}
@@ -986,8 +1255,9 @@
 
   /* The country list opens below the field, extending past the form's fixed
    * height, so the form has to let it escape instead of clipping it. */
-  .form-container.country-open {
-    z-index: 20;
+  .form-container.country-open,
+  .form-container.calendar-open {
+    z-index: 30;
     overflow: visible;
   }
 
@@ -1065,17 +1335,18 @@
     min-width: 0;
   }
 
-  /* QSL Info stays 85% of the Notes-column span. The two widths below give
-   * the same absolute width whether or not the 220px report box is present
-   * (with-report row width is 230px narrower, hence the adjusted offset). */
+  /* QSL Info matches one extra-field column: the extra fields span the form
+   * width minus 8px right margin with a 20px column gap, so each column is
+   * (100% - 28px) / 2. With the 220px report box present the row is 230px
+   * narrower, hence the adjusted offset. */
   .qsl-info-group {
-    flex: 0 0 calc(85% - 301.75px);
-    width: calc(85% - 301.75px);
+    flex: 0 0 calc(50% - 14px);
+    width: calc(50% - 14px);
   }
 
   .qsl-section.has-report .qsl-info-group {
-    flex-basis: calc(85% - 106.25px);
-    width: calc(85% - 106.25px);
+    flex-basis: calc(50% + 101px);
+    width: calc(50% + 101px);
   }
 
   .qsl-sent-group {
@@ -1133,6 +1404,127 @@
     text-align: center;
   }
 
+  .qsl-date-wrap {
+    position: relative;
+    width: 125px;
+    min-width: 0;
+  }
+
+  .qsl-date-wrap.main-date-wrap {
+    width: 100%;
+  }
+
+  .qsl-date-wrap .qsl-sent-date {
+    width: 100%;
+    padding-right: 20px;
+  }
+
+  .calendar-toggle {
+    position: absolute;
+    right: 1px;
+    top: 1px;
+    bottom: 1px;
+    width: 19px;
+    padding: 0;
+    border: none;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--accent);
+    cursor: pointer;
+    font-size: 0.8rem;
+    line-height: 1;
+  }
+
+  .calendar-toggle:hover:not(:disabled) {
+    background: var(--bg-hover);
+  }
+
+  .date-calendar {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 60;
+    width: 196px;
+    padding: 6px;
+    box-sizing: border-box;
+    background: var(--bg-panel);
+    color: var(--fg);
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+  }
+
+  .calendar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    margin-bottom: 4px;
+  }
+
+  .calendar-month {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--fg);
+  }
+
+  .calendar-nav {
+    width: 22px;
+    height: 20px;
+    padding: 0;
+    border: none;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--fg);
+    font-size: 0.9rem;
+    line-height: 1;
+  }
+
+  .calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+  }
+
+  .calendar-weekday {
+    text-align: center;
+    font-size: 0.65rem;
+    font-weight: 600;
+    color: var(--fg-dim);
+    padding-bottom: 2px;
+  }
+
+  .calendar-day {
+    height: 22px;
+    padding: 0;
+    border: none;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--fg);
+    font-size: 0.72rem;
+    font-weight: 400;
+  }
+
+  .calendar-day:hover:not(:disabled) {
+    background: var(--bg-hover);
+  }
+
+  .calendar-day.today {
+    box-shadow: inset 0 0 0 1px var(--accent);
+    font-weight: 700;
+  }
+
+  .calendar-day.selected.today {
+    box-shadow: inset 0 0 0 1px var(--fg);
+  }
+
+  .calendar-day.selected,
+  .calendar-day.selected:hover:not(:disabled) {
+    background: var(--accent);
+    color: var(--bg);
+    font-weight: 700;
+  }
+
   .qsl-actions-row {
     grid-column: 1;
     grid-row: 2;
@@ -1152,7 +1544,7 @@
     /* Leave 8px of breathing room below the top separator (4px row gap + 4px)
      * and above the button-row separator (10px collapsed margin - 2px), with
      * the box spanning the space between them like the lat/long box. */
-    margin: 4px 0 -2px;
+    margin: 4px 8px -2px 0;
     padding: 8px;
     background: var(--bg-header);
     border: 1px solid var(--accent);
@@ -1238,6 +1630,7 @@
 
   .extra-fields {
     grid-column: 1 / 10;
+    margin-right: 8px;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px 20px;
@@ -1496,12 +1889,6 @@
     background-image: var(--select-arrow);
     background-repeat: no-repeat;
     background-position: right 10px center;
-  }
-
-  /* Native date fields include a calendar picker button; reduce horizontal
-   * padding so the date text and picker fit the compact field width. */
-  input[type="date"] {
-    padding: 0 4px;
   }
 
   /* Remove spinner buttons from number input */

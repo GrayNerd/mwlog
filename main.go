@@ -30,6 +30,7 @@ func init() {
 	application.RegisterEvent[string]("dateFormatChanged")
 	application.RegisterEvent[FrequencySteps]("frequencyStepsChanged")
 	application.RegisterEvent[CustomFields]("customFieldsChanged")
+	application.RegisterEvent[ShackChoices]("shackChoicesChanged")
 }
 
 // main function serves as the application's entry point. It initializes the

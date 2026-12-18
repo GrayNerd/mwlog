@@ -224,6 +224,19 @@
  */
 
 /**
+ * ShackChoices is the payload of the shackChoicesChanged event. It carries
+ * the saved Location/Receiver/Antenna lists and the current selections so the
+ * logging form's comboboxes stay current without a restart.
+ * @typedef {Object} ShackChoices
+ * @property {string[] | null} locations
+ * @property {string[] | null} receivers
+ * @property {string[] | null} antennas
+ * @property {string} location
+ * @property {string} receiver
+ * @property {string} antenna
+ */
+
+/**
  * SunTimes is the sunrise/sunset result returned to the frontend.
  * @typedef {Object} SunTimes
  * @property {string} sunrise

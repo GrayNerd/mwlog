@@ -214,6 +214,45 @@ type CustomFields struct {
 	Report4 string `json:"report4"`
 }
 
+// equalStrings reports whether two string slices hold the same values in the
+// same order.
+func equalStrings(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// equalLocationEntries reports whether two saved location lists are equal.
+func equalLocationEntries(a, b []LocationEntry) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// ShackChoices is the payload of the shackChoicesChanged event. It carries
+// the saved Location/Receiver/Antenna lists and the current selections so the
+// logging form's comboboxes stay current without a restart.
+type ShackChoices struct {
+	Locations []string `json:"locations"`
+	Receivers []string `json:"receivers"`
+	Antennas  []string `json:"antennas"`
+	Location  string   `json:"location"`
+	Receiver  string   `json:"receiver"`
+	Antenna   string   `json:"antenna"`
+}
+
 // legacyConfig is the shape of the settings file MW Log wrote before the
 // hamlib rework. It is only read for migration into Settings.
 type legacyConfig struct {
@@ -642,6 +681,25 @@ func (a *App) SaveSettings(s Settings) error {
 		// Keep the main window's shack coordinates current for distance and
 		// bearing calculations.
 		emitEvent("locationChanged", s.Location)
+	}
+	if previous.Location != s.Location ||
+		previous.Equipment != s.Equipment ||
+		!equalLocationEntries(previous.Locations, s.Locations) ||
+		!equalStrings(previous.Receivers, s.Receivers) ||
+		!equalStrings(previous.Antennas, s.Antennas) {
+		// Refresh the logging form's Location/Receiver/Antenna comboboxes.
+		locationNames := make([]string, 0, len(s.Locations))
+		for _, entry := range s.Locations {
+			locationNames = append(locationNames, entry.Name)
+		}
+		emitEvent("shackChoicesChanged", ShackChoices{
+			Locations: locationNames,
+			Receivers: s.Receivers,
+			Antennas:  s.Antennas,
+			Location:  s.Location.Description,
+			Receiver:  s.Equipment.Receiver,
+			Antenna:   s.Equipment.Antenna,
+		})
 	}
 	if previous.Extra1 != s.Extra1 || previous.Extra2 != s.Extra2 ||
 		previous.Extra3 != s.Extra3 || previous.Extra4 != s.Extra4 ||

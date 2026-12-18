@@ -122,6 +122,25 @@ html.theme-light button:disabled {
   cursor: not-allowed;
 }
 
+/* In the dark themes (Blue Mode, which has no class and uses the :root
+ * palette, and Dark Mode) every button matches the Import window's OK button:
+ * panel background, normal foreground text and a strong border. */
+html:not(.theme-light) button:not([disabled]),
+html:not(.theme-light) button[disabled] {
+  background: var(--bg-panel) !important;
+  color: var(--fg) !important;
+  border: 1px solid var(--border-strong) !important;
+}
+
+html:not(.theme-light) button:hover:not(:disabled) {
+  background: var(--bg-hover) !important;
+}
+
+html:not(.theme-light) button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* In light mode every text label, value and control in the logging form is
  * black for readability. */
 html.theme-light .form-container,

@@ -82,6 +82,13 @@ import * as $models from "./models.js";
  */
 
 /**
+ * ShackChoices is the payload of the shackChoicesChanged event. It carries
+ * the saved Location/Receiver/Antenna lists and the current selections so the
+ * logging form's comboboxes stay current without a restart.
+ * @typedef {$models.ShackChoices} ShackChoices
+ */
+
+/**
  * SunTimes is the sunrise/sunset result returned to the frontend.
  * @typedef {$models.SunTimes} SunTimes
  */

@@ -48,6 +48,7 @@
   let unsubscribeISEDImported = null;
   let unsubscribeLoggingsImported = null;
   let unsubscribeCustomFields = null;
+  let unsubscribeShackChoices = null;
 
   // The shack coordinates come from Settings and are the reference point for
   // distance and bearing when the station coordinates are edited by hand.
@@ -553,6 +554,24 @@
       };
     });
 
+    // The Settings window saved new Location/Receiver/Antenna entries: refresh
+    // the logging form's comboboxes without a restart.
+    unsubscribeShackChoices = Events.On("shackChoicesChanged", (event) => {
+      shackChoices = {
+        locations: event.data?.locations || [],
+        receivers: event.data?.receivers || [],
+        antennas: event.data?.antennas || [],
+        location: event.data?.location || "",
+        receiver: event.data?.receiver || "",
+        antenna: event.data?.antenna || "",
+      };
+      if (!formData.id) {
+        formData.location = shackChoices.location;
+        formData.receiver = shackChoices.receiver;
+        formData.antenna = shackChoices.antenna;
+      }
+    });
+
     unsubscribeLoggingsImported = Events.On("loggingsImported", async () => {
       try {
         if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
@@ -644,6 +663,10 @@
     if (unsubscribeCustomFields) {
       unsubscribeCustomFields();
       unsubscribeCustomFields = null;
+    }
+    if (unsubscribeShackChoices) {
+      unsubscribeShackChoices();
+      unsubscribeShackChoices = null;
     }
   });
 

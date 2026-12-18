@@ -21,6 +21,7 @@ declare module "@wailsio/runtime" {
             "locationChanged": main$0.LocationConfig;
             "modeUpdate": string;
             "radioRestarted": boolean;
+            "shackChoicesChanged": main$0.ShackChoices;
             "themeChanged": string;
             "timeZoneChanged": string;
         }

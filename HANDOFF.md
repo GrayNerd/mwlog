@@ -12,8 +12,9 @@ screen captures) and the source.
 - **Repo:** https://github.com/GrayNerd/mwlog (branch `main`, public)
 - **Remote:** `origin` via HTTPS with the GitHub CLI credential helper.
 - **Latest at handoff:** see `git log -1`.
-- **Tests:** Go tests exist (`go test ./...`); there is no JS test suite. Also
-  verify with `wails3 build` and manual UI checks via `wails3 dev`.
+- **Tests:** Go tests exist (`go test ./...`, also with `-tags production`);
+  there is no JS test suite. Also verify with `wails3 build` and manual UI
+  checks via `wails3 dev`.
 
 ## Recent work (most recent first)
 
@@ -52,7 +53,7 @@ screen captures) and the source.
 | `attachments.go`         | QSL/audio attachment pickers, blob storage/view/play helpers           |
 | `filedialog.go`          | File picker helper (zenity on Linux, Wails dialog fallback)            |
 | `process_alive_*.go`     | Platform-specific process liveness checks                             |
-| `*_test.go`              | Go unit tests (`app_test.go`, `importFCC_test.go`, `importISED_test.go`) |
+| `*_test.go`              | Go unit tests (`app_test.go`, `appdata_test.go`, `importFCC_test.go`, `importISED_test.go`) |
 | `build/docker/Dockerfile.cross` | Zig-based cross-compile image (`wails-cross`) for Windows CGO builds |
 
 ### Frontend (`frontend/src`)
@@ -165,6 +166,17 @@ Notes:
 - The startup schema-migration (`updateDatabaseSchema`) was **removed**; new
   columns in existing databases are managed by hand. New databases get the
   full schema from `CREATE TABLE`.
+- The database file is `mwlog.db` (was `radio_log.db`). Two startup steps in
+  `appdata.go` keep existing data, and both are covered by `appdata_test.go`:
+  - `migrateLogDatabaseName` → `renameLogDatabase` renames the old file **and
+    its `-wal`/`-shm`/`-journal` sidecars** inside the data directory. An
+    existing `mwlog.db` always wins, so it never overwrites newer data.
+  - `migrateLegacyData` → `migrateLegacyDataFrom` copies files left next to the
+    executable into the data directory, mapping `radio_log.db` to `mwlog.db`.
+  Tests drive the path-based helpers with `t.TempDir()` and redirect
+  `XDG_DATA_HOME` (Linux) so they never touch the real data directory; keep
+  new migration logic in a helper that takes a directory, not `os.Executable()`
+  / `appDataPath()`, or it cannot be tested.
 - `report5` was removed from the app code (it may still exist in databases;
   drop it if desired).
 - `AddLogging`/`UpdateLogging` validate non-empty call sign and frequency and
@@ -236,8 +248,10 @@ objects fail to link with undefined `__ubsan_handle_*` symbols). Without
    to `<cache>/mwlog/qsl-<id>.<ext>`.
 7. **CSV import** skips rows without a call sign or frequency.
 8. All Go files are `gofmt`-clean; run `gofmt -w .` after editing.
-9. `bin/`, `frontend/dist/`, `node_modules/` are gitignored. The built binary
-   and `bin/settings.json` are local artifacts, not source.
+9. `bin/`, `frontend/dist/`, `node_modules/`, and the linuxdeploy/AppImage
+   scratch output (`build/linux/appimage/build`, `*.AppImage`, and the copied
+   binary/icon) are gitignored. The built binary and `bin/settings.json` are
+   local artifacts, not source.
 
 ## Possible next steps
 
@@ -270,3 +284,6 @@ objects fail to link with undefined `__ubsan_handle_*` symbols). Without
       Play, and the embedded player works.
 - [ ] Import a CSV via Import → Select CSV → mapping → Import → row count
       dialog, and the log list refreshes.
+- [ ] Upgrade with a `radio_log.db` in the data directory → app starts with the
+      old loggings and `mwlog.db` now exists (the old file is gone). The unit
+      tests cover the rename, so this is a smoke check that startup calls it.

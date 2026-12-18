@@ -48,37 +48,54 @@ func appDataPath(filename string) (string, error) {
 	return p, nil
 }
 
+// dbSidecarSuffixes are the files SQLite keeps beside a database when it is
+// in WAL or rollback-journal mode. They move with the database so the renamed
+// file is not silently reset to an older state.
+var dbSidecarSuffixes = []string{"", "-wal", "-shm", "-journal"}
+
 // migrateLogDatabaseName renames the database's old file name in the per-user
 // data directory to logDatabaseFile, moving SQLite's sidecar files (-wal,
 // -shm, -journal) with it. An existing mwlog.db wins, so this never
 // overwrites newer data.
 func migrateLogDatabaseName() {
-	target, err := appDataPath(logDatabaseFile)
-	if err != nil {
-		log.Printf("Settings: %v", err)
-		return
-	}
-	if _, err := os.Stat(target); err == nil {
-		return // already renamed (or freshly created)
-	}
-
 	source, err := appDataPath(legacyLogDatabaseFile)
 	if err != nil {
 		log.Printf("Settings: %v", err)
 		return
 	}
+	target, err := appDataPath(logDatabaseFile)
+	if err != nil {
+		log.Printf("Settings: %v", err)
+		return
+	}
 
-	for _, suffix := range []string{"", "-wal", "-shm", "-journal"} {
+	if renameLogDatabase(source, target) {
+		log.Printf("Settings: renamed %s to %s", source, target)
+	}
+}
+
+// renameLogDatabase renames source to target, taking the SQLite sidecar files
+// along. It reports whether anything was renamed. An existing target always
+// wins, so a database that has already been renamed (or created) is never
+// overwritten.
+func renameLogDatabase(source, target string) bool {
+	if _, err := os.Stat(target); err == nil {
+		return false // already renamed, or created fresh by this version
+	}
+
+	renamed := false
+	for _, suffix := range dbSidecarSuffixes {
 		from := source + suffix
 		if _, err := os.Stat(from); err != nil {
-			continue
+			continue // no such file (the sidecars usually do not exist)
 		}
 		if err := os.Rename(from, target+suffix); err != nil {
 			log.Printf("Settings: could not rename %s: %v", from, err)
-			return
+			return renamed
 		}
+		renamed = true
 	}
-	log.Printf("Settings: renamed %s to %s", source, target)
+	return renamed
 }
 
 // migrateLegacyData copies data files from the executable's directory (the old
@@ -90,7 +107,14 @@ func migrateLegacyData() {
 	if err != nil {
 		return
 	}
-	exeDir := filepath.Dir(exePath)
+	migrateLegacyDataFrom(filepath.Dir(exePath))
+}
+
+// migrateLegacyDataFrom copies the legacy data files found in exeDir into the
+// per-user data directory, renaming them where the current file name differs.
+// It returns the number of files copied.
+func migrateLegacyDataFrom(exeDir string) int {
+	copied := 0
 
 	for _, entry := range legacyDataFiles {
 		legacy := filepath.Join(exeDir, entry.from)
@@ -100,7 +124,7 @@ func migrateLegacyData() {
 		target, err := appDataPath(entry.to)
 		if err != nil {
 			log.Printf("Settings: %v", err)
-			return
+			return copied
 		}
 		if _, err := os.Stat(target); err == nil {
 			continue // already migrated (or created) earlier
@@ -109,8 +133,11 @@ func migrateLegacyData() {
 			log.Printf("Settings: could not migrate %s: %v", entry.from, err)
 			continue
 		}
+		copied++
 		log.Printf("Settings: migrated %s to %s", entry.from, target)
 	}
+
+	return copied
 }
 
 // copyFile copies src to dst, creating dst's directory when needed.

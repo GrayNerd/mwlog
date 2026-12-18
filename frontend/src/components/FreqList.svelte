@@ -1,28 +1,24 @@
 <script>
   import { onMount, onDestroy } from "svelte";
-  import { createEventDispatcher } from "svelte";
   import { SetFrequency, GetRadioStatus, GetSettings } from "../../bindings/mwlog/app.js";
   import { Events } from "@wailsio/runtime";
   import { TabulatorFull as Tabulator } from "tabulator-tables";
 
   // Props
-  export let selectedFrequency = null;
-
-  // Events
-  const dispatch = createEventDispatcher();
+  let { selectedFrequency = $bindable(null), onFrequencySelected } = $props();
 
   // State variables. The backend owns the polling loop: it reads the rig at
   // the configured interval and emits frequencyUpdate / connectionStatus /
   // modeUpdate events, the way the Frequency Browser app does. This window
   // only listens - there is no JavaScript polling or reconnection backoff
   // here any more.
-  let freqTable;
-  let currentRadioFrequency = 0;
-  let isRigConnected = false;
-  let radioMode = "";
-  let tuneError = "";
+  let freqTable = $state.raw();
+  let currentRadioFrequency = $state(0);
+  let isRigConnected = $state(false);
+  let radioMode = $state("");
+  let tuneError = $state("");
   // connectionEnabled gates whether selecting a row tunes the radio.
-  let connectionEnabled = true;
+  let connectionEnabled = $state(true);
 
   let unsubscribers = [];
 
@@ -85,21 +81,23 @@
     );
   }
 
-  // Reactive status message built from the backend-driven state
-  $: rigStatusMessage = !connectionEnabled
-    ? "Not Connected"
-    : isRigConnected
-      ? `Connected ${currentRadioFrequency ? currentRadioFrequency + " kHz" : ""}${radioMode ? " " + radioMode : ""}`.trim()
-      : tuneError
-        ? `Disconnected - ${tuneError}`
-        : "Disconnected";
+  // Status message built from the backend-driven state
+  let rigStatusMessage = $derived(
+    !connectionEnabled
+      ? "Not Connected"
+      : isRigConnected
+        ? `Connected ${currentRadioFrequency ? currentRadioFrequency + " kHz" : ""}${radioMode ? " " + radioMode : ""}`.trim()
+        : tuneError
+          ? `Disconnected - ${tuneError}`
+          : "Disconnected"
+  );
 
-  // Reactive statement for selectedFrequency changes
-  $: {
+  // Update the selected row when selectedFrequency changes
+  $effect(() => {
     if (freqTable && selectedFrequency) {
       updateFrequencySelection(selectedFrequency);
     }
-  }
+  });
 
   // nearestMW returns the MW channel nearest to the reported (possibly
   // off-channel) rig frequency
@@ -132,7 +130,7 @@
       }
     }
 
-    dispatch("frequencySelected", { frequency: freq });
+    onFrequencySelected?.({ frequency: freq });
   }
 
   function updateFrequencySelection(freq) {
@@ -298,8 +296,8 @@
         {connectionEnabled ? 'enabled' : 'disabled'}"
       role="button"
       tabindex="0"
-      on:click={toggleRigConnection}
-      on:keydown={(e) =>
+      onclick={toggleRigConnection}
+      onkeydown={(e) =>
         (e.key === "Enter" || e.key === " ") && toggleRigConnection()}
       style="cursor: pointer;"
       title={connectionEnabled ? "Click to stop tuning the radio" : "Click to enable tuning the radio"}

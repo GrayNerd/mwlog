@@ -74,6 +74,13 @@ type LoggingImportMapping struct {
 	Extra2      int    `json:"extra2"`
 	Extra3      int    `json:"extra3"`
 	Extra4      int    `json:"extra4"`
+	Report1     int    `json:"report1"`
+	Report2     int    `json:"report2"`
+	Report3     int    `json:"report3"`
+	Report4     int    `json:"report4"`
+	Location    int    `json:"location"`
+	Receiver    int    `json:"receiver"`
+	Antenna     int    `json:"antenna"`
 }
 
 // loggingFieldNames are the CSV header names that identify a logging export.
@@ -92,6 +99,8 @@ var loggingFieldNames = map[string]bool{
 	"qslpaper": true, "qsl_paper": true, "qslemail": true, "qsl_email": true,
 	"datercvd": true, "date_rcvd": true, "datereceived": true,
 	"extra1": true, "extra2": true, "extra3": true, "extra4": true,
+	"report1": true, "report2": true, "report3": true, "report4": true,
+	"location": true, "receiver": true, "antenna": true,
 }
 
 // importedBool converts a mapped CSV value to 0/1 for the checkbox columns.
@@ -377,8 +386,8 @@ func (a *App) ImportLoggingCSV(mapping LoggingImportMapping) (int, error) {
 		}
 	}
 
-	stmt, err := tx.Prepare(`INSERT INTO loggings (call_sign, frequency, city, state, country, power, date_heard, time_heard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qsl_info, qsl_sent, qsl_sent_date, qsl_paper, qsl_email, date_rcvd, extra1, extra2, extra3, extra4)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+	stmt, err := tx.Prepare(`INSERT INTO loggings (call_sign, frequency, city, state, country, power, date_heard, time_heard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qsl_info, qsl_sent, qsl_sent_date, qsl_paper, qsl_email, date_rcvd, extra1, extra2, extra3, extra4, report1, report2, report3, report4, location, receiver, antenna)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {
 		return 0, fmt.Errorf("could not prepare logging insert: %w", err)
 	}
@@ -422,6 +431,13 @@ func (a *App) ImportLoggingCSV(mapping LoggingImportMapping) (int, error) {
 		extra2 := strings.TrimSpace(mappedValue(row, mapping.Extra2))
 		extra3 := strings.TrimSpace(mappedValue(row, mapping.Extra3))
 		extra4 := strings.TrimSpace(mappedValue(row, mapping.Extra4))
+		report1 := importedBool(mappedValue(row, mapping.Report1))
+		report2 := importedBool(mappedValue(row, mapping.Report2))
+		report3 := importedBool(mappedValue(row, mapping.Report3))
+		report4 := importedBool(mappedValue(row, mapping.Report4))
+		location := strings.TrimSpace(mappedValue(row, mapping.Location))
+		receiver := strings.TrimSpace(mappedValue(row, mapping.Receiver))
+		antenna := strings.TrimSpace(mappedValue(row, mapping.Antenna))
 
 		// Determine country from state/province when missing.
 		if country == "" && state != "" {
@@ -471,7 +487,7 @@ func (a *App) ImportLoggingCSV(mapping LoggingImportMapping) (int, error) {
 		// to UTC for storage, the same way the logging form does.
 		dateHeard, timeHeard := convertImportDateTimeToUTC(localDate, localTime, timeZone)
 
-		if _, err := stmt.Exec(callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslSentDate, qslPaper, qslEmail, dateRcvd, extra1, extra2, extra3, extra4); err != nil {
+		if _, err := stmt.Exec(callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslSentDate, qslPaper, qslEmail, dateRcvd, extra1, extra2, extra3, extra4, report1, report2, report3, report4, location, receiver, antenna); err != nil {
 			return 0, fmt.Errorf("could not import row %d: %w", imported+1, err)
 		}
 		imported++

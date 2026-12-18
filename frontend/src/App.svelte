@@ -26,19 +26,19 @@
   import LoggingList from "./components/LoggingList.svelte";
   import LoggingForm from "./components/LoggingForm.svelte";
 
-  let loading = false;
-  let error = null;
+  let loading = $state(false);
+  let error = $state(null);
   let table;
-  let tableInitialized = false;
-  let autoUpdateEnabled = true;
+  let tableInitialized = $state(false);
+  let autoUpdateEnabled = $state(true);
   let savedDateTime = null;
   let updateInterval;
   let fccTable;
-  let fccList = [];
-  let isedList = [];
+  let fccList = $state([]);
+  let isedList = $state([]);
   let fccTableInitialized = false;
-  let selectedFrequency = null;
-  let loggingListRef = null;
+  let selectedFrequency = $state(null);
+  let loggingListRef = $state.raw(null);
   let unsubscribeTheme = null;
   let unsubscribeDistanceUnit = null;
   let unsubscribeTimeZone = null;
@@ -51,10 +51,30 @@
 
   // The shack coordinates come from Settings and are the reference point for
   // distance and bearing when the station coordinates are edited by hand.
-  let homeLocation = { latitude: "", longitude: "" };
-  let customLabels = { extra1: "", extra2: "", extra3: "", extra4: "" };
+  let homeLocation = $state({ latitude: "", longitude: "" });
+  let customLabels = $state({
+    extra1: "",
+    extra2: "",
+    extra3: "",
+    extra4: "",
+    report1: "",
+    report2: "",
+    report3: "",
+    report4: "",
+  });
 
-  let formData = {
+  // Shack details offered in the logging form's Location/Receiver/Antenna
+  // comboboxes, defaulting to the selections saved in Settings.
+  let shackChoices = $state({
+    locations: [],
+    receivers: [],
+    antennas: [],
+    location: "",
+    receiver: "",
+    antenna: "",
+  });
+
+  let formData = $state({
     id: null,
     callSign: "",
     frequency: "",
@@ -85,15 +105,22 @@
     extra4: "",
     hasQslAttach: false,
     hasAudioAttach: false,
-  };
+    report1: false,
+    report2: false,
+    report3: false,
+    report4: false,
+    location: "",
+    receiver: "",
+    antenna: "",
+  });
 
-  let stateValid = true;
-  let sunriseTime = "N/A";
-  let sunsetTime = "N/A";
-  let selectedStationData = null;
+  let stateValid = $state(true);
+  let sunriseTime = $state("N/A");
+  let sunsetTime = $state("N/A");
+  let selectedStationData = $state(null);
 
   // Computed property for time validation (moved to LoggingForm)
-  $: isTimeValid = (() => {
+  let isTimeValid = $derived.by(() => {
     if (!formData.time) return false;
     if (!/^\d{4}$/.test(formData.time)) return false;
 
@@ -108,10 +135,10 @@
       minutes >= 0 &&
       minutes <= 59
     );
-  })();
+  });
 
   // Update the table when filteredLoggings changes
-  $: {
+  $effect(() => {
     if (formData.callSign && formData.callSign.trim() !== "") {
       if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
         GetAllLoggings().then((allLoggings) => {
@@ -143,15 +170,7 @@
         });
       }
     }
-  }
-
-  // Debug reactive statement to track selectedFrequency changes
-  $: console.log(
-    "🔍 app.svelte: selectedFrequency changed to:",
-    selectedFrequency,
-    "stack:",
-    new Error().stack
-  );
+  });
 
   function updateFrequencyDisplay() {
     console.log(
@@ -319,6 +338,13 @@
       extra4: "",
       hasQslAttach: false,
       hasAudioAttach: false,
+      report1: false,
+      report2: false,
+      report3: false,
+      report4: false,
+      location: shackChoices.location,
+      receiver: shackChoices.receiver,
+      antenna: shackChoices.antenna,
     };
 
     stateValid = true;
@@ -404,6 +430,13 @@
       extra4: "",
       hasQslAttach: false,
       hasAudioAttach: false,
+      report1: false,
+      report2: false,
+      report3: false,
+      report4: false,
+      location: shackChoices.location,
+      receiver: shackChoices.receiver,
+      antenna: shackChoices.antenna,
     };
 
     stateValid = true;
@@ -513,6 +546,10 @@
         extra2: event.data?.extra2 || "",
         extra3: event.data?.extra3 || "",
         extra4: event.data?.extra4 || "",
+        report1: event.data?.report1 || "",
+        report2: event.data?.report2 || "",
+        report3: event.data?.report3 || "",
+        report4: event.data?.report4 || "",
       };
     });
 
@@ -845,6 +882,13 @@
         extra2: String(formData.extra2 || "").trim(),
         extra3: String(formData.extra3 || "").trim(),
         extra4: String(formData.extra4 || "").trim(),
+        report1: formData.report1 ? 1 : 0,
+        report2: formData.report2 ? 1 : 0,
+        report3: formData.report3 ? 1 : 0,
+        report4: formData.report4 ? 1 : 0,
+        location: String(formData.location || "").trim(),
+        receiver: String(formData.receiver || "").trim(),
+        antenna: String(formData.antenna || "").trim(),
       };
 
       console.log("Submitting data:", submissionData);
@@ -877,7 +921,14 @@
           submissionData.extra1,
           submissionData.extra2,
           submissionData.extra3,
-          submissionData.extra4
+          submissionData.extra4,
+          submissionData.report1,
+          submissionData.report2,
+          submissionData.report3,
+          submissionData.report4,
+          submissionData.location,
+          submissionData.receiver,
+          submissionData.antenna
         );
       } else {
         result = await AddLogging(
@@ -905,7 +956,14 @@
           submissionData.extra1,
           submissionData.extra2,
           submissionData.extra3,
-          submissionData.extra4
+          submissionData.extra4,
+          submissionData.report1,
+          submissionData.report2,
+          submissionData.report3,
+          submissionData.report4,
+          submissionData.location,
+          submissionData.receiver,
+          submissionData.antenna
         );
       }
 
@@ -965,6 +1023,10 @@
     formData.extra4 = "";
     formData.hasQslAttach = false;
     formData.hasAudioAttach = false;
+    formData.report1 = false;
+    formData.report2 = false;
+    formData.report3 = false;
+    formData.report4 = false;
     stateValid = true;
     error = null;
     selectedFrequency = null;
@@ -1031,6 +1093,13 @@
     formData.extra4 = data.extra4 || "";
     formData.hasQslAttach = Boolean(data.hasQslAttach);
     formData.hasAudioAttach = Boolean(data.hasAudioAttach);
+    formData.report1 = Number(data.report1) === 1;
+    formData.report2 = Number(data.report2) === 1;
+    formData.report3 = Number(data.report3) === 1;
+    formData.report4 = Number(data.report4) === 1;
+    formData.location = data.location || shackChoices.location;
+    formData.receiver = data.receiver || shackChoices.receiver;
+    formData.antenna = data.antenna || shackChoices.antenna;
     ClearPendingAttachments().catch(() => {});
     stateValid = validateState();
 
@@ -1265,7 +1334,25 @@
         extra2: settings?.extra2 || "",
         extra3: settings?.extra3 || "",
         extra4: settings?.extra4 || "",
+        report1: settings?.report1 || "",
+        report2: settings?.report2 || "",
+        report3: settings?.report3 || "",
+        report4: settings?.report4 || "",
       };
+      shackChoices = {
+        locations: (settings?.locations || []).map((entry) => entry.name),
+        receivers: settings?.receivers || [],
+        antennas: settings?.antennas || [],
+        location: settings?.location?.description || "",
+        receiver: settings?.equipment?.receiver || "",
+        antenna: settings?.equipment?.antenna || "",
+      };
+      // Fill the combobox defaults without clobbering a logging being edited.
+      if (!formData.id) {
+        if (!formData.location) formData.location = shackChoices.location;
+        if (!formData.receiver) formData.receiver = shackChoices.receiver;
+        if (!formData.antenna) formData.antenna = shackChoices.antenna;
+      }
     } catch (err) {
       console.error("Could not load the shack location:", err);
     }
@@ -1319,15 +1406,17 @@
   // editing unrelated fields (including Power) does not recalculate them.
   let lastSunDate = null;
   let lastSunZone = null;
-  $: if (
-    formData.date &&
-    $timeZone &&
-    (formData.date !== lastSunDate || $timeZone !== lastSunZone)
-  ) {
-    lastSunDate = formData.date;
-    lastSunZone = $timeZone;
-    updateSunTimes();
-  }
+  $effect(() => {
+    if (
+      formData.date &&
+      $timeZone &&
+      (formData.date !== lastSunDate || $timeZone !== lastSunZone)
+    ) {
+      lastSunDate = formData.date;
+      lastSunZone = $timeZone;
+      updateSunTimes();
+    }
+  });
 
   // stationDataCallSign returns the callsign a set of station details belongs
   // to. FCC list entries call it "station"; saved loggings call it "callSign".
@@ -1528,7 +1617,7 @@
   {#if error}
     <button
       class="error-message"
-      on:click={clearError}
+      onclick={clearError}
       aria-label="Dismiss error message"
     >
       {error}
@@ -1538,10 +1627,10 @@
 
   <div class="main-container">
     <FreqList
-      {selectedFrequency}
-      on:frequencySelected={(e) => {
-        selectedFrequency = e.detail.frequency;
-        formData.frequency = e.detail.frequency.toString();
+      bind:selectedFrequency
+      onFrequencySelected={({ frequency }) => {
+        selectedFrequency = frequency;
+        formData.frequency = frequency.toString();
         formData.id = updateFrequencyDisplay();
         clearCallsignData();
       }}
@@ -1552,29 +1641,24 @@
       <LoggingList
         {formData}
         {selectedFrequency}
-       
         bind:this={loggingListRef}
-        on:tableInitialized={(e) => {
-          tableInitialized = e.detail.tableInitialized;
+        onTableInitialized={({ tableInitialized: value }) => {
+          tableInitialized = value;
         }}
-        on:tableRef={(e) => {
-          table = e.detail.tableRef;
+        onTableRef={({ tableRef }) => {
+          table = tableRef;
         }}
-        on:editLogging={(e) => handleEdit(e.detail)}
-        on:deleteLogging={(e) => handleDelete(e.detail.id)}
+        onEditLogging={handleEdit}
+        onDeleteLogging={handleDelete}
       />
 
       <!-- Use the LoggingForm component -->
       <LoggingForm
         bind:formData
         {customLabels}
-        bind:stateValid
-        bind:autoUpdateEnabled
-        bind:loading
-        bind:selectedFrequency
-        bind:selectedStationData
-        bind:sunriseTime
-        bind:sunsetTime
+        {stateValid}
+        {autoUpdateEnabled}
+        {loading}
         {toggleAutoUpdate}
         {handleStateInput}
         {handleStateKeydown}
@@ -1588,9 +1672,10 @@
         {resetForm}
         {handleClearForm}
         {handleSubmit}
-        {loadCurrentDateTime}
         {updateDateTimeFields}
-        {clearCallsignData}
+        locationOptions={shackChoices.locations}
+        receiverOptions={shackChoices.receivers}
+        antennaOptions={shackChoices.antennas}
       />
 
       <!-- FCC LIST CONTAINER - Below the form -->
@@ -1598,7 +1683,7 @@
         {selectedFrequency}
         {fccList}
         {isedList}
-        on:logStation={(e) => handleLogStation(e.detail)}
+        onLogStation={handleLogStation}
       />
     </div>
   </div>

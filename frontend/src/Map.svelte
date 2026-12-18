@@ -13,13 +13,13 @@
   import { Fill, Stroke, Style, Circle as CircleStyle } from "ol/style.js";
   import { transform, fromLonLat } from "ol/proj.js";
 
-  let loggings = [];
+  let loggings = $state([]);
 
-  let map = null;
-  let countriesLayer = null;
-  let statesLayer = null;
-  let stationsLayer = null;
-  let stationTooltip = null;
+  let map = $state.raw(null);
+  let countriesLayer = $state.raw(null);
+  let statesLayer = $state.raw(null);
+  let stationsLayer = $state.raw(null);
+  let stationTooltip = $state(null);
 
   const CENTER = transform([-100, 40], "EPSG:4326", "EPSG:3857");
 
@@ -303,15 +303,17 @@
     return UNLOGGED_STYLE;
   }
 
-  let logged = buildLogged(loggings);
+  let logged = $state.raw(buildLogged([]));
 
-  $: if (loggings && countriesLayer && statesLayer) {
-    logged = buildLogged(loggings);
-    countriesLayer.setStyle((f) => styleFunction(f, logged));
-    statesLayer.setStyle((f) => styleFunction(f, logged));
-    countriesLayer.getSource().changed();
-    statesLayer.getSource().changed();
-  }
+  $effect(() => {
+    if (loggings && countriesLayer && statesLayer) {
+      logged = buildLogged(loggings);
+      countriesLayer.setStyle((f) => styleFunction(f, logged));
+      statesLayer.setStyle((f) => styleFunction(f, logged));
+      countriesLayer.getSource().changed();
+      statesLayer.getSource().changed();
+    }
+  });
 
   // Interval ID for refreshing loggings
  let refreshInterval = null;
@@ -470,7 +472,7 @@
   }
 </script>
 
-<svelte:window on:resize={resize} />
+<svelte:window onresize={resize} />
 
 <div id="map" class="map"></div>
 

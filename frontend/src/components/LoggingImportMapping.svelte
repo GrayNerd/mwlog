@@ -34,11 +34,18 @@
     { key: "extra2", label: "Extra 2" },
     { key: "extra3", label: "Extra 3" },
     { key: "extra4", label: "Extra 4" },
+    { key: "report1", label: "Report 1" },
+    { key: "report2", label: "Report 2" },
+    { key: "report3", label: "Report 3" },
+    { key: "report4", label: "Report 4" },
+    { key: "location", label: "Location" },
+    { key: "receiver", label: "Receiver" },
+    { key: "antenna", label: "Antenna" },
   ];
 
-  let selection = null;
-  let headers = [];
-  let mapping = {
+  let selection = $state(null);
+  let headers = $state([]);
+  let mapping = $state({
     date: "-1",
     time: "-1",
     frequency: "-1",
@@ -63,17 +70,24 @@
     extra2: "-1",
     extra3: "-1",
     extra4: "-1",
+    report1: "-1",
+    report2: "-1",
+    report3: "-1",
+    report4: "-1",
+    location: "-1",
+    receiver: "-1",
+    antenna: "-1",
     notes: ["-1", "-1", "-1", "-1"],
-  };
-  let importing = false;
-  let resultMessage = "";
-  let resultError = false;
-  let showResultDialog = false;
+  });
+  let importing = $state(false);
+  let resultMessage = $state("");
+  let resultError = $state(false);
+  let showResultDialog = $state(false);
   let unsubscribeTheme = null;
   let unsubscribeSelection = null;
-  let delimiter = ",";
-  let loadingSelection = false;
-  let importMode = "append";
+  let delimiter = $state(",");
+  let loadingSelection = $state(false);
+  let importMode = $state("append");
 
   function normalize(name) {
     return String(name || "")
@@ -121,12 +135,19 @@
     mapping.extra2 = find("extra2", "extra_2");
     mapping.extra3 = find("extra3", "extra_3");
     mapping.extra4 = find("extra4", "extra_4");
+    mapping.report1 = find("report1", "report_1");
+    mapping.report2 = find("report2", "report_2");
+    mapping.report3 = find("report3", "report_3");
+    mapping.report4 = find("report4", "report_4");
+    mapping.location = find("location");
+    mapping.receiver = find("receiver");
+    mapping.antenna = find("antenna");
 
     const noteIdx = find("notes", "note");
     mapping.notes = [noteIdx, "-1", "-1", "-1"];
   }
 
-  let loadError = "";
+  let loadError = $state("");
 
   async function loadSelection() {
     try {
@@ -207,6 +228,13 @@
         extra2: Number(mapping.extra2),
         extra3: Number(mapping.extra3),
         extra4: Number(mapping.extra4),
+        report1: Number(mapping.report1),
+        report2: Number(mapping.report2),
+        report3: Number(mapping.report3),
+        report4: Number(mapping.report4),
+        location: Number(mapping.location),
+        receiver: Number(mapping.receiver),
+        antenna: Number(mapping.antenna),
         notes: mapping.notes.map((v) => Number(v)),
       });
       resultError = false;
@@ -259,7 +287,7 @@
   });
 </script>
 
-<svelte:window on:keydown={handleKeydown} />
+<svelte:window onkeydown={handleKeydown} />
 
 <div class="mapping-window">
   <div class="delimiter-row">
@@ -272,7 +300,7 @@
       maxlength="3"
       spellcheck="false"
     />
-    <button type="button" class="reload-button" on:click={reloadSelection} disabled={loadingSelection || !selection}>
+    <button type="button" class="reload-button" onclick={reloadSelection} disabled={loadingSelection || !selection}>
       {loadingSelection ? "Loading…" : "Reload"}
     </button>
     <span class="delimiter-hint">Use <code>,</code> <code>;</code> <code>tab</code> or <code>|</code></span>
@@ -332,8 +360,8 @@
   </div>
 
   <div class="footer">
-    <button type="button" class="secondary-button" on:click={closeWindow} disabled={importing}>Close</button>
-    <button type="button" class="import-button" on:click={doImport} disabled={importing || !selection}>
+    <button type="button" class="secondary-button" onclick={closeWindow} disabled={importing}>Close</button>
+    <button type="button" class="import-button" onclick={doImport} disabled={importing || !selection}>
       {importing ? "Importing…" : "Import"}
     </button>
   </div>
@@ -344,7 +372,7 @@
     <div class="dialog" role="dialog" aria-modal="true" aria-label="Import result">
       <p class="dialog-message {resultError ? 'error' : ''}">{resultMessage}</p>
       <div class="dialog-buttons">
-        <button type="button" class="ok-button" on:click={closeResultDialog}>OK</button>
+        <button type="button" class="ok-button" onclick={closeResultDialog}>OK</button>
       </div>
     </div>
   </div>

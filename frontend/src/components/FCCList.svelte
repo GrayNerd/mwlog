@@ -1,6 +1,5 @@
 <script>
   import { onMount, onDestroy } from "svelte";
-  import { createEventDispatcher } from "svelte";
 
   import { TabulatorFull as Tabulator } from "tabulator-tables";
   import {
@@ -9,18 +8,21 @@
   } from "../../bindings/mwlog/app.js";
   import { distanceUnit, formatDistance, formatCoordinate } from "../units.js";
 
-  export let selectedFrequency = null;
-  export let fccList = [];
-  export let isedList = [];
+  let {
+    selectedFrequency = null,
+    fccList = [],
+    isedList = [],
+    onLogStation,
+  } = $props();
 
   let fccTable;
-  let fccTableInitialized = false;
+  let fccTableInitialized = $state(false);
   let selectedStationData = null;
   let frequencyUpdateTimeout = null;
 
   // The table can show the FCC list, the ISED list, or a hybrid that uses the
   // ISED data for Canadian stations and FCC data for everything else.
-  let dataSource = "fcc";
+  let dataSource = $state("fcc");
 
   function isCanadian(station) {
     return String(station?.country ?? "").trim().toLowerCase() === "canada";
@@ -39,51 +41,57 @@
     return fccList;
   }
   
-  // Reactive statement to handle selectedFrequency changes
-  $: if (selectedFrequency !== null && fccTableInitialized) {
+  // React when selectedFrequency changes (debounced).
+  $effect(() => {
+    if (selectedFrequency !== null && fccTableInitialized) {
       console.log(`🔍 FCCList.svelte: selectedFrequency changed to: ${selectedFrequency} kHz`);
-  
-    if (frequencyUpdateTimeout) {
-      clearTimeout(frequencyUpdateTimeout);
+      if (frequencyUpdateTimeout) {
+        clearTimeout(frequencyUpdateTimeout);
+      }
+      frequencyUpdateTimeout = setTimeout(() => {
+        updateFCCListForFrequency(selectedFrequency);
+      }, 100);
     }
-    
-    frequencyUpdateTimeout = setTimeout(() => {
-      updateFCCListForFrequency(selectedFrequency);
-    }, 100); // 100ms debounce delay
-  }
+  });
 
   // Re-render distance and coordinate cells when the display unit changes.
-  $: if (fccTableInitialized && fccTable && $distanceUnit) {
-    fccTable.redraw();
-  }
+  $effect(() => {
+    if (fccTableInitialized && fccTable && $distanceUnit) {
+      fccTable.redraw();
+    }
+  });
 
   // The lists arrive from the parent. Refresh the visible rows when the data
   // source or either list changes after the table is built.
   let lastFccList = null;
   let lastIsedList = null;
   let lastSource = null;
-  $: if (
-    fccTableInitialized &&
-    (fccList !== lastFccList ||
-      isedList !== lastIsedList ||
-      dataSource !== lastSource)
-  ) {
-    lastFccList = fccList;
-    lastIsedList = isedList;
-    lastSource = dataSource;
-    if (selectedFrequency !== null) {
-      updateFCCListForFrequency(selectedFrequency);
+  $effect(() => {
+    if (
+      fccTableInitialized &&
+      (fccList !== lastFccList ||
+        isedList !== lastIsedList ||
+        dataSource !== lastSource)
+    ) {
+      lastFccList = fccList;
+      lastIsedList = isedList;
+      lastSource = dataSource;
+      if (selectedFrequency !== null) {
+        updateFCCListForFrequency(selectedFrequency);
+      }
     }
-  }
+  });
 
   // Remember the chosen list so the table reopens with it next time.
   let savedSource = null;
-  $: if (fccTableInitialized && dataSource !== savedSource) {
-    savedSource = dataSource;
-    SetFCCListSource(dataSource).catch((err) => {
-      console.warn("Could not save the station list selection:", err);
-    });
-  }
+  $effect(() => {
+    if (fccTableInitialized && dataSource !== savedSource) {
+      savedSource = dataSource;
+      SetFCCListSource(dataSource).catch((err) => {
+        console.warn("Could not save the station list selection:", err);
+      });
+    }
+  });
 
   // update FCC list for a given frequency
   export function updateFCCListForFrequency(frequency) {
@@ -333,14 +341,10 @@
     }
   }
 
-  const dispatch = createEventDispatcher();
-  
   function handleLogStation(stationData) {
     console.log("Logging station:", stationData);
     selectedStationData = stationData;
-    
-    // Dispatch event to parent component
-    dispatch("logStation", stationData);
+    onLogStation?.(stationData);
   }
 
   onMount(async () => {

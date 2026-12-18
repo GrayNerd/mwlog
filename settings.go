@@ -190,6 +190,13 @@ type Settings struct {
 	Extra2 string `json:"extra2"`
 	Extra3 string `json:"extra3"`
 	Extra4 string `json:"extra4"`
+
+	// Labels for the five report checkboxes on the logging form. An empty
+	// label hides that checkbox.
+	Report1 string `json:"report1"`
+	Report2 string `json:"report2"`
+	Report3 string `json:"report3"`
+	Report4 string `json:"report4"`
 }
 
 // CustomFields is the payload of the customFieldsChanged event.
@@ -198,6 +205,13 @@ type CustomFields struct {
 	Extra2 string `json:"extra2"`
 	Extra3 string `json:"extra3"`
 	Extra4 string `json:"extra4"`
+
+	// Labels for the five report checkboxes on the logging form. An empty
+	// label hides that checkbox.
+	Report1 string `json:"report1"`
+	Report2 string `json:"report2"`
+	Report3 string `json:"report3"`
+	Report4 string `json:"report4"`
 }
 
 // legacyConfig is the shape of the settings file MW Log wrote before the
@@ -630,12 +644,18 @@ func (a *App) SaveSettings(s Settings) error {
 		emitEvent("locationChanged", s.Location)
 	}
 	if previous.Extra1 != s.Extra1 || previous.Extra2 != s.Extra2 ||
-		previous.Extra3 != s.Extra3 || previous.Extra4 != s.Extra4 {
+		previous.Extra3 != s.Extra3 || previous.Extra4 != s.Extra4 ||
+		previous.Report1 != s.Report1 || previous.Report2 != s.Report2 ||
+		previous.Report3 != s.Report3 || previous.Report4 != s.Report4 {
 		emitEvent("customFieldsChanged", CustomFields{
-			Extra1: s.Extra1,
-			Extra2: s.Extra2,
-			Extra3: s.Extra3,
-			Extra4: s.Extra4,
+			Extra1:  s.Extra1,
+			Extra2:  s.Extra2,
+			Extra3:  s.Extra3,
+			Extra4:  s.Extra4,
+			Report1: s.Report1,
+			Report2: s.Report2,
+			Report3: s.Report3,
+			Report4: s.Report4,
 		})
 	}
 

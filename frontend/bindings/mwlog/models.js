@@ -9,6 +9,10 @@
  * @property {string} extra2
  * @property {string} extra3
  * @property {string} extra4
+ * @property {string} report1 - Labels for the five report checkboxes on the logging form. An empty label hides that checkbox.
+ * @property {string} report2
+ * @property {string} report3
+ * @property {string} report4
  */
 
 /**
@@ -98,6 +102,13 @@
  * @property {string} extra2
  * @property {string} extra3
  * @property {string} extra4
+ * @property {number} report1
+ * @property {number} report2
+ * @property {number} report3
+ * @property {number} report4
+ * @property {string} location
+ * @property {string} receiver
+ * @property {string} antenna
  * @property {boolean} hasQslAttach
  * @property {boolean} hasAudioAttach
  */
@@ -133,6 +144,13 @@
  * @property {number} extra2
  * @property {number} extra3
  * @property {number} extra4
+ * @property {number} report1
+ * @property {number} report2
+ * @property {number} report3
+ * @property {number} report4
+ * @property {number} location
+ * @property {number} receiver
+ * @property {number} antenna
  */
 
 /**
@@ -199,6 +217,10 @@
  * @property {string} extra2
  * @property {string} extra3
  * @property {string} extra4
+ * @property {string} report1 - Labels for the five report checkboxes on the logging form. An empty label hides that checkbox.
+ * @property {string} report2
+ * @property {string} report3
+ * @property {string} report4
  */
 
 /**

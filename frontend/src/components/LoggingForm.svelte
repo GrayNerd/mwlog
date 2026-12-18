@@ -10,32 +10,39 @@
   import { canonicalCountry, countriesMatching } from "../countries.js";
   import { timeZone, nowInZone } from "../timezone.js";
 
-  export let formData;
-  export let customLabels = { extra1: "", extra2: "", extra3: "", extra4: "" };
-  export let stateValid = true;
-  export let autoUpdateEnabled = true;
-  export let loading = false;
-  // export let selectedFrequency = null;
-  // export let selectedStationData = null;
-  // export let sunriseTime = "N/A";
-  // export let sunsetTime = "N/A";
-
-  export let toggleAutoUpdate;
-  export let handleStateInput;
-  export let handleStateKeydown;
-  export let handleStateSelect;
-  export let handleCallsignInput;
-  export let handleCityBlur;
-  export let handleCountryInput;
-  export let handleFrequencyInput;
-  export let handleCoordinateInput;
-  export let handleCoordinateBlur;
-  export let resetForm;
-  export let handleClearForm;
-  export let handleSubmit;
-  // export let loadCurrentDateTime;
-  export let updateDateTimeFields;
-  // export let clearCallsignData;
+  let {
+    formData = $bindable(),
+    customLabels = {
+      extra1: "",
+      extra2: "",
+      extra3: "",
+      extra4: "",
+      report1: "",
+      report2: "",
+      report3: "",
+      report4: "",
+    },
+    stateValid = true,
+    autoUpdateEnabled = true,
+    loading = false,
+    toggleAutoUpdate,
+    handleStateInput,
+    handleStateKeydown,
+    handleStateSelect,
+    handleCallsignInput,
+    handleCityBlur,
+    handleCountryInput,
+    handleFrequencyInput,
+    handleCoordinateInput,
+    handleCoordinateBlur,
+    resetForm,
+    handleClearForm,
+    handleSubmit,
+    updateDateTimeFields,
+    locationOptions = [],
+    receiverOptions = [],
+    antennaOptions = [],
+  } = $props();
 
   // Country mapping for states/provinces
   const stateToCountry = {
@@ -112,27 +119,27 @@
   // countries.js. Typed text only filters the list; the value saved with the
   // logging is always a name from that list (aliases such as "United States"
   // are mapped to their reference-list spelling).
-  let countryText = "";
-  let countryMatches = [];
-  let countryOpen = false;
-  let countryFocused = false;
-  let countryInvalid = false;
-  let countryActive = -1;
+  let countryText = $state("");
+  let countryOpen = $state(false);
+  let countryFocused = $state(false);
+  let countryInvalid = $state(false);
+  let countryActive = $state(-1);
   let lastValidCountry = "";
-
-  $: countryMatches = countriesMatching(countryText);
+  let countryMatches = $derived(countriesMatching(countryText));
 
   // Keep the field in sync when another part of the form fills in the country
   // (an FCC lookup or the state/province picker).
-  $: if (!countryFocused && formData.country !== countryText) {
-    const canonical = canonicalCountry(formData.country);
-    countryText = canonical || formData.country || "";
-    lastValidCountry = canonical || "";
-    countryInvalid = !canonical && String(formData.country ?? "").trim() !== "";
-    if (canonical && formData.country !== canonical) {
-      formData.country = canonical;
+  $effect(() => {
+    if (!countryFocused && formData.country !== countryText) {
+      const canonical = canonicalCountry(formData.country);
+      countryText = canonical || formData.country || "";
+      lastValidCountry = canonical || "";
+      countryInvalid = !canonical && String(formData.country ?? "").trim() !== "";
+      if (canonical && formData.country !== canonical) {
+        formData.country = canonical;
+      }
     }
-  }
+  });
 
   function handleCountryFocus() {
     countryFocused = true;
@@ -258,10 +265,18 @@
     return String(Math.round((end - start) / 86400000));
   }
 
-  $: qslDays = daysBetween(formData.qslSentDate, formData.dateRcvd);
+  let qslDays = $derived(daysBetween(formData.qslSentDate, formData.dateRcvd));
+  let hasReportLabels = $derived(
+    Boolean(
+      customLabels?.report1 ||
+        customLabels?.report2 ||
+        customLabels?.report3 ||
+        customLabels?.report4
+    )
+  );
 
   // Computed property for time validation
-  $: isTimeValid = (() => {
+  let isTimeValid = $derived.by(() => {
     if (!formData.time) return false;
     if (!/^\d{4}$/.test(formData.time)) return false;
 
@@ -276,7 +291,7 @@
       minutes >= 0 &&
       minutes <= 59
     );
-  })();
+  });
 
   function validateFrequency() {
     if (!formData.frequency) return false;
@@ -317,14 +332,16 @@
     return /** @type {HTMLInputElement} */ (event.target).value;
   }
 
-  let audioElement = null;
-  let audioUrl = "";
-  let showAudioPlayer = false;
+  let audioElement = $state();
+  let audioUrl = $state("");
+  let showAudioPlayer = $state(false);
 
-  $: if (!formData.hasAudioAttach && (audioUrl || showAudioPlayer)) {
-    audioUrl = "";
-    showAudioPlayer = false;
-  }
+  $effect(() => {
+    if (!formData.hasAudioAttach && (audioUrl || showAudioPlayer)) {
+      audioUrl = "";
+      showAudioPlayer = false;
+    }
+  });
 
   async function handleQSLAttachmentClick() {
     try {
@@ -380,7 +397,7 @@
 </script>
 
 <div class="form-container" class:country-open={countryOpen}>
-  <form on:submit|preventDefault={handleSubmit}>
+  <form onsubmit={handleSubmit}>
     <!-- First Line: All fields except Notes -->
     <div class="form-section">
       <div class="form-row compact-line">
@@ -391,7 +408,7 @@
               class="clock-button {autoUpdateEnabled
                 ? 'clock-enabled'
                 : 'clock-disabled'}"
-              on:click={toggleAutoUpdate}
+              onclick={toggleAutoUpdate}
               title={autoUpdateEnabled
                 ? "Auto-update enabled - Click to disable"
                 : "Auto-update disabled - Click to enable"}
@@ -469,8 +486,8 @@
             id="date"
             type="date"
             bind:value={formData.date}
-            on:input={updateDateTimeFields}
-            on:change={updateDateTimeFields}
+            oninput={updateDateTimeFields}
+            onchange={updateDateTimeFields}
             required
             class:field-valid={formData.date}
             class:field-empty={!formData.date}
@@ -483,7 +500,7 @@
             id="time"
             type="text"
             bind:value={formData.time}
-            on:input={updateDateTimeFields}
+            oninput={updateDateTimeFields}
             required
             pattern="([01][0-9]|2[0-3])[0-5][0-9]"
             maxlength="4"
@@ -497,10 +514,10 @@
         <div class="input-group compact freq-group">
           <label for="frequency">Freq</label>
           <input
-            on:wheel={(e) => e.preventDefault()}
-            on:input={(e) => (formData.frequency = inputValue(e))}
-            on:change={handleFrequencyInput}
-            on:blur={handleFrequencyInput}
+            onwheel={(e) => e.preventDefault()}
+            oninput={(e) => (formData.frequency = inputValue(e))}
+            onchange={handleFrequencyInput}
+            onblur={handleFrequencyInput}
             id="frequency"
             type="number"
             step="1"
@@ -521,7 +538,7 @@
             id="callSign"
             type="text"
             bind:value={formData.callSign}
-            on:blur={handleCallsignInput}
+            onblur={handleCallsignInput}
             required
             class:field-valid={formData.callSign}
             class:field-empty={!formData.callSign}
@@ -537,7 +554,7 @@
             maxlength="50"
             class:field-valid={formData.city}
             class:field-empty={!formData.city}
-            on:blur={handleCityBlur}
+            onblur={handleCityBlur}
           />
         </div>
 
@@ -548,8 +565,8 @@
               id="state"
               type="text"
               bind:value={formData.state}
-              on:input={handleStateInput}
-              on:keydown={handleStateKeydown}
+              oninput={handleStateInput}
+              onkeydown={handleStateKeydown}
               maxlength="2"
               style="text-transform: uppercase;"
               class:field-valid={stateValid && formData.state}
@@ -557,7 +574,7 @@
               class:field-empty={!formData.state}
             />
             <select
-              on:change={handleStateSelect}
+              onchange={handleStateSelect}
               class="state-dropdown"
               tabindex="-1"
             >
@@ -576,10 +593,10 @@
               id="country"
               type="text"
               bind:value={countryText}
-              on:focus={handleCountryFocus}
-              on:input={handleCountryInputEvent}
-              on:keydown={handleCountryKeydown}
-              on:blur={handleCountryBlur}
+              onfocus={handleCountryFocus}
+              oninput={handleCountryInputEvent}
+              onkeydown={handleCountryKeydown}
+              onblur={handleCountryBlur}
               autocomplete="off"
               spellcheck="false"
               maxlength="80"
@@ -602,7 +619,7 @@
                 class="country-dropdown"
                 role="listbox"
                 aria-label="Countries"
-                on:mousedown|preventDefault
+                onmousedown={(event) => event.preventDefault()}
               >
                 {#if countryMatches.length}
                   {#each countryMatches as country, index (country)}
@@ -611,9 +628,11 @@
                       role="option"
                       aria-selected={index === countryActive}
                       class:active={index === countryActive}
-                      on:mouseenter={() => (countryActive = index)}
-                      on:mousedown|preventDefault={() =>
-                        selectCountry(country)}
+                      onmouseenter={() => (countryActive = index)}
+                      onmousedown={(event) => {
+                        event.preventDefault();
+                        selectCountry(country);
+                      }}
                     >
                       {country}
                     </li>
@@ -656,9 +675,9 @@
                 placeholder="0.000"
                 title="Decimal degrees (3 decimal places)"
                 bind:value={formData.latitude}
-                on:input={(event) =>
+                oninput={(event) =>
                   handleCoordinateInput("latitude", inputValue(event))}
-                on:blur={() => handleCoordinateBlur("latitude")}
+                onblur={() => handleCoordinateBlur("latitude")}
               />
             </div>
             <div class="location-pair coordinate-pair">
@@ -674,9 +693,9 @@
                 placeholder="0.000"
                 title="Decimal degrees (3 decimal places)"
                 bind:value={formData.longitude}
-                on:input={(event) =>
+                oninput={(event) =>
                   handleCoordinateInput("longitude", inputValue(event))}
-                on:blur={() => handleCoordinateBlur("longitude")}
+                onblur={() => handleCoordinateBlur("longitude")}
               />
             </div>
           </div>
@@ -755,32 +774,35 @@
 
         <div class="form-divider"></div>
 
-        <div class="input-group compact qsl-info-group">
-          <label for="qslInfo">QSL Info</label>
-          <input
-            id="qslInfo"
-            type="text"
-            bind:value={formData.qslInfo}
-            maxlength="500"
-          />
-        </div>
+        <div class="qsl-section" class:has-report={hasReportLabels}>
+        <div class="qsl-row">
+          <div class="input-group compact qsl-info-group">
+            <label for="qslInfo">QSL Info</label>
+            <input
+              id="qslInfo"
+              type="text"
+              bind:value={formData.qslInfo}
+              maxlength="500"
+            />
+          </div>
 
-        <div class="qsl-sent-group">
-          <label class="qsl-checkbox" for="qslSent">
-            <input id="qslSent" type="checkbox" bind:checked={formData.qslSent} />
-            QSL Sent
-          </label>
-          {#if formData.qslSent}
-            <div class="qsl-sent-date-group">
-              <input
-                id="qslSentDate"
-                class="qsl-sent-date"
-                aria-label="Date Sent"
-                type="date"
-                bind:value={formData.qslSentDate}
-              />
-            </div>
-          {/if}
+          <div class="qsl-sent-group">
+            <label class="qsl-checkbox" for="qslSent">
+              <input id="qslSent" type="checkbox" bind:checked={formData.qslSent} />
+              QSL Sent
+            </label>
+            {#if formData.qslSent}
+              <div class="qsl-sent-date-group">
+                <input
+                  id="qslSentDate"
+                  class="qsl-sent-date"
+                  aria-label="Date Sent"
+                  type="date"
+                  bind:value={formData.qslSentDate}
+                />
+              </div>
+            {/if}
+          </div>
         </div>
 
         <div class="qsl-actions-row">
@@ -819,7 +841,7 @@
           <button
             type="button"
             class="attach-button"
-            on:click={handleQSLAttachmentClick}
+            onclick={handleQSLAttachmentClick}
           >
             {formData.hasQslAttach ? "View" : "Attach"}
           </button>
@@ -827,7 +849,7 @@
           <button
             type="button"
             class="audio-button"
-            on:click={handleAudioClick}
+            onclick={handleAudioClick}
           >
             {formData.hasAudioAttach ? "Play" : "Load"}
           </button>
@@ -840,17 +862,87 @@
             ></audio>
           {/if}
         </div>
+
+        {#if hasReportLabels}
+          <div class="report-box">
+            {#if customLabels?.report1}
+              <label class="report-checkbox">
+                <input type="checkbox" bind:checked={formData.report1} />
+                {customLabels.report1}
+              </label>
+            {/if}
+            {#if customLabels?.report2}
+              <label class="report-checkbox">
+                <input type="checkbox" bind:checked={formData.report2} />
+                {customLabels.report2}
+              </label>
+            {/if}
+            {#if customLabels?.report3}
+              <label class="report-checkbox">
+                <input type="checkbox" bind:checked={formData.report3} />
+                {customLabels.report3}
+              </label>
+            {/if}
+            {#if customLabels?.report4}
+              <label class="report-checkbox">
+                <input type="checkbox" bind:checked={formData.report4} />
+                {customLabels.report4}
+              </label>
+            {/if}
+          </div>
+        {/if}
+        </div>
       </div>
     </div>
 
     <div class="button-group">
+      <div class="shack-fields">
+        <div class="shack-field">
+          <label for="logging-location">Location</label>
+          <select id="logging-location" bind:value={formData.location}>
+            <option value="">(none)</option>
+            {#each locationOptions as name (name)}
+              <option value={name}>{name}</option>
+            {/each}
+            {#if formData.location && !locationOptions.includes(formData.location)}
+              <option value={formData.location}>{formData.location}</option>
+            {/if}
+          </select>
+        </div>
+        <div class="shack-field">
+          <label for="logging-receiver">Receiver</label>
+          <select id="logging-receiver" bind:value={formData.receiver}>
+            <option value="">(none)</option>
+            {#each receiverOptions as name (name)}
+              <option value={name}>{name}</option>
+            {/each}
+            {#if formData.receiver && !receiverOptions.includes(formData.receiver)}
+              <option value={formData.receiver}>{formData.receiver}</option>
+            {/if}
+          </select>
+        </div>
+        <div class="shack-field">
+          <label for="logging-antenna">Antenna</label>
+          <select id="logging-antenna" bind:value={formData.antenna}>
+            <option value="">(none)</option>
+            {#each antennaOptions as name (name)}
+              <option value={name}>{name}</option>
+            {/each}
+            {#if formData.antenna && !antennaOptions.includes(formData.antenna)}
+              <option value={formData.antenna}>{formData.antenna}</option>
+            {/if}
+          </select>
+        </div>
+      </div>
+
+      <div class="form-buttons">
       {#if formData.id}
         <button type="submit" class="update-btn" disabled={loading}>
           {#if loading}Updating...{:else}Update Logging{/if}
         </button>
         <button
           type="button"
-          on:click={resetForm}
+          onclick={resetForm}
           class="cancel-btn"
           disabled={loading}
         >
@@ -862,13 +954,14 @@
         </button>
         <button
           type="button"
-          on:click={handleClearForm}
+          onclick={handleClearForm}
           class="clear-btn"
           disabled={loading}
         >
           Clear
         </button>
       {/if}
+      </div>
     </div>
   </form>
 </div>
@@ -921,7 +1014,7 @@
   /* Native date inputs render taller than text inputs, so pin every compact
    * field to the same height as the selects and keep the row aligned. */
   .input-group.compact input {
-    height: 1.8rem;
+    height: 1.4rem;
   }
 
   /* Field sizing and looks come from the shared rule below so the main
@@ -948,17 +1041,48 @@
     max-height: 50px;
   }
 
+  .qsl-section {
+    grid-column: 1 / 10;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 10px;
+    row-gap: 4px;
+    align-items: stretch;
+  }
+
+  .qsl-section.has-report {
+    grid-template-columns: minmax(0, 1fr) 220px;
+  }
+
+  .qsl-row {
+    grid-column: 1;
+    grid-row: 1;
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  /* QSL Info stays 85% of the Notes-column span. The two widths below give
+   * the same absolute width whether or not the 220px report box is present
+   * (with-report row width is 230px narrower, hence the adjusted offset). */
   .qsl-info-group {
-    grid-column: 1 / 9;
+    flex: 0 0 calc(85% - 301.75px);
+    width: calc(85% - 301.75px);
+  }
+
+  .qsl-section.has-report .qsl-info-group {
+    flex-basis: calc(85% - 106.25px);
+    width: calc(85% - 106.25px);
   }
 
   .qsl-sent-group {
-    grid-column: 9;
-    align-self: stretch;
+    flex: 0 0 auto;
     display: flex;
     align-items: stretch;
     gap: 8px;
     margin: 0;
+    white-space: nowrap;
   }
 
   /* Offset past the QSL Info label so the checkbox centres on the QSL Info
@@ -996,10 +1120,10 @@
   .qsl-sent-date {
     width: 125px;
     min-width: 0;
-    height: 1.8rem;
+    height: 1.4rem;
     padding: 0 4px;
     font-size: 0.8rem;
-    font-weight: 500;
+    font-weight: 400;
   }
 
   .qsl-sent-date.days-value {
@@ -1008,11 +1132,57 @@
   }
 
   .qsl-actions-row {
-    grid-column: 1 / 10;
+    grid-column: 1;
+    grid-row: 2;
     display: flex;
     align-items: center;
     gap: 14px;
     flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .report-box {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    box-sizing: border-box;
+    align-self: stretch;
+    min-width: 0;
+    /* Leave 8px of breathing room below the top separator (4px row gap + 4px)
+     * and above the button-row separator (10px collapsed margin - 2px), with
+     * the box spanning the space between them like the lat/long box. */
+    margin: 4px 0 -2px;
+    padding: 8px;
+    background: var(--bg-header);
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    font-size: 0.8rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2px;
+  }
+
+  .report-checkbox {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin: 0;
+    font-size: 0.8rem;
+    font-weight: 400;
+    color: var(--accent);
+    cursor: pointer;
+    line-height: 1.15;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .report-checkbox input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    min-width: 15px;
+    padding: 0;
+    margin: 1px 0 0;
+    accent-color: var(--accent);
   }
 
   .form-divider,
@@ -1274,12 +1444,12 @@
   .form-row.compact-line {
     grid-template-columns:
       110px 50px 50px
-      minmax(0, 1fr)
+      minmax(80px, 0.75fr)
       minmax(0, 1fr)
       70px
       minmax(0, 1fr)
       60px
-      313px;
+      345px;
     column-gap: 10px;
     row-gap: 4px;
     margin-bottom: 10px;
@@ -1300,9 +1470,9 @@
   select,
   textarea {
     box-sizing: border-box;
-    padding: 7px;
+    padding: 2px 7px;
     font-size: 11pt;
-    font-weight: 500;
+    font-weight: 400;
     color: var(--fg);
     background: var(--bg-header);
     border: 1px solid var(--border);
@@ -1314,7 +1484,7 @@
   /* Replace the native select chrome so its background and corners match the
    * text fields in every theme, and draw the dropdown arrow ourselves. */
   select {
-    height: 1.8rem;
+    height: 1.4rem;
     padding-top: 0;
     padding-bottom: 0;
     padding-right: 28px;
@@ -1373,12 +1543,49 @@
 
   .button-group {
     display: flex;
-    justify-content: flex-end;
-    gap: 6px;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 6px 14px;
     flex-wrap: wrap;
     margin: 8px 8px 6px;
     padding-top: 6px;
     border-top: 1px solid var(--border-strong);
+  }
+
+  .shack-fields {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .shack-field {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .shack-field label {
+    font-size: 0.8rem;
+    margin-bottom: 3px;
+  }
+
+  .shack-field select {
+    height: 1.4rem;
+    padding-top: 0;
+    padding-bottom: 0;
+    line-height: 1.2;
+    min-width: 110px;
+    max-width: 170px;
+    font-weight: 350;
+    font-size: 0.8rem;
+  }
+
+  .form-buttons {
+    display: flex;
+    gap: 6px;
+    margin-left: auto;
   }
 
   button {

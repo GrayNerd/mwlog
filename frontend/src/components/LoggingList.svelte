@@ -7,29 +7,37 @@
   import { dateFormat, formatDate } from "../dateformat.js";
 
   // Props
-  export let formData;
-  let localTableInitialized = false;
-  let tableInitialized = false;
-  export let selectedFrequency;
+  let {
+    formData,
+    selectedFrequency,
+    onTableInitialized,
+    onTableRef,
+    onEditLogging,
+    onDeleteLogging,
+  } = $props();
+  let localTableInitialized = $state(false);
+  let tableInitialized = $state(false);
 
   // Expose the table instance so parent component can access it
-  let table;
-  let loading = false;
-  let error = null;
-  let pendingDelete = null;
-  let cancelDeleteButton;
+  let table = $state.raw();
+  let loading = $state(false);
+  let error = $state(null);
+  let pendingDelete = $state(null);
+  let cancelDeleteButton = $state();
 
   // Re-render formatted cells when the display unit, time zone, or date
   // format changes.
-  $: if (
-    localTableInitialized &&
-    table &&
-    $distanceUnit &&
-    $timeZone &&
-    $dateFormat
-  ) {
-    table.redraw(true);
-  }
+  $effect(() => {
+    if (
+      localTableInitialized &&
+      table &&
+      $distanceUnit &&
+      $timeZone &&
+      $dateFormat
+    ) {
+      table.redraw(true);
+    }
+  });
 
   // Function to refresh the table - to be called by parent
 
@@ -54,7 +62,7 @@
             if (e.target.classList?.contains("delete-btn")) {
               requestDelete(data.id, data);
             } else if (e.target.classList?.contains("edit-btn")) {
-              dispatch("editLogging", data);
+              onEditLogging?.(data);
             }
           },
         });
@@ -290,7 +298,7 @@
                 e.target.classList.contains("edit-btn")
               ) {
                 e.stopImmediatePropagation();
-                dispatch("editLogging", data);
+                onEditLogging?.(data);
               }
             },
           },
@@ -302,9 +310,9 @@
         localTableInitialized = true;
         tableInitialized = true;
 
-        // Dispatch event to parent that table is ready
-        dispatch("tableInitialized", { tableInitialized: true });
-        dispatch("tableRef", { tableRef: table });
+        // Notify parent that table is ready
+        onTableInitialized?.({ tableInitialized: true });
+        onTableRef?.({ tableRef: table });
 
         setTimeout(() => {
           table.redraw(true);
@@ -475,10 +483,6 @@
   // Expose the refreshTable function to parent component
   export { refreshTable };
 
-  // Dispatch custom events to parent
-  import { createEventDispatcher } from "svelte";
-  const dispatch = createEventDispatcher();
-
   function describeLogging(data) {
     const parts = [];
     if (data?.callSign) parts.push(String(data.callSign).toUpperCase());
@@ -501,7 +505,7 @@
 
   function confirmDelete() {
     if (!pendingDelete) return;
-    dispatch("deleteLogging", { id: pendingDelete.id });
+    onDeleteLogging?.(pendingDelete.id);
     pendingDelete = null;
   }
 
@@ -522,7 +526,7 @@
   });
 </script>
 
-<svelte:window on:keydown={handleDeleteKeydown} />
+<svelte:window onkeydown={handleDeleteKeydown} />
 
 <div class="logging-list">
   <div class="table-header">
@@ -569,11 +573,11 @@
           type="button"
           class="dialog-cancel"
           bind:this={cancelDeleteButton}
-          on:click={cancelDelete}
+          onclick={cancelDelete}
         >
           Cancel
         </button>
-        <button type="button" class="dialog-delete" on:click={confirmDelete}>
+        <button type="button" class="dialog-delete" onclick={confirmDelete}>
           Delete
         </button>
       </div>

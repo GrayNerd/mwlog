@@ -13,19 +13,19 @@
   import { timeZone, msToZone } from "../timezone.js";
   import { applyTheme } from "../theme.js";
 
-  let importingFCC = false;
-  let importingISED = false;
-  let pickingLog = false;
-  let message = "";
-  let messageIsError = false;
-  let lastFCCRaw = "";
-  let lastISEDRaw = "";
-  let lastLoggingRaw = "";
+  let importingFCC = $state(false);
+  let importingISED = $state(false);
+  let pickingLog = $state(false);
+  let message = $state("");
+  let messageIsError = $state(false);
+  let lastFCCRaw = $state("");
+  let lastISEDRaw = $state("");
+  let lastLoggingRaw = $state("");
   let unsubscribeDateFormat = null;
   let unsubscribeTheme = null;
   let unsubscribeLoggingImported = null;
 
-  $: busy = importingFCC || importingISED || pickingLog;
+  let busy = $derived(importingFCC || importingISED || pickingLog);
 
   // formatImportTime renders the stored RFC 3339 timestamp in the selected
   // display zone and date format.
@@ -39,9 +39,9 @@
 
   // The formatted lines follow the Settings date format and zone stores, so
   // a changed format is reflected without reopening the dialog.
-  $: lastFCC = formatImportTime(lastFCCRaw, $dateFormat, $timeZone);
-  $: lastISED = formatImportTime(lastISEDRaw, $dateFormat, $timeZone);
-  $: lastLogging = formatImportTime(lastLoggingRaw, $dateFormat, $timeZone);
+  let lastFCC = $derived(formatImportTime(lastFCCRaw, $dateFormat, $timeZone));
+  let lastISED = $derived(formatImportTime(lastISEDRaw, $dateFormat, $timeZone));
+  let lastLogging = $derived(formatImportTime(lastLoggingRaw, $dateFormat, $timeZone));
 
   async function loadImportTimes() {
     try {
@@ -150,7 +150,7 @@
   });
 </script>
 
-<svelte:window on:keydown={handleKeydown} />
+<svelte:window onkeydown={handleKeydown} />
 
 <div class="import-window">
   <fieldset class="reference-group">
@@ -160,7 +160,7 @@
       <button
         type="button"
         class="import-button"
-        on:click={() => startImport("fcc")}
+        onclick={() => startImport("fcc")}
         disabled={busy}
       >
         {importingFCC ? "Importing…" : "Import FCC"}
@@ -172,7 +172,7 @@
       <button
         type="button"
         class="import-button"
-        on:click={() => startImport("ised")}
+        onclick={() => startImport("ised")}
         disabled={busy}
       >
         {importingISED ? "Importing…" : "Import ISED"}
@@ -188,7 +188,7 @@
       <button
         type="button"
         class="import-button"
-        on:click={startLoggingImport}
+        onclick={startLoggingImport}
         disabled={busy}
       >
         {pickingLog ? "Selecting…" : "Select CSV"}
@@ -205,7 +205,7 @@
     <button
       type="button"
       class="ok-button"
-      on:click={closeWindow}
+      onclick={closeWindow}
       disabled={busy}
     >
       OK

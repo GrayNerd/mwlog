@@ -28,20 +28,20 @@
     1200, 2400, 4800, 9600, 14400, 19200, 28800, 38400, 57600, 76800, 115200,
   ];
 
-  let loading = true;
-  let saving = false;
-  let settingsWindow;
+  let loading = $state(true);
+  let saving = $state(false);
+  let settingsWindow = $state();
   let layoutReady = false;
   let windowSized = false;
   let fitAttempts = 0;
-  let message = "";
-  let messageIsError = false;
-  let activeTab = "general"; // Default to General tab
+  let message = $state("");
+  let messageIsError = $state(false);
+  let activeTab = $state("general"); // Default to General tab
 
   // The settings as last loaded or saved; the form edits `settings` and Save
   // sends the whole object back.
-  let clean = null;
-  let settings = {
+  let clean = $state(null);
+  let settings = $state({
     radioAddress: "localhost:4532",
     rigModel: 0,
     remoteAddress: DEFAULT_REMOTE_ADDRESS,
@@ -69,22 +69,23 @@
     extra2: "",
     extra3: "",
     extra4: "",
-  };
+    report1: "",
+    report2: "",
+    report3: "",
+    report4: "",
+  });
 
   // Combobox choices for the Shack Details fields. The saved lists come from
   // the backend; the currently selected value is always offered as an option
   // even when it predates the lists.
-  $: locationOptions = withCurrentLocation(
-    settings.locations,
-    settings.location
+  let locationOptions = $derived(
+    withCurrentLocation(settings.locations, settings.location)
   );
-  $: receiverOptions = withCurrentName(
-    settings.receivers,
-    settings.equipment.receiver
+  let receiverOptions = $derived(
+    withCurrentName(settings.receivers, settings.equipment.receiver)
   );
-  $: antennaOptions = withCurrentName(
-    settings.antennas,
-    settings.equipment.antenna
+  let antennaOptions = $derived(
+    withCurrentName(settings.antennas, settings.equipment.antenna)
   );
 
   function withCurrentLocation(list, selected) {
@@ -125,8 +126,9 @@
   }
 
   // The add-entry dialog opened by the "+" buttons beside the comboboxes.
-  let entryDialog = null;
-  let entryDialogError = "";  function openEntryDialog(kind) {
+  let entryDialog = $state(null);
+  let entryDialogError = $state("");
+  function openEntryDialog(kind) {
     entryDialogError = "";
     const titles = {
       location: "Add Location",
@@ -200,17 +202,17 @@
   }
 
   // Rig list grouped by manufacturer: [{ mfg, models: [{id, model, portType}] }]
-  let rigGroups = [];
+  let rigGroups = $state([]);
   // Port type per rig model ("RS-232", "Network link", "None", ...), from the
   // rig list. A backend with no serial port must not be given one: rigctld
   // would start and then never answer, which shows up as an i/o timeout on
   // every tune.
-  let rigPortTypes = new Map();
-  let savedModelMissing = 0; // keep a saved rig selectable when hamlib dropped it
+  let rigPortTypes = $state.raw(new Map());
+  let savedModelMissing = $state(0); // keep a saved rig selectable when hamlib dropped it
 
-  let serialPorts = [];
-  let hamlibVersion = "";
-  let daemonHint = ""; // tooltip on the Save button
+  let serialPorts = $state([]);
+  let hamlibVersion = $state("");
+  let daemonHint = $state(""); // tooltip on the Save button
 
   function show(text, isError) {
     message = text;
@@ -220,35 +222,41 @@
   // A network backend (hamlib's NET rigctl, or any other network link) is
   // driven by the address of another rigctld rather than by a serial device,
   // so the CAT control box swaps its serial controls for a host:port field.
-  $: networkBackend =
-    rigPortTypes.get(Number(settings.rigModel)) === "Network link";
+  let networkBackend = $derived(
+    rigPortTypes.get(Number(settings.rigModel)) === "Network link"
+  );
 
   // When measuring the window height the Radio tab is forced into its
   // tallest form (serial port controls plus every serial parameter), so the
   // fixed-size window is tall enough whichever backend is saved. Otherwise a
   // network rig would measure a short tab and leave the serial layout clipped
   // after the rig is changed.
-  let measuringRadio = false;
+  let measuringRadio = $state(false);
 
   // A backend with no port at all ("None") cannot take a serial port either,
   // but it does not take a network address: it has nothing to configure.
-  $: noPortBackend = rigPortTypes.get(Number(settings.rigModel)) === "None";
+  let noPortBackend = $derived(
+    rigPortTypes.get(Number(settings.rigModel)) === "None"
+  );
 
   // Hamlib's Dummy backends are virtual rigs: the backend neither polls nor
   // tunes them, so the frequency list only drives the log form.
-  $: dummyBackend = [1, 6].includes(Number(settings.rigModel));
+  let dummyBackend = $derived([1, 6].includes(Number(settings.rigModel)));
 
   // Which CAT-control fields to render. During the one-time height
   // measurement the serial form is shown even when the saved rig is a
   // network backend.
-  $: showSerialControls =
-    measuringRadio || (!networkBackend && !noPortBackend);
-  $: showNetworkControls = !measuringRadio && networkBackend;
+  let showSerialControls = $derived(
+    measuringRadio || (!networkBackend && !noPortBackend)
+  );
+  let showNetworkControls = $derived(!measuringRadio && networkBackend);
 
   // Preview the theme as soon as it is picked, so the window shows the
   // choice before it is saved. The main window follows the saved value when
   // Save is pressed (the backend emits themeChanged).
-  $: if (!loading) applyTheme(settings.theme);
+  $effect(() => {
+    if (!loading) applyTheme(settings.theme);
+  });
 
   // Fills the Rig dropdown from Hamlib's own model list, grouped by
   // manufacturer. The option value is hamlib's internal model number, which is
@@ -367,6 +375,10 @@
       settings.extra2 = settings.extra2 || "";
       settings.extra3 = settings.extra3 || "";
       settings.extra4 = settings.extra4 || "";
+      settings.report1 = settings.report1 || "";
+      settings.report2 = settings.report2 || "";
+      settings.report3 = settings.report3 || "";
+      settings.report4 = settings.report4 || "";
       settings.location = {
         ...settings.location,
         latitude: formatCoordinate(settings.location.latitude),
@@ -528,7 +540,7 @@
   loadCurrent();
 </script>
 
-<svelte:window on:keydown={handleKeydown} />
+<svelte:window onkeydown={handleKeydown} />
 
 <div class="settings-window" bind:this={settingsWindow}>
   {#if loading}
@@ -538,25 +550,25 @@
     <div class="tab-navigation">
       <button
         class="tab-button {activeTab === 'general' ? 'active' : ''}"
-        on:click={() => changeTab("general")}
+        onclick={() => changeTab("general")}
       >
         General
       </button>
       <button
         class="tab-button {activeTab === 'radio' ? 'active' : ''}"
-        on:click={() => changeTab("radio")}
+        onclick={() => changeTab("radio")}
       >
         Radio
       </button>
       <button
         class="tab-button {activeTab === 'custom' ? 'active' : ''}"
-        on:click={() => changeTab("custom")}
+        onclick={() => changeTab("custom")}
       >
         Custom
       </button>
     </div>
 
-    <form class="settings-form" on:submit|preventDefault={saveSettings}>
+    <form class="settings-form" onsubmit={(event) => { event.preventDefault(); saveSettings(event); }}>
       <div class="settings-body">
       <!-- Radio tab: the rig is described completely, and the app starts (or
            restarts) the rigctld daemon from these values when Save is
@@ -569,7 +581,7 @@
             <div class="input-group rig-field">
               <label for="rig" class="input-label">Rig:</label>
               <select id="rig" class="input-field" bind:value={settings.rigModel}
-                      on:change={onRigChange}>
+                      onchange={onRigChange}>
                 <option value={0}>Select a rig...</option>
                 {#each rigGroups as group (group.mfg)}
                   <optgroup label={group.mfg}>
@@ -717,7 +729,7 @@
                 id="location"
                 class="input-field"
                 bind:value={settings.location.description}
-                on:change={onLocationChange}
+                onchange={onLocationChange}
               >
                 <option value="" disabled hidden></option>
                 {#each locationOptions as loc (loc.name)}
@@ -729,7 +741,7 @@
                 class="add-button"
                 title="Add location"
                 aria-label="Add location"
-                on:click={() => openEntryDialog("location")}
+                onclick={() => openEntryDialog("location")}
               >
                 +
               </button>
@@ -743,7 +755,7 @@
                   class="input-field coordinate-field"
                   bind:value={settings.location.latitude}
                   placeholder="e.g., 45.421"
-                  on:blur={(event) =>
+                  onblur={(event) =>
                     normalizeCoordinateField(
                       settings.location,
                       "latitude",
@@ -759,7 +771,7 @@
                   class="input-field coordinate-field"
                   bind:value={settings.location.longitude}
                   placeholder="e.g., -75.697"
-                  on:blur={(event) =>
+                  onblur={(event) =>
                     normalizeCoordinateField(
                       settings.location,
                       "longitude",
@@ -781,7 +793,7 @@
                 class="add-button"
                 title="Add receiver"
                 aria-label="Add receiver"
-                on:click={() => openEntryDialog("receiver")}
+                onclick={() => openEntryDialog("receiver")}
               >
                 +
               </button>
@@ -799,7 +811,7 @@
                 class="add-button"
                 title="Add antenna"
                 aria-label="Add antenna"
-                on:click={() => openEntryDialog("antenna")}
+                onclick={() => openEntryDialog("antenna")}
               >
                 +
               </button>
@@ -815,7 +827,7 @@
                   <input
                     type="checkbox"
                     bind:checked={settings.frequency10kHz}
-                    on:change={ensureFrequencyChoice}
+                    onchange={ensureFrequencyChoice}
                   />
                   <span>10 kHz</span>
                 </label>
@@ -823,7 +835,7 @@
                   <input
                     type="checkbox"
                     bind:checked={settings.frequency9kHz}
-                    on:change={ensureFrequencyChoice}
+                    onchange={ensureFrequencyChoice}
                   />
                   <span>9 kHz</span>
                 </label>
@@ -941,6 +953,53 @@
               Each label shows its field on the logging form when set.
             </p>
           </fieldset>
+
+          <fieldset class="settings-group">
+            <legend>Reporting</legend>
+            <div class="input-group">
+              <label for="report1" class="input-label">Report 1:</label>
+              <input
+                id="report1"
+                type="text"
+                class="input-field"
+                bind:value={settings.report1}
+                maxlength="60"
+              />
+            </div>
+            <div class="input-group">
+              <label for="report2" class="input-label">Report 2:</label>
+              <input
+                id="report2"
+                type="text"
+                class="input-field"
+                bind:value={settings.report2}
+                maxlength="60"
+              />
+            </div>
+            <div class="input-group">
+              <label for="report3" class="input-label">Report 3:</label>
+              <input
+                id="report3"
+                type="text"
+                class="input-field"
+                bind:value={settings.report3}
+                maxlength="60"
+              />
+            </div>
+            <div class="input-group">
+              <label for="report4" class="input-label">Report 4:</label>
+              <input
+                id="report4"
+                type="text"
+                class="input-field"
+                bind:value={settings.report4}
+                maxlength="60"
+              />
+            </div>
+            <p class="hint">
+              A labelled report checkbox appears on the logging form when set.
+            </p>
+          </fieldset>
         </div>
       {/if}
 
@@ -950,7 +1009,7 @@
       </div>
 
       <div class="button-group">
-        <button type="button" on:click={closeWindow} class="cancel-button">Cancel</button>
+        <button type="button" onclick={closeWindow} class="cancel-button">Cancel</button>
         <button type="submit" class="save-button" disabled={saving}
                 title={daemonHint}>
           {saving ? "Saving..." : "Save Settings"}
@@ -986,7 +1045,7 @@
                 class="input-field"
                 bind:value={entryDialog.latitude}
                 placeholder="e.g., 45.421"
-                on:blur={(event) =>
+                onblur={(event) =>
                   normalizeCoordinateField(entryDialog, "latitude", event)}
               />
             </div>
@@ -998,7 +1057,7 @@
                 class="input-field"
                 bind:value={entryDialog.longitude}
                 placeholder="e.g., -75.697"
-                on:blur={(event) =>
+                onblur={(event) =>
                   normalizeCoordinateField(entryDialog, "longitude", event)}
               />
             </div>
@@ -1010,11 +1069,11 @@
             <button
               type="button"
               class="cancel-button"
-              on:click={closeEntryDialog}
+              onclick={closeEntryDialog}
             >
               Cancel
             </button>
-            <button type="button" class="save-button" on:click={addEntry}>
+            <button type="button" class="save-button" onclick={addEntry}>
               Add
             </button>
           </div>

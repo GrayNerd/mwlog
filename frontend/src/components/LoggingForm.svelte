@@ -557,6 +557,7 @@
   <div
     class="date-calendar"
     role="dialog"
+    tabindex="-1"
     aria-label="Choose date"
     onmousedown={(event) => event.preventDefault()}
   >
@@ -1135,7 +1136,8 @@
         </div>
 
         {#if hasReportLabels}
-          <div class="report-box">
+          <fieldset class="report-box">
+            <legend>Reports</legend>
             {#if customLabels?.report1}
               <label class="report-checkbox">
                 <input type="checkbox" bind:checked={formData.report1} />
@@ -1160,7 +1162,7 @@
                 {customLabels.report4}
               </label>
             {/if}
-          </div>
+          </fieldset>
         {/if}
         </div>
       </div>
@@ -1220,9 +1222,6 @@
           Clear
         </button>
       {:else}
-        <button type="submit" disabled={loading}>
-          {#if loading}Adding...{:else}Add Logging{/if}
-        </button>
         <button
           type="button"
           onclick={handleClearForm}
@@ -1230,6 +1229,9 @@
           disabled={loading}
         >
           Clear
+        </button>
+        <button type="submit" disabled={loading}>
+          {#if loading}Adding...{:else}Add Logging{/if}
         </button>
       {/if}
       </div>
@@ -1554,6 +1556,16 @@
     flex-direction: column;
     justify-content: space-between;
     gap: 2px;
+  }
+
+  .report-box legend {
+    /* Match the Settings window's fieldset legends. */
+    padding: 0 4px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--accent);
+    width: auto;
+    align-self: flex-start;
   }
 
   .report-checkbox {

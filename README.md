@@ -1,9 +1,9 @@
 # MW Log
 
 MW Log is a desktop application for logging medium wave (MW) radio contacts.
-It is built with **Go** and **Svelte** using **Wails v3**, and provides a fast,
-themeable interface for amateur radio operators and DX listeners to track their
-MW band listening activities.
+It is built with **Go** and **Svelte 5** using **Wails v3**, and provides a
+fast, themeable interface for amateur radio operators and DX listeners to track
+their MW band listening activities.
 
 ## Features
 
@@ -11,14 +11,23 @@ MW band listening activities.
   poll the current frequency/mode, and tune from the app.
 - **MW frequency logging** — log contacts across the medium wave band
   (530–1700 kHz) with date/time, callsign, city, state/province, country,
-  notes, QSL details (QSL Info, QSL Sent, Paper QSL, Electronic QSL),
-  QSL/audio attachments, and up to four custom extra fields. The frequency
-  list can show the Americas 10 kHz plan, the 9 kHz plan, or both.
+  notes, QSL details (QSL Info, QSL Sent + Date Sent, Paper QSL,
+  Electronic QSL + Received date, calculated Days), QSL/audio attachments,
+  up to four custom extra fields, four report checkboxes, and the
+  Location/Receiver/Antenna used. The frequency list can show the Americas
+  10 kHz plan, the 9 kHz plan, or both.
 - **QSL and audio attachments** — attach a JPG, TXT, or PDF QSL file and view
   it later; load an audio clip and play it in an embedded audio player.
 - **Custom logging fields** — define labels for four extra fields in Settings;
   labeled fields appear on the logging form and are stored/imported with each
   logging.
+- **Report checkboxes** — up to four custom report fields (Settings → Custom →
+  Reporting) appear in a box beside the QSL controls when labelled.
+- **Shack fields on the logging form** — Location, Receiver, and Antenna
+  comboboxes use the lists saved in Settings and default to the selected
+  Settings values.
+- **Date pickers** — the logging Date, Date Sent, and Received fields show/accept
+  dates in the Settings date format with built-in calendar popups.
 - **Country autocomplete** — the logging form’s Country field searches a
   reference list; only countries from that list are accepted. The United
   States is listed as “United States” and mapped to the full GeoJSON name on
@@ -89,7 +98,8 @@ wails3 build DEV=true GOOS=windows  # Development cross-compile
    - **General** — shack details, frequency plans, distance units, and
      appearance.
    - **Radio** — rig model, polling, and CAT/serial configuration.
-   - **Custom** — labels for the four extra logging-form fields.
+   - **Custom** — labels for the four extra logging-form fields and the
+     Reporting box's report fields.
 3. **Connect the radio** (optional) — make sure `rigctld` is running and the
    settings match your radio.
 4. **Log a contact** — fill in the logging form:
@@ -103,8 +113,11 @@ wails3 build DEV=true GOOS=windows  # Development cross-compile
    - notes
    - latitude and longitude (editing these recalculates distance, bearing,
      sunrise, and sunset)
-   - QSL Info, QSL Sent, Paper QSL, Electronic QSL, and QSL attachment
-     (Attach/View) plus an audio attachment (Load/Play with embedded player)
+   - QSL Info, QSL Sent (with Date Sent), Paper QSL, Electronic QSL (with
+     Received date), calculated Days, QSL attachment (Attach/View), and an
+     audio attachment (Load/Play with embedded player)
+   - report checkboxes whose labels are set in Settings
+   - Location, Receiver, and Antenna comboboxes (from the Settings lists)
    - any custom extra fields whose labels are set in Settings
 5. **Browse stations** — pick a frequency in the left panel to list
    matching stations, then double-click a row to pre-fill the form.
@@ -153,6 +166,9 @@ when **Save Settings** is pressed.
 - **Extra 1** to **Extra 4** — labels for the four custom logging fields.
   Entering a label displays that field on the logging form; leaving it empty
   hides the field. Labels and values are saved with the logging record.
+- **Reporting** — labels for **Report 1** to **Report 4**. Labelled reports
+  appear as checkboxes in the logging form's **Reports** box; the box itself
+  only appears when at least one report label is set.
 
 ### Radio
 
@@ -223,9 +239,10 @@ columns to logging fields in the mapping window.
 - If the CSV has no recognizable header row, columns are named `Column 1`,
   `Column 2`, etc.
 - The **Notes** field can be built from up to 4 CSV columns, joined with spaces.
-- Mappings are also available for **QSL Info**, **QSL Sent**, **Paper QSL**,
-  **Electronic QSL**, and **Extra 1–4**. Checkbox fields accept values such as
-  `1`, `true`, `yes`, `y`, `x`, `on`, or `checked`.
+- Mappings are also available for **QSL Info**, **QSL Sent**, **Date Sent**,
+  **Paper QSL**, **Electronic QSL**, **Date Rcvd**, **Extra 1–4**,
+  **Report 1–4**, **Location**, **Receiver**, and **Antenna**. Checkbox fields
+  accept values such as `1`, `true`, `yes`, `y`, `x`, `on`, or `checked`.
 - Date and time values in the CSV are interpreted in the time zone selected in
   Settings and converted to UTC for storage (same as manual logging).
 - If a row’s country is empty but state/province is present, the country is
@@ -234,6 +251,8 @@ columns to logging fields in the mapping window.
   city table (cached during an ISED import; falls back to stored ISED station
   coordinates when available).
 - Missing distance, bearing, sunrise, and sunset are calculated during import.
+  Distance and bearing use the shack coordinates from Settings → General
+  (falling back to the built-in default when unset).
 - A last-import date/time is shown beside each import button.
 
 ## Keyboard shortcuts
@@ -303,7 +322,11 @@ Example `settings.json`:
   "extra1": "",
   "extra2": "",
   "extra3": "",
-  "extra4": ""
+  "extra4": "",
+  "report1": "",
+  "report2": "",
+  "report3": "",
+  "report4": ""
 }
 ```
 
@@ -315,7 +338,9 @@ in UTC regardless. `dateFormat` is `YYYY-MM-DD`, `MM-DD-YYYY`, or
 `DD-MM-YYYY`; stored dates remain ISO. `frequency10kHz` and `frequency9kHz`
 select the channel plans shown in the main frequency list; the default is the
 10 kHz plan, and at least one is always enabled. `extra1`–`extra4` hold the
-custom labels for the logging form's extra fields (empty hides the field).
+custom labels for the logging form's extra fields (empty hides the field);
+`report1`–`report4` hold the labels for the logging form's report checkboxes
+(empty hides that checkbox).
 
 ## Development
 
@@ -356,6 +381,9 @@ mwlog/
 ├── importISED.go         # ISED archive download and amstatio.dbf parsing
 ├── importLoggings.go     # Logging CSV selection/mapping/import and sun times
 ├── attachments.go        # QSL and audio attachment storage/view/play helpers
+├── filedialog.go         # Native/zenity file picker helper
+├── process_alive_*.go    # Platform-specific process checks
+├── build/docker/         # Dockerfile for CGO cross-compilation (wails-cross)
 ├── Taskfile.yml          # Build system entry point
 ├── frontend/
 │   ├── src/

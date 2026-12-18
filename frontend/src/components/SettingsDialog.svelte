@@ -855,7 +855,7 @@
               </div>
             </div>
             <div class="input-group">
-              <span class="input-label">Data Format:</span>
+              <span class="input-label">Date Format:</span>
               <div class="radio-row">
                 {#each DATE_FORMAT_OPTIONS as option (option.value)}
                   <label>

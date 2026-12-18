@@ -1,0 +1,190 @@
+# MW Log User Manual
+
+MW Log is a desktop application for logging medium wave (MW / AM) radio
+contacts. It controls a radio through Hamlib, looks stations up in the FCC and
+ISED databases, and keeps your log in a local SQLite database.
+
+- [1. Starting the application](#1-starting-the-application)
+- [2. The main window](#2-the-main-window)
+- [3. Logging a contact](#3-logging-a-contact)
+- [4. Editing and deleting loggings](#4-editing-and-deleting-loggings)
+- [5. Station lists (FCC / ISED)](#5-station-lists-fcc--ised)
+- [6. Settings](#6-settings)
+- [7. Importing reference data and loggings](#7-importing-reference-data-and-loggings)
+- [8. Map window](#8-map-window)
+- [9. Keyboard shortcuts](#9-keyboard-shortcuts)
+- [10. Data storage](#10-data-storage)
+
+---
+
+## 1. Starting the application
+
+Run the built binary:
+
+```bash
+bin/mwlog
+```
+
+On first start the app creates its database and settings in the per-user data
+directory (see [section 10](#10-data-storage)).
+
+## 2. The main window
+
+![Main window](docs/manual/main-window.png)
+
+The main window has three areas:
+
+1. **Frequency list** (left) – every MW channel (530–1700 kHz by default).
+   Click a frequency to show the stations broadcasting on it and to tune the
+   radio. The button above the list shows the radio connection state.
+2. **Logging list** (top right) – your saved loggings. It is filtered by the
+   frequency or call sign currently in the logging form.
+3. **Logging form** (middle right) – where you enter a contact.
+4. **Station list** (bottom right) – FCC/ISED stations for the selected
+   frequency. Double-click a row to pre-fill the form.
+
+## 3. Logging a contact
+
+![Logging form](docs/manual/main-window.png)
+
+Fill in the form from left to right:
+
+| Field | Notes |
+| --- | --- |
+| **Clock button** | Toggles automatic date/time updating. |
+| **Date / Time** | Date is entered in the format chosen in Settings; the time is `HHMM`. Both are stored as UTC. A small calendar button next to the date opens a date picker. |
+| **Freq** | Frequency in kHz (530–1700). |
+| **Callsign** | Required. |
+| **City / State/Prov / Country** | Country is an autocomplete over the built-in country list; choosing a state or province fills the country in. |
+| **Power** | Day or night power, filled automatically from the station based on the logging time. |
+| **Latitude / Longitude** | Station coordinates. Editing them recalculates distance, bearing, sunrise and sunset. |
+| **Notes** | Free text (up to 500 characters). |
+| **Extra fields** | Custom fields appear only when their labels are set in Settings → Custom. |
+| **QSL Info** | Free text. |
+| **QSL Sent / Date Sent** | Tick the checkbox to show the date-sent field. |
+| **Paper QSL / Electronic QSL** | Ticking either shows the **Received** date field; **Days** is calculated from Date Sent and Received. |
+| **Attach / View** | Attach a JPG, TXT or PDF QSL file; the button changes to **View** once one is saved. |
+| **Audio / Load** | Load an audio file; the button changes to **Play**, which opens an embedded audio player. |
+| **Reports** | Custom report checkboxes (labels set in Settings → Custom → Reporting). |
+| **Location / Receiver / Antenna** | Comboboxes filled from the lists in Settings. |
+
+Press **Add Logging** to save the entry (**Clear** empties the form). After a
+save the form resets and the logging list refreshes.
+
+## 4. Editing and deleting loggings
+
+In the logging list, each row has **Edit** and **Delete** actions:
+
+- **Edit** loads the row into the form; make your changes and press
+  **Update Logging** (or **Clear** to cancel the edit).
+- **Delete** asks for confirmation, then removes the entry.
+
+## 5. Station lists (FCC / ISED)
+
+![Station list source options](docs/manual/main-window.png)
+
+After selecting a frequency, matching stations are listed. Choose the data
+source in the header:
+
+- **FCC Data** – US FCC database.
+- **ISED Data** – Canadian ISED database.
+- **Hybrid List** – ISED for Canadian stations, FCC for everything else.
+
+The choice is remembered between runs. Double-click any station row to fill
+the logging form with its call sign, frequency, city, state, country,
+coordinates, distance and bearing.
+
+## 6. Settings
+
+Open **Settings** from the app menu (or press `Ctrl+S`). There are three tabs.
+
+### General
+
+![Settings – General](docs/manual/settings-general.png)
+
+- **Shack Details** – saved **Location** (with latitude/longitude),
+  **Receiver** and **Antenna** comboboxes. Use **+** to add entries.
+- **Miscellaneous** – frequency plans (10 kHz / 9 kHz), distance units,
+  date format, and time zone.
+- **Appearance** – Light, Blue or Dark theme.
+
+### Radio
+
+![Settings – Radio](docs/manual/settings-radio.png)
+
+Choose the **Rig** model, **Polling** interval, and the connection details
+(serial port settings or a network address). Saving starts or restarts the
+app's own `rigctld` daemon.
+
+### Custom
+
+![Settings – Custom](docs/manual/settings-custom.png)
+
+- **Custom Logging Fields** – labels for **Extra 1–4**. A labelled field
+  appears on the logging form.
+- **Reporting** – labels for **Report 1–4**. Labelled reports appear as
+  checkboxes in the **Reports** box on the logging form.
+
+## 7. Importing reference data and loggings
+
+Press `Ctrl+I` (or choose **Import** from the menu).
+
+![Import dialog](docs/manual/import-dialog.png)
+
+- **Reference Data** – **Import FCC** downloads the FCC AM station list;
+  **Import ISED** downloads the Canadian ISED database. Each button shows the
+  date/time of its last import.
+- **Logging Import** – **Select CSV** opens a CSV file and the mapping window.
+
+### Mapping a CSV import
+
+![CSV mapping window](docs/manual/csv-mapping-window.png)
+
+1. Set the **Delimiter** (`,` by default) and press **Reload** if the file uses
+   a different separator.
+2. Choose **Append** to keep existing loggings or **Over Write** to replace
+   them.
+3. Map each logging field to a CSV column. **Notes** can combine up to four
+   columns.
+4. Press **Import**. A dialog reports how many records were imported; **OK**
+   closes the mapping and import windows.
+
+Missing values are filled where possible: the country is inferred from the
+state/province, missing coordinates are looked up from the ISED city table,
+and distance, bearing, sunrise and sunset are calculated. Dates and times in
+the CSV are treated as being in the Settings time zone and stored as UTC.
+
+## 8. Map window
+
+![Map window](docs/manual/map-window.png)
+
+Open it with `Ctrl+M` or from the menu. Countries with a logging are shaded
+red; logged US states and Canadian provinces are green. Yellow markers show
+individual logged stations – hover one to see its call sign, frequency and
+city.
+
+## 9. Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+M` | Open the map window |
+| `Ctrl+S` | Open Settings |
+| `Ctrl+I` | Open the Import dialog |
+| `Ctrl+Q` | Exit |
+
+## 10. Data storage
+
+Everything is stored per user:
+
+| File | Purpose |
+| --- | --- |
+| `settings.json` | All preferences (see below) |
+| `mwlog.db` | SQLite database of loggings |
+| `FCCData.json` / `ISEDData.json` | Cached station lists |
+| `ISEDCities.json` | Cached city coordinates used by imports |
+| `FCCImportTime.txt` / `ISEDImportTime.txt` / `LoggingImportTime.txt` | Last import timestamps |
+| `FCCListSource.txt` | Last station-list source |
+
+On Linux these live in `~/.local/share/mwlog/` (production) or
+`~/.local/share/mwlog-dev/` (development builds). Back up
+`mwlog.db` and `settings.json` to preserve your log and preferences.

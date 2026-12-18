@@ -5,6 +5,9 @@ It is built with **Go** and **Svelte 5** using **Wails v3**, and provides a
 fast, themeable interface for amateur radio operators and DX listeners to track
 their MW band listening activities.
 
+A step-by-step guide with screen captures is in
+[USER-MANUAL.md](USER-MANUAL.md).
+
 ## Features
 
 - **Real-time radio control** — connect to radios through Hamlib's `rigctld`,
@@ -147,7 +150,7 @@ wails3 build DEV=true GOOS=windows  # Development cross-compile
   - **Distance** — show distances in **Kilometers** or **Miles**. Distances are
     always displayed as whole numbers; changing the unit does not alter stored
     data.
-  - **Data Format** — how dates are shown and entered in the logging form and
+  - **Date Format** — how dates are shown and entered in the logging form and
     logging list: **YYYY-MM-DD**, **MM-DD-YYYY**, or **DD-MM-YYYY**. Dates are
     always stored internally in ISO form.
   - **Time Zone** — the zone used to enter and display logging times. Times are
@@ -276,7 +279,7 @@ versions are migrated into the active directory.
 | File                    | Purpose                                       |
 | ----------------------- | --------------------------------------------- |
 | `settings.json`         | User preferences (see below)                  |
-| `radio_log.db`          | SQLite database of logged contacts            |
+| `mwlog.db`              | SQLite database of logged contacts            |
 | `FCCData.json`          | Cached FCC station data                       |
 | `ISEDData.json`         | Cached ISED station data                      |
 | `ISEDCities.json`       | Cached ISED city coordinate lookup            |

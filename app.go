@@ -313,8 +313,10 @@ func NewApp() *App {
 func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOptions) error {
 	a.ctx = ctx
 
-	// Migrate any data files from the old next-to-the-executable layout
-	// into the per-user data directory.
+	// Keep existing data across the database's rename, then migrate any
+	// files from the old next-to-the-executable layout into the per-user
+	// data directory.
+	migrateLogDatabaseName()
 	migrateLegacyData()
 
 	// A fresh installation starts on the FCC list.
@@ -338,7 +340,7 @@ func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOpt
 	}
 
 	// Database file path in the per-user data directory.
-	dbPath, err := appDataPath("radio_log.db")
+	dbPath, err := appDataPath(logDatabaseFile)
 	if err != nil {
 		return fmt.Errorf("failed to resolve database path: %w", err)
 	}

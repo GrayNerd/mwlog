@@ -3,4 +3,8 @@ bin
 node_modules
 frontend/dist
 build/bin
+build/linux/appimage/build
+build/linux/appimage/*.AppImage
+build/linux/appimage/mwlog
+build/linux/appimage/mwlog.png
 /mwlog

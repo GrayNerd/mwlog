@@ -162,52 +162,49 @@
 <svelte:window onkeydown={handleKeydown} />
 
 <div class="player-window">
-  <fieldset class="player-group">
-    <legend>Audio</legend>
-    {#if audioUrl}
-      <div class="player-row">
-        <button
-          type="button"
-          class="speaker"
-          onclick={toggleMute}
-          aria-pressed={muted}
-          aria-label={muted ? "Unmute" : "Mute"}
-          title={muted ? "Unmute" : "Mute"}
-        >
-          {#if muted || volume === 0}
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 9h4l5-4v14l-5-4H4z" />
-              <path class="stroke" d="M16 9l5 6M21 9l-5 6" />
-            </svg>
-          {:else if volume < 0.5}
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 9h4l5-4v14l-5-4H4z" />
-              <path class="stroke" d="M16.5 9.5a4 4 0 0 1 0 5" />
-            </svg>
-          {:else}
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 9h4l5-4v14l-5-4H4z" />
-              <path class="stroke" d="M16 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />
-            </svg>
-          {/if}
-        </button>
-        <input
-          class="volume-slider"
-          type="range"
-          min="0"
-          max="1"
-          step="0.01"
-          value={volume}
-          aria-label="Volume"
-          title={`Volume ${volumeLabel}`}
-          oninput={handleVolumeInput}
-        />
-      </div>
-      <audio class="player" bind:this={audioElement} src={audioUrl} controls></audio>
-    {:else}
-      <p class="empty">No audio attachment.</p>
-    {/if}
-  </fieldset>
+  {#if audioUrl}
+    <audio class="player" bind:this={audioElement} src={audioUrl} controls></audio>
+    <div class="volume-row">
+      <button
+        type="button"
+        class="speaker"
+        onclick={toggleMute}
+        aria-pressed={muted}
+        aria-label={muted ? "Unmute" : "Mute"}
+        title={muted ? "Unmute" : "Mute"}
+      >
+        {#if muted || volume === 0}
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9h4l5-4v14l-5-4H4z" />
+            <path class="stroke" d="M16 9l5 6M21 9l-5 6" />
+          </svg>
+        {:else if volume < 0.5}
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9h4l5-4v14l-5-4H4z" />
+            <path class="stroke" d="M16.5 9.5a4 4 0 0 1 0 5" />
+          </svg>
+        {:else}
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9h4l5-4v14l-5-4H4z" />
+            <path class="stroke" d="M16 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" />
+          </svg>
+        {/if}
+      </button>
+      <input
+        class="volume-slider"
+        type="range"
+        min="0"
+        max="1"
+        step="0.01"
+        value={volume}
+        aria-label="Volume"
+        title={`Volume ${volumeLabel}`}
+        oninput={handleVolumeInput}
+      />
+    </div>
+  {:else}
+    <p class="empty">No audio attachment.</p>
+  {/if}
 
   {#if message}
     <p class="message {messageIsError ? 'error' : ''}" role="status">{message}</p>
@@ -250,25 +247,10 @@
     flex-direction: column;
     width: 100%;
     height: 100%;
-    padding: 10px 16px 10px;
+    padding: 10px 14px 10px;
     box-sizing: border-box;
     color: var(--fg);
     background: var(--bg);
-  }
-
-  .player-group {
-    margin: 0;
-    padding: 6px 10px 10px;
-    border: 1px solid var(--border-strong);
-    border-radius: 6px;
-    min-width: 0;
-  }
-
-  .player-group legend {
-    padding: 0 6px;
-    font-size: 9pt;
-    font-weight: 600;
-    color: var(--fg-dim);
   }
 
   .player {
@@ -276,14 +258,13 @@
     height: 30px;
   }
 
-  /* The speaker icon doubles as the mute button and sits on the same row as the
-     volume slider, so volume is one combined control rather than a separate
-     block. The native player has no volume control of its own. */
-  .player-row {
+  /* The native player has no volume control, so the speaker (the mute button)
+     and the slider sit on their own row directly below it. */
+  .volume-row {
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin-bottom: 6px;
+    gap: 6px;
+    margin-top: 6px;
   }
 
   .speaker {
@@ -291,22 +272,27 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 26px;
+    width: 24px;
+    height: 20px;
     padding: 0;
     border: 0;
-    border-radius: 4px;
+    border-radius: 3px;
     background: transparent;
-    color: var(--fg);
+    /* Same grey as the native control's own speaker icon and track. */
+    color: #c4c7c5;
     cursor: pointer;
   }
 
+  .speaker:hover {
+    color: var(--fg);
+  }
+
   .speaker svg {
-    width: 20px;
-    height: 20px;
+    width: 17px;
+    height: 17px;
     fill: currentColor;
     stroke: currentColor;
-    stroke-width: 1.6;
+    stroke-width: 1.7;
     stroke-linecap: round;
     fill-rule: evenodd;
   }
@@ -315,12 +301,56 @@
     fill: none;
   }
 
+  /* Matched to the native media control: a thin grey track with a small thumb,
+     rather than the full-height accent-coloured slider. */
   .volume-slider {
     flex: 1 1 auto;
     min-width: 0;
-    height: 16px;
+    height: 12px;
+    margin: 0;
     cursor: pointer;
-    accent-color: var(--accent);
+    background: transparent;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  .volume-slider::-webkit-slider-runnable-track {
+    height: 3px;
+    border-radius: 2px;
+    background: #8f9490;
+  }
+
+  .volume-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 9px;
+    height: 9px;
+    margin-top: -3px;
+    border: 0;
+    border-radius: 50%;
+    background: #d8dbd8;
+  }
+
+  .volume-slider:hover::-webkit-slider-thumb {
+    background: #ffffff;
+  }
+
+  .volume-slider::-moz-range-track {
+    height: 3px;
+    border-radius: 2px;
+    background: #8f9490;
+  }
+
+  .volume-slider::-moz-range-thumb {
+    width: 9px;
+    height: 9px;
+    border: 0;
+    border-radius: 50%;
+    background: #d8dbd8;
+  }
+
+  .volume-slider:hover::-moz-range-thumb {
+    background: #ffffff;
   }
 
   .empty {

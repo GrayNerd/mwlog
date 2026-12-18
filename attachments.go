@@ -298,7 +298,7 @@ func (a *App) ShowAudioPlayerWindow(loggingID int) error {
 		Name:             audioPlayerWindowName,
 		Title:            "Audio",
 		Width:            420,
-		Height:           196,
+		Height:           122,
 		DisableResize:    true,
 		InitialPosition:  application.WindowCentered,
 		URL:              "/#audioplayer",

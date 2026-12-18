@@ -278,13 +278,14 @@
     border: 0;
     border-radius: 3px;
     background: transparent;
-    /* Same grey as the native control's own speaker icon and track. */
-    color: #c4c7c5;
+    /* The native control's glyph colour, rgba(255,255,255,0.64) over the pill. */
+    color: #a3a3a3;
     cursor: pointer;
   }
 
   .speaker:hover {
-    color: var(--fg);
+    /* Brightens the way the native glyphs do when hovered. */
+    color: #ffffff;
   }
 
   .speaker svg {
@@ -301,8 +302,11 @@
     fill: none;
   }
 
-  /* Matched to the native media control: a thin grey track with a small thumb,
-     rather than the full-height accent-coloured slider. */
+  /* Matched to WebKitGTK 6.0's own inline audio control, measured by rendering
+     it: a rounded pill of #333334 with a 31px bar height, glyphs at #a3a3a3
+     (rgba(255,255,255,0.64)), a 5px seek track (played #979797, remaining
+     #49494a) and a #cccccc thumb. The slider below reuses those colours at a
+     smaller scale so it reads as part of the same control. */
   .volume-slider {
     flex: 1 1 auto;
     min-width: 0;
@@ -317,7 +321,7 @@
   .volume-slider::-webkit-slider-runnable-track {
     height: 3px;
     border-radius: 2px;
-    background: #8f9490;
+    background: #49494a;
   }
 
   .volume-slider::-webkit-slider-thumb {
@@ -328,7 +332,7 @@
     margin-top: -3px;
     border: 0;
     border-radius: 50%;
-    background: #d8dbd8;
+    background: #cccccc;
   }
 
   .volume-slider:hover::-webkit-slider-thumb {
@@ -338,7 +342,7 @@
   .volume-slider::-moz-range-track {
     height: 3px;
     border-radius: 2px;
-    background: #8f9490;
+    background: #49494a;
   }
 
   .volume-slider::-moz-range-thumb {
@@ -346,7 +350,7 @@
     height: 9px;
     border: 0;
     border-radius: 50%;
-    background: #d8dbd8;
+    background: #cccccc;
   }
 
   .volume-slider:hover::-moz-range-thumb {

@@ -116,7 +116,6 @@ func importedBool(value string) int {
 // SelectLoggingCSVFile opens a file picker, reads the selected CSV, stores it
 // for the mapping window, and opens that window. It returns the selection.
 func (a *App) SelectLoggingCSVFile() (*LoggingImportSelection, error) {
-	mode := "append"
 	path, err := application.Get().Dialog.OpenFile().
 		SetTitle("Import Loggings").
 		AddFilter("CSV files", "*.csv;*.tsv;*.txt").
@@ -137,7 +136,6 @@ func (a *App) SelectLoggingCSVFile() (*LoggingImportSelection, error) {
 	if err != nil {
 		return nil, err
 	}
-	selection.Mode = mode
 
 	a.pendingLoggingMu.Lock()
 	a.pendingLoggingImport = selection
@@ -366,6 +364,7 @@ func (a *App) ImportLoggingCSV(mapping LoggingImportMapping) (int, error) {
 
 	settings := a.currentSettings()
 	timeZone := settings.TimeZone
+	shackLat, shackLon := shackCoordinates(settings.Location)
 
 	imported := 0
 
@@ -464,10 +463,10 @@ func (a *App) ImportLoggingCSV(mapping LoggingImportMapping) (int, error) {
 		// Calculate distance/bearing when missing and coordinates are known.
 		if latOK && lonOK && latVal != 0 && lonVal != 0 {
 			if distance == "" {
-				distance = strconv.FormatFloat(round(calculateDistance(myLatitude, myLongitude, latVal, lonVal), 2), 'f', -1, 64)
+				distance = strconv.FormatFloat(round(calculateDistance(shackLat, shackLon, latVal, lonVal), 2), 'f', -1, 64)
 			}
 			if bearing == "" {
-				bearing = strconv.FormatFloat(round(calculateBearing(myLatitude, myLongitude, latVal, lonVal), 1), 'f', -1, 64)
+				bearing = strconv.FormatFloat(round(calculateBearing(shackLat, shackLon, latVal, lonVal), 1), 'f', -1, 64)
 			}
 		}
 
@@ -486,6 +485,13 @@ func (a *App) ImportLoggingCSV(mapping LoggingImportMapping) (int, error) {
 		// The CSV date/time are in the configured Settings time zone; convert
 		// to UTC for storage, the same way the logging form does.
 		dateHeard, timeHeard := convertImportDateTimeToUTC(localDate, localTime, timeZone)
+
+		// call_sign and frequency are required columns; skip incomplete rows
+		// rather than importing blanks.
+		if callSign == "" || frequency == "" {
+			fmt.Printf("warning: skipping CSV row %d: call sign and frequency are required\n", imported+1)
+			continue
+		}
 
 		if _, err := stmt.Exec(callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslSentDate, qslPaper, qslEmail, dateRcvd, extra1, extra2, extra3, extra4, report1, report2, report3, report4, location, receiver, antenna); err != nil {
 			return 0, fmt.Errorf("could not import row %d: %w", imported+1, err)

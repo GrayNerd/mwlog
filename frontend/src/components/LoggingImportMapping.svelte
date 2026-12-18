@@ -415,15 +415,11 @@
     font-size: 8pt;
   }
   .reload-button {
-    background: var(--bg-panel);
-    color: var(--fg);
     padding: 5px 10px;
-    border: 1px solid var(--border-strong);
     border-radius: 4px;
     cursor: pointer;
     font: inherit;
   }
-  .reload-button:disabled { opacity: 0.6; cursor: not-allowed; }
 
   .file-info {
     margin-bottom: 10px;
@@ -512,35 +508,19 @@
   }
 
   .import-button, .ok-button {
-    background: var(--success);
-    color: white;
     padding: 8px 16px;
-    border: none;
     border-radius: 4px;
     cursor: pointer;
     font-weight: bold;
     min-width: 90px;
-  }
-
-  .import-button:disabled, .ok-button:disabled {
-    background: var(--success-dark);
-    cursor: not-allowed;
   }
 
   .secondary-button {
-    background: var(--bg-panel);
-    color: var(--fg);
     padding: 8px 16px;
-    border: 1px solid var(--border-strong);
     border-radius: 4px;
     cursor: pointer;
     font-weight: bold;
     min-width: 90px;
-  }
-
-  .secondary-button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
   }
 
   .dialog-backdrop {

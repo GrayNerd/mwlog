@@ -68,7 +68,7 @@ func TestMergeISEDStation(t *testing.T) {
 		Status:     "CP",
 	}
 
-	mergeISEDStation(&first, second)
+	mergeISEDStation(&first, second, 0, 0)
 
 	if first.City != "Aberdeen" {
 		t.Errorf("city should keep the first listing, got %q", first.City)
@@ -92,7 +92,7 @@ func TestMergeISEDStation(t *testing.T) {
 		Latitude:  45,
 		Longitude: -75,
 		Status:    "CP",
-	})
+	}, 0, 0)
 	if empty.City != "Somewhere" || empty.Status != "CP" {
 		t.Errorf("missing fields were not filled: %+v", empty)
 	}

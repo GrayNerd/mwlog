@@ -21,20 +21,18 @@ func (a *App) ClearPendingAttachments() {
 	a.pendingAttachMu.Unlock()
 }
 
-// takePendingAttachments returns and clears the pending attachment blobs.
-func (a *App) takePendingAttachments() (qsl []byte, audio []byte) {
+// pendingAttachments returns copies of the attachments chosen for the next
+// logging. They are only cleared (ClearPendingAttachments) once the logging
+// has been saved, so a failed insert does not lose the chosen files.
+func (a *App) pendingAttachments() (qsl []byte, audio []byte) {
 	a.pendingAttachMu.Lock()
 	defer a.pendingAttachMu.Unlock()
 	if a.pendingQSLSet {
-		qsl = a.pendingQSL
+		qsl = append([]byte(nil), a.pendingQSL...)
 	}
 	if a.pendingAudioSet {
-		audio = a.pendingAudio
+		audio = append([]byte(nil), a.pendingAudio...)
 	}
-	a.pendingQSL = nil
-	a.pendingQSLSet = false
-	a.pendingAudio = nil
-	a.pendingAudioSet = false
 	return qsl, audio
 }
 
@@ -54,7 +52,7 @@ func (a *App) PickQSLAttachment(loggingID int) (bool, error) {
 		return false, nil
 	}
 
-	content, err := readAttachmentFile(path)
+	content, err := readAttachmentFile(path, 100<<20)
 	if err != nil {
 		return false, err
 	}
@@ -92,7 +90,9 @@ func (a *App) PickAudioAttachment(loggingID int) (bool, error) {
 		return false, nil
 	}
 
-	content, err := readAttachmentFile(path)
+	// Audio is played back through the webview as a base64 data URL, so keep
+	// it small enough that the encoded copy still fits comfortably in memory.
+	content, err := readAttachmentFile(path, 20<<20)
 	if err != nil {
 		return false, err
 	}
@@ -115,13 +115,15 @@ func (a *App) PickAudioAttachment(loggingID int) (bool, error) {
 	return true, nil
 }
 
-func readAttachmentFile(path string) ([]byte, error) {
+// readAttachmentFile reads a picked file, refusing files larger than
+// maxBytes so huge blobs never reach the database or the webview.
+func readAttachmentFile(path string, maxBytes int64) ([]byte, error) {
 	info, err := os.Stat(path)
 	if err != nil {
 		return nil, fmt.Errorf("could not read attachment: %w", err)
 	}
-	if info.Size() > 100<<20 {
-		return nil, fmt.Errorf("attachment is larger than 100 MB")
+	if info.Size() > maxBytes {
+		return nil, fmt.Errorf("attachment is larger than %d MB", maxBytes>>20)
 	}
 	content, err := os.ReadFile(path)
 	if err != nil {
@@ -184,19 +186,26 @@ func (a *App) ViewQSLAttachment(loggingID int) error {
 	} else if len(content) >= 3 && content[0] == 0xFF && content[1] == 0xD8 && content[2] == 0xFF {
 		ext = ".jpg"
 	}
-	tmp, err := os.CreateTemp("", "mwlog-qsl-*"+ext)
+	// Write to a stable per-logging file in the cache directory and overwrite
+	// it each time, so viewing attachments does not litter the temp dir with
+	// one new file per click.
+	dir, err := os.UserCacheDir()
 	if err != nil {
-		return fmt.Errorf("could not create temporary file: %w", err)
+		dir = os.TempDir()
 	}
-	path := tmp.Name()
-	if _, err := tmp.Write(content); err != nil {
-		tmp.Close()
-		os.Remove(path)
+	dir = filepath.Join(dir, "mwlog")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return fmt.Errorf("could not create cache directory: %w", err)
+	}
+	// Drop older copies with a different extension for this logging.
+	if stale, err := filepath.Glob(filepath.Join(dir, fmt.Sprintf("qsl-%d.*", loggingID))); err == nil {
+		for _, old := range stale {
+			os.Remove(old)
+		}
+	}
+	path := filepath.Join(dir, fmt.Sprintf("qsl-%d%s", loggingID, ext))
+	if err := os.WriteFile(path, content, 0o600); err != nil {
 		return fmt.Errorf("could not write temporary file: %w", err)
-	}
-	if err := tmp.Close(); err != nil {
-		os.Remove(path)
-		return err
 	}
 	if err := application.Get().Browser.OpenFile(path); err != nil {
 		// Fall back to the operating system's opener.

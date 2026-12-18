@@ -16,11 +16,9 @@
     onDeleteLogging,
   } = $props();
   let localTableInitialized = $state(false);
-  let tableInitialized = $state(false);
 
   // Expose the table instance so parent component can access it
   let table = $state.raw();
-  let loading = $state(false);
   let error = $state(null);
   let pendingDelete = $state(null);
   let cancelDeleteButton = $state();
@@ -308,7 +306,6 @@
       table.on("tableBuilt", function () {
         console.log("✅ Table built successfully");
         localTableInitialized = true;
-        tableInitialized = true;
 
         // Notify parent that table is ready
         onTableInitialized?.({ tableInitialized: true });
@@ -726,31 +723,6 @@
     height: 22px !important;
   }
 
-  :global(.edit-btn) {
-    background: #2196f3;
-    color: white;
-  }
-
-  :global(.edit-btn:hover) {
-    background: #1976d2;
-  }
-
-  :global(.edit-btn:disabled),
-  :global(.delete-btn:disabled) {
-    background: #666 !important;
-    cursor: not-allowed;
-    opacity: 0.5;
-  }
-
-  :global(.delete-btn) {
-    background: var(--danger);
-    color: white;
-  }
-
-  :global(.delete-btn:hover) {
-    background: var(--danger-dark);
-  }
-
   /* Remove extra padding from action column cells */
   :global(.tabulator-cell[title="Actions"]) {
     padding: 2px 4px !important;
@@ -810,28 +782,9 @@
 
   .dialog-buttons button {
     padding: 8px 16px;
-    border: 1px solid transparent;
     border-radius: 4px;
     cursor: pointer;
-    color: var(--fg);
     font-weight: bold;
   }
 
-  .dialog-cancel {
-    background: var(--bg-hover);
-    border-color: var(--border-strong) !important;
-  }
-
-  .dialog-cancel:hover {
-    background: var(--bg-header);
-  }
-
-  .dialog-delete {
-    background: var(--danger);
-    color: white;
-  }
-
-  .dialog-delete:hover {
-    background: var(--danger-dark);
-  }
 </style>

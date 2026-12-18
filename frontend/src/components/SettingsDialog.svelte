@@ -40,7 +40,6 @@
 
   // The settings as last loaded or saved; the form edits `settings` and Save
   // sends the whole object back.
-  let clean = $state(null);
   let settings = $state({
     radioAddress: "localhost:4532",
     rigModel: 0,
@@ -366,7 +365,6 @@
   async function loadCurrent() {
     try {
       const current = await GetSettings();
-      clean = current;
       settings = { ...current };
       settings.locations = settings.locations || [];
       settings.receivers = settings.receivers || [];
@@ -425,7 +423,6 @@
     try {
       const saved = collect();
       await SaveSettings(saved);
-      clean = saved;
       closeWindow();
     } catch (err) {
       show(err.message || String(err), true);
@@ -1127,19 +1124,11 @@
 
   .tab-button {
     padding: 9px 14px;
-    border: none;
-    background: var(--bg-panel);
-    color: var(--fg);
     cursor: pointer;
     border-radius: 4px 4px 0 0;
     margin-right: 2px;
     font-weight: bold;
     font-size: 11pt;
-  }
-
-  .tab-button.active {
-    background: var(--bg-header);
-    color: var(--accent);
   }
 
   .settings-form {
@@ -1239,10 +1228,7 @@
     width: 2.2rem;
     height: 2.2rem;
     padding: 0;
-    border: 1px solid var(--border);
     border-radius: 4px;
-    background: var(--bg-header);
-    color: var(--accent);
     font-size: 13pt;
     font-weight: bold;
     line-height: 1;
@@ -1251,7 +1237,6 @@
   }
 
   .add-button:hover {
-    background: var(--bg-hover);
     border-color: var(--accent);
   }
 
@@ -1411,27 +1396,20 @@
   }
 
   .save-button {
-    background: var(--success);
     padding: 8px 16px;
-    border: none;
     border-radius: 4px;
     cursor: pointer;
-    color: white;
     font-weight: bold;
   }
 
   .save-button:disabled {
-    background: var(--success-dark);
     cursor: wait;
   }
 
   .cancel-button {
-    background: var(--danger);
     padding: 8px 16px;
-    border: none;
     border-radius: 4px;
     cursor: pointer;
-    color: white;
     font-weight: bold;
   }
 </style>

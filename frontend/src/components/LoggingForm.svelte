@@ -136,7 +136,9 @@
       lastValidCountry = canonical || "";
       countryInvalid = !canonical && String(formData.country ?? "").trim() !== "";
       if (canonical && formData.country !== canonical) {
-        formData.country = canonical;
+        // The parent owns formData; commit through its callback instead of
+        // mutating the bound prop from an effect.
+        handleCountryInput(canonical);
       }
     }
   });
@@ -1590,10 +1592,7 @@
 
   button {
     padding: 5px 13px;
-    border: none;
     border-radius: 4px;
-    background: var(--accent);
-    color: var(--bg);
     font-weight: bold;
     cursor: pointer;
     transition: all 0.3s;
@@ -1601,30 +1600,11 @@
   }
 
   button:hover:not(:disabled) {
-    background: var(--accent-strong);
     transform: translateY(-1px);
   }
 
   button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
     transform: none;
-  }
-
-  .update-btn {
-    background: var(--success);
-  }
-
-  .update-btn:hover:not(:disabled) {
-    background: var(--success-dark);
-  }
-
-  .cancel-btn {
-    background: var(--danger);
-  }
-
-  .cancel-btn:hover:not(:disabled) {
-    background: var(--danger-dark);
   }
 
   #state {
@@ -1714,16 +1694,6 @@
   .location-number {
     text-align: right;
     min-width: 70px;
-  }
-
-  .clear-btn {
-    background: var(--danger) !important;
-    color: white !important;
-  }
-
-  .clear-btn:hover:not(:disabled) {
-    background: var(--danger-dark) !important;
-    transform: translateY(-1px);
   }
 
   /* Responsive adjustments */

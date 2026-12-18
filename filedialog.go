@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os/exec"
@@ -29,16 +30,21 @@ func chooseFile(title string, filters []fileDialogFilter) (string, error) {
 				args = append(args, "--file-filter="+f.name+" | "+strings.Join(f.patterns, " "))
 			}
 			cmd := exec.Command(zenity, args...)
+			var stderr bytes.Buffer
+			cmd.Stderr = &stderr
 			output, err := cmd.Output()
 			if err == nil {
 				return strings.TrimSpace(string(output)), nil
 			}
 			var exitErr *exec.ExitError
-			if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
-				return "", nil // cancelled
-			}
-			if _, ok := err.(*exec.ExitError); ok {
-				// zenity ran but failed (e.g. no display); try the Wails dialog.
+			if errors.As(err, &exitErr) {
+				// zenity exits 1 both when the user cancels and when it
+				// fails; it only explains failures on stderr.
+				if exitErr.ExitCode() == 1 && stderr.Len() == 0 {
+					return "", nil // cancelled
+				}
+				// zenity ran but failed (bad filter, no display, ...): fall
+				// through to the Wails dialog.
 			} else {
 				return "", fmt.Errorf("could not open file dialog: %w", err)
 			}

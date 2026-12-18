@@ -41,8 +41,10 @@ type stationPowerInfo struct {
 }
 
 // ImportFCCFromWeb downloads the FCC AM Query result and replaces
-// FCCData.json with it. It returns the number of stations that were saved.
-func ImportFCCFromWeb() (int, error) {
+// FCCData.json with it. shackLat/shackLon are the listener's coordinates,
+// used to precompute each station's distance and bearing. It returns the
+// number of stations that were saved.
+func ImportFCCFromWeb(shackLat, shackLon float64) (int, error) {
 	client := &http.Client{Timeout: 3 * time.Minute}
 
 	req, err := http.NewRequest(http.MethodGet, fccImportURL, nil)
@@ -68,7 +70,7 @@ func ImportFCCFromWeb() (int, error) {
 		return 0, fmt.Errorf("could not read FCC data: %w", err)
 	}
 
-	data, err := parseFCCContent(content)
+	data, err := parseFCCContent(content, shackLat, shackLon)
 	if err != nil {
 		return 0, err
 	}
@@ -146,7 +148,8 @@ func readImportTime(timeFile, dataFile string) (string, error) {
 }
 
 // parseFCCContent parses the pipe-delimited FCC records held in content.
-func parseFCCContent(content []byte) ([]CSVRow, error) {
+// Distance and bearing are measured from shackLat/shackLon.
+func parseFCCContent(content []byte, shackLat, shackLon float64) ([]CSVRow, error) {
 	// Convert from Windows-1252 to UTF-8
 	decoder := charmap.Windows1252.NewDecoder()
 	utf8Content, err := decoder.Bytes(content)
@@ -187,11 +190,12 @@ func parseFCCContent(content []byte) ([]CSVRow, error) {
 		return nil, fmt.Errorf("CSV file is empty")
 	}
 
-	return processFCCRecords(records)
+	return processFCCRecords(records, shackLat, shackLon)
 }
 
-// processFCCRecords processes the FCC records and converts them to CSVRow structs
-func processFCCRecords(records [][]string) ([]CSVRow, error) {
+// processFCCRecords processes the FCC records and converts them to CSVRow
+// structs, measuring distance and bearing from shackLat/shackLon.
+func processFCCRecords(records [][]string, shackLat, shackLon float64) ([]CSVRow, error) {
 	stationData := make(map[string]*stationPowerInfo)
 	var orderedStations []string
 
@@ -297,8 +301,8 @@ func processFCCRecords(records [][]string) ([]CSVRow, error) {
 		distance := 0.0
 		bearing := 0.0
 		if !hasDash && latitude != 0 && longitude != 0 {
-			distance = calculateDistance(myLatitude, myLongitude, latitude, longitude)
-			bearing = calculateBearing(myLatitude, myLongitude, latitude, longitude)
+			distance = calculateDistance(shackLat, shackLon, latitude, longitude)
+			bearing = calculateBearing(shackLat, shackLon, latitude, longitude)
 		}
 
 		// Pad frequency to 5 characters with leading spaces

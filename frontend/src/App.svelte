@@ -138,39 +138,27 @@
     );
   });
 
-  // Update the table when filteredLoggings changes
+  // Refresh the logging table when its filter inputs change. The refresh
+  // hits the database, so it is debounced: typing a call sign or frequency
+  // only queries once the input settles.
   $effect(() => {
-    if (formData.callSign && formData.callSign.trim() !== "") {
-      if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
-        GetAllLoggings().then((allLoggings) => {
-          loggingListRef.refreshTable(allLoggings);
-        });
-      }
-    } else if (selectedFrequency !== null && selectedFrequency !== undefined) {
-      if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
-        GetAllLoggings().then((allLoggings) => {
-          loggingListRef.refreshTable(allLoggings);
-        });
-      }
-    } else if (formData.frequency && formData.frequency.trim() !== "") {
-      const freq = parseFloat(formData.frequency);
-      if (!isNaN(freq)) {
-        if (
-          loggingListRef &&
-          typeof loggingListRef.refreshTable === "function"
-        ) {
-          GetAllLoggings().then((allLoggings) => {
-            loggingListRef.refreshTable(allLoggings);
-          });
-        }
-      }
-    } else {
-      if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
-        GetAllLoggings().then((allLoggings) => {
-          loggingListRef.refreshTable(allLoggings);
-        });
-      }
+    // Track the filter inputs (and the table reference) this refresh uses.
+    formData.callSign;
+    formData.frequency;
+    selectedFrequency;
+    if (!loggingListRef || typeof loggingListRef.refreshTable !== "function") {
+      return;
     }
+
+    const timer = setTimeout(async () => {
+      try {
+        const allLoggings = await GetAllLoggings();
+        await loggingListRef.refreshTable(allLoggings);
+      } catch (err) {
+        console.error("Could not refresh loggings:", err);
+      }
+    }, 250);
+    return () => clearTimeout(timer);
   });
 
   function updateFrequencyDisplay() {
@@ -1750,10 +1738,6 @@
     gap: 8px;
     min-width: 0;
     height: 100%;
-  }
-
-  .error-message:hover {
-    background: var(--danger-dark);
   }
 
   .close-btn {

@@ -35,8 +35,10 @@ const isedCitiesFile = "ISEDCities.json"
 
 // ImportISEDFromWeb downloads the ISED broadcast archive, extracts
 // amstatio.dbf, converts it to the same shape as the FCC data, and replaces
-// ISEDData.json. It returns the number of stations that were saved.
-func ImportISEDFromWeb() (int, error) {
+// ISEDData.json. shackLat/shackLon are the listener's coordinates, used to
+// precompute each station's distance and bearing. It returns the number of
+// stations that were saved.
+func ImportISEDFromWeb(shackLat, shackLon float64) (int, error) {
 	client := &http.Client{Timeout: 5 * time.Minute}
 
 	req, err := http.NewRequest(http.MethodGet, isedImportURL, nil)
@@ -103,7 +105,7 @@ func ImportISEDFromWeb() (int, error) {
 		fmt.Printf("warning: could not save the ISED city table: %v\n", err)
 	}
 
-	data, err := parseISEDDBF(dbfContent, cities)
+	data, err := parseISEDDBF(dbfContent, cities, shackLat, shackLon)
 	if err != nil {
 		return 0, err
 	}
@@ -336,7 +338,7 @@ func parseISEDCities(content []byte) (map[string]cityCoordinate, error) {
 // 3 callsign, 4 frequency, 6 latitude, 7 longitude, 42 day power and
 // 45 night power. Stations without coordinates borrow them from the matching
 // city.dbf row.
-func parseISEDDBF(content []byte, cities map[string]cityCoordinate) ([]CSVRow, error) {
+func parseISEDDBF(content []byte, cities map[string]cityCoordinate, shackLat, shackLon float64) ([]CSVRow, error) {
 	records, err := readDBFRecords(content)
 	if err != nil {
 		return nil, err
@@ -384,8 +386,8 @@ func parseISEDDBF(content []byte, cities map[string]cityCoordinate) ([]CSVRow, e
 		}
 
 		if latitude != 0 && longitude != 0 {
-			row.Distance = round(calculateDistance(myLatitude, myLongitude, latitude, longitude), 2)
-			row.Bearing = round(calculateBearing(myLatitude, myLongitude, latitude, longitude), 1)
+			row.Distance = round(calculateDistance(shackLat, shackLon, latitude, longitude), 2)
+			row.Bearing = round(calculateBearing(shackLat, shackLon, latitude, longitude), 1)
 		}
 
 		if callSign == "" {
@@ -395,7 +397,7 @@ func parseISEDDBF(content []byte, cities map[string]cityCoordinate) ([]CSVRow, e
 
 		key := callSign + "|" + row.Khz
 		if existing, ok := index[key]; ok {
-			mergeISEDStation(&data[existing], row)
+			mergeISEDStation(&data[existing], row, shackLat, shackLon)
 			continue
 		}
 
@@ -409,7 +411,7 @@ func parseISEDDBF(content []byte, cities map[string]cityCoordinate) ([]CSVRow, e
 // mergeISEDStation fills gaps in the first listing of a station from a later
 // listing. Present values win, except that a zero/missing power is replaced
 // when the later listing has a usable one.
-func mergeISEDStation(existing *CSVRow, next CSVRow) {
+func mergeISEDStation(existing *CSVRow, next CSVRow, shackLat, shackLon float64) {
 	if existing.City == "" {
 		existing.City = next.City
 	}
@@ -446,10 +448,10 @@ func mergeISEDStation(existing *CSVRow, next CSVRow) {
 	// distance and bearing recalculated from the combined position.
 	if mergedCoordinates && existing.Latitude != 0 && existing.Longitude != 0 {
 		if existing.Distance == 0 {
-			existing.Distance = round(calculateDistance(myLatitude, myLongitude, existing.Latitude, existing.Longitude), 2)
+			existing.Distance = round(calculateDistance(shackLat, shackLon, existing.Latitude, existing.Longitude), 2)
 		}
 		if existing.Bearing == 0 {
-			existing.Bearing = round(calculateBearing(myLatitude, myLongitude, existing.Latitude, existing.Longitude), 1)
+			existing.Bearing = round(calculateBearing(shackLat, shackLon, existing.Latitude, existing.Longitude), 1)
 		}
 	}
 }

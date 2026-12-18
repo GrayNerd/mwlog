@@ -9,6 +9,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -72,6 +73,18 @@ type LocationEntry struct {
 type EquipmentConfig struct {
 	Receiver string `json:"receiver"`
 	Antenna  string `json:"antenna"`
+}
+
+// shackCoordinates returns the listener's coordinates for distance and
+// bearing calculations. Unset or unparsable values fall back to the built-in
+// default location.
+func shackCoordinates(location LocationConfig) (float64, float64) {
+	lat, latErr := strconv.ParseFloat(strings.TrimSpace(location.Latitude), 64)
+	lon, lonErr := strconv.ParseFloat(strings.TrimSpace(location.Longitude), 64)
+	if latErr != nil || lonErr != nil || math.Abs(lat) > 90 || math.Abs(lon) > 180 {
+		return myLatitude, myLongitude
+	}
+	return lat, lon
 }
 
 type Logging struct {
@@ -240,7 +253,8 @@ func (a *App) ShowFCCImportDialog() {
 // ImportFCCFromWeb downloads the FCC AM list and replaces the stored FCC data.
 // It returns the number of stations that were saved.
 func (a *App) ImportFCCFromWeb() (int, error) {
-	count, err := ImportFCCFromWeb()
+	shackLat, shackLon := shackCoordinates(a.currentSettings().Location)
+	count, err := ImportFCCFromWeb(shackLat, shackLon)
 	if err != nil {
 		return 0, err
 	}
@@ -259,7 +273,8 @@ func (a *App) GetFCCImportTime() (string, error) {
 // ImportISEDFromWeb downloads the ISED archive and replaces the stored ISED
 // station data. It returns the number of stations that were saved.
 func (a *App) ImportISEDFromWeb() (int, error) {
-	count, err := ImportISEDFromWeb()
+	shackLat, shackLon := shackCoordinates(a.currentSettings().Location)
+	count, err := ImportISEDFromWeb(shackLat, shackLon)
 	if err != nil {
 		return 0, err
 	}
@@ -576,6 +591,13 @@ func (a *App) GetAllLoggings() ([]Logging, error) {
 
 func (a *App) AddLogging(callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo string, qslSent int, qslSentDate string, qslPaper, qslEmail int, dateRcvd string, extra1, extra2, extra3, extra4 string, report1, report2, report3, report4 int, location, receiver, antenna string) error {
 	callSign = strings.ToUpper(strings.TrimSpace(callSign))
+	frequency = strings.TrimSpace(frequency)
+	if callSign == "" {
+		return fmt.Errorf("call sign is required")
+	}
+	if frequency == "" {
+		return fmt.Errorf("frequency is required")
+	}
 
 	tableExists, err := a.tableExists()
 	if err != nil {
@@ -586,7 +608,7 @@ func (a *App) AddLogging(callSign, frequency, city, state, country, power, dateH
 		return fmt.Errorf("loggings table does not exist")
 	}
 
-	qslBlob, audioBlob := a.takePendingAttachments()
+	qslBlob, audioBlob := a.pendingAttachments()
 
 	query := `INSERT INTO loggings (call_sign, frequency, city, state, country, power, date_heard, time_heard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qsl_info, qsl_sent, qsl_sent_date, qsl_paper, qsl_email, date_rcvd, extra1, extra2, extra3, extra4, report1, report2, report3, report4, location, receiver, antenna, qsl_attach, audio_attach)
 	          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -594,11 +616,20 @@ func (a *App) AddLogging(callSign, frequency, city, state, country, power, dateH
 	if err != nil {
 		return fmt.Errorf("failed to insert logging: %v", err)
 	}
+	// The attachments are part of the saved row now.
+	a.ClearPendingAttachments()
 	return nil
 }
 
 func (a *App) UpdateLogging(id int, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo string, qslSent int, qslSentDate string, qslPaper, qslEmail int, dateRcvd string, extra1, extra2, extra3, extra4 string, report1, report2, report3, report4 int, location, receiver, antenna string) error {
 	callSign = strings.ToUpper(strings.TrimSpace(callSign))
+	frequency = strings.TrimSpace(frequency)
+	if callSign == "" {
+		return fmt.Errorf("call sign is required")
+	}
+	if frequency == "" {
+		return fmt.Errorf("frequency is required")
+	}
 
 	tableExists, err := a.tableExists()
 	if err != nil {

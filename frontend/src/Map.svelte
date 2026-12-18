@@ -305,6 +305,8 @@
 
   let logged = $state.raw(buildLogged([]));
 
+  // Note: this effect writes `logged`, which it does not read back, so it
+  // cannot retrigger itself. Keep it that way if more styling state is added.
   $effect(() => {
     if (loggings && countriesLayer && statesLayer) {
       logged = buildLogged(loggings);

@@ -303,10 +303,7 @@
     width: 130px;
     min-width: 130px;
     box-sizing: border-box;
-    background: var(--success);
-    color: white;
     padding: 8px 12px;
-    border: none;
     border-radius: 4px;
     cursor: pointer;
     font-weight: bold;
@@ -314,26 +311,17 @@
   }
 
   .import-button:disabled {
-    background: var(--success-dark);
     cursor: wait;
   }
 
   .ok-button {
-    background: var(--bg-panel);
-    color: var(--fg);
     padding: 8px 20px;
-    border: 1px solid var(--border-strong);
     border-radius: 4px;
     cursor: pointer;
     font-weight: bold;
   }
 
-  .ok-button:hover:not(:disabled) {
-    background: var(--bg-hover);
-  }
-
   .ok-button:disabled {
-    opacity: 0.6;
     cursor: wait;
   }
 </style>

@@ -31,6 +31,8 @@ func init() {
 	application.RegisterEvent[FrequencySteps]("frequencyStepsChanged")
 	application.RegisterEvent[CustomFields]("customFieldsChanged")
 	application.RegisterEvent[ShackChoices]("shackChoicesChanged")
+	application.RegisterEvent[AudioAttachmentChange]("audioAttachmentChanged")
+	application.RegisterEvent[int]("audioPlayerTarget")
 }
 
 // main function serves as the application's entry point. It initializes the

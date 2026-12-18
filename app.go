@@ -53,7 +53,10 @@ type App struct {
 	pendingQSLSet   bool
 	pendingAudio    []byte
 	pendingAudioSet bool
-	pendingAttachMu sync.Mutex
+	// audioPlayerTarget is the logging the audio player window is showing.
+	// It is guarded by pendingAttachMu alongside the pending attachments.
+	audioPlayerTarget int
+	pendingAttachMu   sync.Mutex
 }
 
 type LocationConfig struct {

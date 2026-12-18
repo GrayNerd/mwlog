@@ -64,7 +64,7 @@ Fill in the form from left to right:
 | **QSL Sent / Date Sent** | Tick the checkbox to show the date-sent field. |
 | **Paper QSL / Electronic QSL** | Ticking either shows the **Received** date field; **Days** is calculated from Date Sent and Received. |
 | **Attach / View** | Attach a JPG, TXT or PDF QSL file; the button changes to **View** once one is saved. |
-| **Audio / Load** | Load an audio file; the button changes to **Play**, which opens an embedded audio player. |
+| **Audio / Load** | Load an audio file; the button changes to **Play**, which opens the audio in a separate **Audio** window with its own player. |
 | **Reports** | Custom report checkboxes (labels set in Settings → Custom → Reporting). |
 | **Location / Receiver / Antenna** | Comboboxes filled from the lists in Settings. |
 

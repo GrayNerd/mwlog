@@ -49,6 +49,7 @@
   let unsubscribeLoggingsImported = null;
   let unsubscribeCustomFields = null;
   let unsubscribeShackChoices = null;
+  let unsubscribeAudioAttachment = null;
 
   // The shack coordinates come from Settings and are the reference point for
   // distance and bearing when the station coordinates are edited by hand.
@@ -560,6 +561,16 @@
       }
     });
 
+    // The audio player window deletes an attachment from the database; the
+    // form's button reverts to Load when the shown logging is the affected one.
+    unsubscribeAudioAttachment = Events.On("audioAttachmentChanged", (event) => {
+      const changedID = Number(event.data?.loggingId) || 0;
+      const currentID = Number(formData.id) || 0;
+      if (changedID === currentID) {
+        formData.hasAudioAttach = Boolean(event.data?.hasAudio);
+      }
+    });
+
     unsubscribeLoggingsImported = Events.On("loggingsImported", async () => {
       try {
         if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
@@ -655,6 +666,10 @@
     if (unsubscribeShackChoices) {
       unsubscribeShackChoices();
       unsubscribeShackChoices = null;
+    }
+    if (unsubscribeAudioAttachment) {
+      unsubscribeAudioAttachment();
+      unsubscribeAudioAttachment = null;
     }
   });
 

@@ -83,6 +83,17 @@ export function CloseLoggingImportWindows() {
 }
 
 /**
+ * DeleteAudioAttachment deletes the audio attachment for loggingID (or the
+ * pending one for an unsaved logging) and tells the main window so the form's
+ * Play button reverts to Load.
+ * @param {number} loggingID
+ * @returns {$CancellablePromise<void>}
+ */
+export function DeleteAudioAttachment(loggingID) {
+    return $Call.ByID(1221537161, loggingID);
+}
+
+/**
  * @param {number} id
  * @returns {$CancellablePromise<void>}
  */
@@ -113,6 +124,16 @@ export function GetAllLoggings() {
  */
 export function GetAudioAttachmentDataURL(loggingID) {
     return $Call.ByID(147489303, loggingID);
+}
+
+/**
+ * GetAudioPlayerTarget returns the logging whose audio the player window should
+ * show. It is set by ShowAudioPlayerWindow before the window loads, so the
+ * player has a target on its first render as well as after a retarget.
+ * @returns {$CancellablePromise<number>}
+ */
+export function GetAudioPlayerTarget() {
+    return $Call.ByID(1443475515);
 }
 
 /**
@@ -396,6 +417,18 @@ export function SetFCCListSource(source) {
  */
 export function SetFrequency(frequencykHz) {
     return $Call.ByID(3370969459, frequencykHz);
+}
+
+/**
+ * ShowAudioPlayerWindow opens the audio attachment for loggingID (or the pending
+ * attachment for an unsaved logging) in its own window. The player window holds
+ * the audio element, its Delete and Close buttons, so nothing is drawn on the
+ * logging form itself.
+ * @param {number} loggingID
+ * @returns {$CancellablePromise<void>}
+ */
+export function ShowAudioPlayerWindow(loggingID) {
+    return $Call.ByID(1545469431, loggingID);
 }
 
 /**

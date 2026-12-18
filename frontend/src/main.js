@@ -4,6 +4,7 @@ import './style.css'
 // Remove Tabulator CSS import here - we'll use CDN in index.html
 import App from './App.svelte'
 import SettingsWindow from './components/SettingsDialog.svelte'
+import AudioPlayerWindow from './components/AudioPlayerDialog.svelte'
 import FCCImportWindow from './components/FCCImportDialog.svelte'
 import LoggingImportWindow from './components/LoggingImportMapping.svelte'
 import MapWindow from './Map.svelte'
@@ -19,6 +20,7 @@ const isSettingsWindow = window.location.hash === '#settings'
 const isMapWindow = window.location.hash === '#map'
 const isFCCImportWindow = window.location.hash === '#fccimport'
 const isLoggingImportWindow = window.location.hash === '#loggingimport'
+const isAudioPlayerWindow = window.location.hash === '#audioplayer'
 
 const target = document.getElementById('app')
 if (!target) {
@@ -33,7 +35,9 @@ const Root = isSettingsWindow
       ? LoggingImportWindow
       : isMapWindow
         ? MapWindow
-        : App
+        : isAudioPlayerWindow
+          ? AudioPlayerWindow
+          : App
 
 const app = mount(Root, { target })
 

@@ -7,6 +7,16 @@
 import "../github.com/wailsapp/wails/v3/internal/eventcreate.js";
 
 /**
+ * Name of the custom event "audioAttachmentChanged".
+ */
+export const AudioAttachmentChanged = "audioAttachmentChanged";
+
+/**
+ * Name of the custom event "audioPlayerTarget".
+ */
+export const AudioPlayerTarget = "audioPlayerTarget";
+
+/**
  * Name of the custom event "connectionStatus".
  */
 export const ConnectionStatus = "connectionStatus";

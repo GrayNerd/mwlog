@@ -1,10 +1,10 @@
 <script>
-  import { onMount, tick } from "svelte";
+  import { onMount } from "svelte";
   import {
     PickQSLAttachment,
     PickAudioAttachment,
     ViewQSLAttachment,
-    GetAudioAttachmentDataURL,
+    ShowAudioPlayerWindow,
   } from "../../bindings/mwlog/app.js";
   import { distanceUnit, formatDistance, formatBearing } from "../units.js";
   import { canonicalCountry, countriesMatching } from "../countries.js";
@@ -489,17 +489,6 @@
     return /** @type {HTMLInputElement} */ (event.target).value;
   }
 
-  let audioElement = $state();
-  let audioUrl = $state("");
-  let showAudioPlayer = $state(false);
-
-  $effect(() => {
-    if (!formData.hasAudioAttach && (audioUrl || showAudioPlayer)) {
-      audioUrl = "";
-      showAudioPlayer = false;
-    }
-  });
-
   async function handleQSLAttachmentClick() {
     try {
       if (formData.hasQslAttach) {
@@ -517,27 +506,18 @@
 
   async function handleAudioClick() {
     try {
+      const loggingID = Number(formData.id) || 0;
       if (!formData.hasAudioAttach) {
-        const picked = await PickAudioAttachment(Number(formData.id) || 0);
+        const picked = await PickAudioAttachment(loggingID);
         if (picked) {
           formData.hasAudioAttach = true;
         }
         return;
       }
-      const url = await GetAudioAttachmentDataURL(Number(formData.id) || 0);
-      audioUrl = url;
-      showAudioPlayer = true;
-      await tick();
-      if (audioElement) {
-        audioElement.load();
-        await audioElement.play().catch((err) => {
-          // Autoplay can be blocked; the visible controls still allow
-          // starting playback manually.
-          console.warn("Audio autoplay was blocked:", err);
-        });
-      }
+      // Playback happens in its own window, so nothing is drawn on the form.
+      await ShowAudioPlayerWindow(loggingID);
     } catch (err) {
-      console.error("Could not load audio attachment:", err);
+      console.error("Could not open the audio attachment:", err);
     }
   }
 
@@ -1125,14 +1105,6 @@
           >
             {formData.hasAudioAttach ? "Play" : "Load"}
           </button>
-          {#if showAudioPlayer}
-            <audio
-              class="audio-player"
-              bind:this={audioElement}
-              src={audioUrl}
-              controls
-            ></audio>
-          {/if}
         </div>
 
         {#if hasReportLabels}
@@ -1632,12 +1604,6 @@
     font-size: 0.8rem;
     font-weight: 400;
     color: var(--accent);
-  }
-
-  .audio-player {
-    height: 30px;
-    width: 240px;
-    max-width: 100%;
   }
 
   .extra-fields {

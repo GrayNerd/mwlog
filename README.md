@@ -20,7 +20,8 @@ A step-by-step guide with screen captures is in
   Location/Receiver/Antenna used. The frequency list can show the Americas
   10 kHz plan, the 9 kHz plan, or both.
 - **QSL and audio attachments** — attach a JPG, TXT, or PDF QSL file and view
-  it later; load an audio clip and play it in an embedded audio player.
+  it later; load an audio clip and play it in its own Audio window, where it can
+  also be deleted.
 - **Custom logging fields** — define labels for four extra fields in Settings;
   labeled fields appear on the logging form and are stored/imported with each
   logging.
@@ -118,7 +119,7 @@ wails3 build DEV=true GOOS=windows  # Development cross-compile
      sunrise, and sunset)
    - QSL Info, QSL Sent (with Date Sent), Paper QSL, Electronic QSL (with
      Received date), calculated Days, QSL attachment (Attach/View), and an
-     audio attachment (Load/Play with embedded player)
+     audio attachment (Load/Play, which opens the Audio window)
    - report checkboxes whose labels are set in Settings
    - Location, Receiver, and Antenna comboboxes (from the Settings lists)
    - any custom extra fields whose labels are set in Settings

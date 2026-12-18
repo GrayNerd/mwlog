@@ -105,6 +105,7 @@ func (a *App) PickAudioAttachment(loggingID int) (bool, error) {
 		if rows, err := result.RowsAffected(); err == nil && rows == 0 {
 			return false, fmt.Errorf("no logging found with ID %d", loggingID)
 		}
+		a.notifyAudioAttachmentChanged(loggingID, true)
 		return true, nil
 	}
 
@@ -112,6 +113,7 @@ func (a *App) PickAudioAttachment(loggingID int) (bool, error) {
 	a.pendingAudio = content
 	a.pendingAudioSet = true
 	a.pendingAttachMu.Unlock()
+	a.notifyAudioAttachmentChanged(loggingID, true)
 	return true, nil
 }
 
@@ -173,6 +175,38 @@ func (a *App) getAudioBlob(loggingID int) ([]byte, error) {
 	return content, nil
 }
 
+// clearAudioBlob removes the audio attachment for loggingID. An unsaved logging
+// (ID 0) only has a pending attachment in memory, so that is discarded instead.
+func (a *App) clearAudioBlob(loggingID int) error {
+	if loggingID <= 0 {
+		a.pendingAttachMu.Lock()
+		a.pendingAudio = nil
+		a.pendingAudioSet = false
+		a.pendingAttachMu.Unlock()
+		return nil
+	}
+
+	result, err := a.db.Exec("UPDATE loggings SET audio_attach=NULL WHERE id=?", loggingID)
+	if err != nil {
+		return fmt.Errorf("failed to delete audio attachment: %w", err)
+	}
+	if rows, err := result.RowsAffected(); err == nil && rows == 0 {
+		return fmt.Errorf("no logging found with ID %d", loggingID)
+	}
+	return nil
+}
+
+// DeleteAudioAttachment deletes the audio attachment for loggingID (or the
+// pending one for an unsaved logging) and tells the main window so the form's
+// Play button reverts to Load.
+func (a *App) DeleteAudioAttachment(loggingID int) error {
+	if err := a.clearAudioBlob(loggingID); err != nil {
+		return err
+	}
+	application.Get().Event.Emit(audioAttachmentChangedEvent, AudioAttachmentChange{LoggingID: loggingID, HasAudio: false})
+	return nil
+}
+
 // ViewQSLAttachment opens the saved (or pending, for ID 0) QSL attachment in
 // the system's default viewer by writing it to a temporary file.
 func (a *App) ViewQSLAttachment(loggingID int) error {
@@ -214,6 +248,86 @@ func (a *App) ViewQSLAttachment(loggingID int) error {
 		}
 	}
 	return nil
+}
+
+// audioPlayerWindowName is the Name of the audio player window. It is used to
+// find (and focus) an already-open player instead of stacking duplicates.
+const audioPlayerWindowName = "audioplayer"
+
+// audioAttachmentChangedEvent tells the main window that an audio attachment was
+// added or removed, so the logging form's Play/Load button stays in sync.
+const audioAttachmentChangedEvent = "audioAttachmentChanged"
+
+// AudioAttachmentChange is the payload of audioAttachmentChangedEvent.
+type AudioAttachmentChange struct {
+	// LoggingID identifies the logging that changed; 0 is an unsaved logging.
+	LoggingID int `json:"loggingId"`
+	// HasAudio reports whether that logging still has an audio attachment.
+	HasAudio bool `json:"hasAudio"`
+}
+
+// notifyAudioAttachmentChanged tells the main window that loggingID's audio
+// attachment was added (hasAudio true) or removed.
+func (a *App) notifyAudioAttachmentChanged(loggingID int, hasAudio bool) {
+	application.Get().Event.Emit(audioAttachmentChangedEvent, AudioAttachmentChange{LoggingID: loggingID, HasAudio: hasAudio})
+}
+
+// ShowAudioPlayerWindow opens the audio attachment for loggingID (or the pending
+// attachment for an unsaved logging) in its own window. The player window holds
+// the audio element, its Delete and Close buttons, so nothing is drawn on the
+// logging form itself.
+func (a *App) ShowAudioPlayerWindow(loggingID int) error {
+	// Fail before opening a window for a logging that has no audio.
+	if _, err := a.getAudioBlob(loggingID); err != nil {
+		return err
+	}
+
+	if w, exists := application.Get().Window.GetByName(audioPlayerWindowName); exists {
+		// The window is already open; retarget it at this logging and focus it.
+		a.setAudioPlayerTarget(loggingID)
+		application.Get().Event.Emit(audioPlayerTargetEvent, loggingID)
+		w.Focus()
+		return nil
+	}
+
+	// Record the target before the window loads so its first render has it.
+	a.setAudioPlayerTarget(loggingID)
+
+	application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
+		Name:             audioPlayerWindowName,
+		Title:            "Audio",
+		Width:            420,
+		Height:           220,
+		DisableResize:    true,
+		InitialPosition:  application.WindowCentered,
+		URL:              "/#audioplayer",
+		BackgroundColour: themeBackground(a.currentSettings().Theme),
+		// A dialog gets an empty menu so it does not fall back to the app menu.
+		Linux: application.LinuxWindow{
+			Menu: application.NewMenu(),
+		},
+	})
+	return nil
+}
+
+// audioPlayerTargetEvent retargets an already-open player window at a different
+// logging (the window is reused rather than duplicated).
+const audioPlayerTargetEvent = "audioPlayerTarget"
+
+// GetAudioPlayerTarget returns the logging whose audio the player window should
+// show. It is set by ShowAudioPlayerWindow before the window loads, so the
+// player has a target on its first render as well as after a retarget.
+func (a *App) GetAudioPlayerTarget() int {
+	a.pendingAttachMu.Lock()
+	defer a.pendingAttachMu.Unlock()
+	return a.audioPlayerTarget
+}
+
+// setAudioPlayerTarget records the logging the player window should show.
+func (a *App) setAudioPlayerTarget(loggingID int) {
+	a.pendingAttachMu.Lock()
+	a.audioPlayerTarget = loggingID
+	a.pendingAttachMu.Unlock()
 }
 
 // GetAudioAttachmentDataURL returns the saved (or pending, for ID 0) audio

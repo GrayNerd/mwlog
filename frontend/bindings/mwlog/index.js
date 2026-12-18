@@ -10,6 +10,11 @@ export {
 import * as $models from "./models.js";
 
 /**
+ * AudioAttachmentChange is the payload of audioAttachmentChangedEvent.
+ * @typedef {$models.AudioAttachmentChange} AudioAttachmentChange
+ */
+
+/**
  * CustomFields is the payload of the customFieldsChanged event.
  * @typedef {$models.CustomFields} CustomFields
  */

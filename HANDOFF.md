@@ -50,7 +50,7 @@ screen captures) and the source.
 | `importFCC.go`           | FCC AM Query download/parse, distance/bearing maths, FCC cache        |
 | `importISED.go`          | ISED archive download, `amstatio.dbf`/`city.dbf` parsing, city cache   |
 | `importLoggings.go`      | Logging CSV selection/mapping/import; sun-time calculation for the frontend |
-| `attachments.go`         | QSL/audio attachment pickers, blob storage/view/play helpers           |
+| `attachments.go`         | QSL/audio attachment pickers, blob storage/view/delete, audio player window |
 | `filedialog.go`          | File picker helper (zenity on Linux, Wails dialog fallback)            |
 | `process_alive_*.go`     | Platform-specific process liveness checks                             |
 | `*_test.go`              | Go unit tests (`app_test.go`, `appdata_test.go`, `importFCC_test.go`, `importISED_test.go`) |
@@ -185,11 +185,12 @@ Notes:
 
 ## Events
 
-Registered in `main.go` (12 total): `frequencyUpdate`, `modeUpdate`,
+Registered in `main.go` (14 total): `frequencyUpdate`, `modeUpdate`,
 `connectionStatus`, `radioRestarted`, `themeChanged`, `distanceUnitChanged`,
 `timeZoneChanged`, `locationChanged`, `dateFormatChanged`,
 `frequencyStepsChanged`, `customFieldsChanged` (`CustomFields`),
-`shackChoicesChanged` (`ShackChoices`).
+`shackChoicesChanged` (`ShackChoices`), `audioAttachmentChanged`
+(`AudioAttachmentChange`), `audioPlayerTarget` (`int`).
 
 `App.SaveSettings` emits the display-related events when those values change.
 The main window subscribes and updates live. If you add a new display
@@ -246,6 +247,12 @@ objects fail to link with undefined `__ubsan_handle_*` symbols). Without
 6. **Attachments:** audio is capped at 20 MB (it crosses to the webview as a
    base64 data URL) and QSL files at 100 MB. QSL viewing writes a stable file
    to `<cache>/mwlog/qsl-<id>.<ext>`.
+   Audio plays in its own window (`#audioplayer`, `ShowAudioPlayerWindow`), not
+   on the logging form: the form's Play button only opens it. That window's
+   **Delete** calls `DeleteAudioAttachment`, which clears `audio_attach` (or the
+   pending buffer for an unsaved logging) and emits `audioAttachmentChanged` so
+   the form's button reverts to Load. One player window is reused — opening it
+   for another logging emits `audioPlayerTarget` instead of stacking windows.
 7. **CSV import** skips rows without a call sign or frequency.
 8. All Go files are `gofmt`-clean; run `gofmt -w .` after editing.
 9. `bin/`, `frontend/dist/`, `node_modules/`, and the linuxdeploy/AppImage
@@ -281,7 +288,9 @@ objects fail to link with undefined `__ubsan_handle_*` symbols). Without
       appears; both dates set → Days is calculated.
 - [ ] Set a Report label in Settings → its checkbox appears in the Reports box.
 - [ ] Attach a QSL file and an audio clip → Attach becomes View, Load becomes
-      Play, and the embedded player works.
+      Play, and Play opens the separate Audio window (nothing on the form).
+- [ ] In the Audio window, Close closes it and leaves the button as Play;
+      Delete closes it and the form's button reverts to Load.
 - [ ] Import a CSV via Import → Select CSV → mapping → Import → row count
       dialog, and the log list refreshes.
 - [ ] Upgrade with a `radio_log.db` in the data directory → app starts with the

@@ -12,6 +12,8 @@ import type * as main$0 from "../../../../../mwlog/models.js";
 declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
+            "audioAttachmentChanged": main$0.AudioAttachmentChange;
+            "audioPlayerTarget": number;
             "connectionStatus": boolean;
             "customFieldsChanged": main$0.CustomFields;
             "dateFormatChanged": string;

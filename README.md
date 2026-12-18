@@ -118,8 +118,9 @@ wails3 build DEV=true GOOS=windows  # Development cross-compile
    - latitude and longitude (editing these recalculates distance, bearing,
      sunrise, and sunset)
    - QSL Info, QSL Sent (with Date Sent), Paper QSL, Electronic QSL (with
-     Received date), calculated Days, QSL attachment (Attach/View), and an
-     audio attachment (Load/Play, which opens the Audio window)
+     Received date), calculated Days, QSL attachment (Attach/View, with a
+     Delete button once attached), and an audio attachment (Load/Play, which
+     opens the Audio window, with a Delete button once loaded)
    - report checkboxes whose labels are set in Settings
    - Location, Receiver, and Antenna comboboxes (from the Settings lists)
    - any custom extra fields whose labels are set in Settings

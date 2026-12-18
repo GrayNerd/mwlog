@@ -31,6 +31,10 @@
   let table;
   let tableInitialized = $state(false);
   let autoUpdateEnabled = $state(true);
+  // autoUpdateStoppedByUser remembers an explicit click on the clock button.
+  // Editing the logging or clearing the form only re-enables the clock when
+  // the user never turned it off themselves.
+  let autoUpdateStoppedByUser = false;
   let savedDateTime = null;
   let updateInterval;
   let fccTable;
@@ -170,20 +174,49 @@
     );
   }
 
+  function stopAutoUpdate() {
+    if (updateInterval) {
+      clearInterval(updateInterval);
+      updateInterval = null;
+    }
+  }
+
+  function startAutoUpdate() {
+    stopAutoUpdate();
+    updateInterval = setInterval(() => {
+      loadCurrentDateTime();
+    }, 60000);
+    loadCurrentDateTime();
+  }
+
   function toggleAutoUpdate() {
     autoUpdateEnabled = !autoUpdateEnabled;
+    // Only an explicit click is remembered; markFormEdited below stops the
+    // clock too, but that stop is undone by a save or clear.
+    autoUpdateStoppedByUser = !autoUpdateEnabled;
 
     if (autoUpdateEnabled) {
-      updateInterval = setInterval(async () => {
-        await loadCurrentDateTime();
-      }, 60000);
-      loadCurrentDateTime();
+      startAutoUpdate();
     } else {
-      if (updateInterval) {
-        clearInterval(updateInterval);
-        updateInterval = null;
-      }
+      stopAutoUpdate();
     }
+  }
+
+  // markFormEdited stops the clock as soon as the user changes the logging,
+  // so the next minute tick cannot overwrite the date and time being entered.
+  // Saving or clearing turns it back on unless the user stopped it.
+  function markFormEdited() {
+    if (!autoUpdateEnabled) return;
+    autoUpdateEnabled = false;
+    stopAutoUpdate();
+  }
+
+  // restoreAutoUpdate re-enables the clock after a save or clear. A clock the
+  // user stopped stays stopped until they start it again.
+  function restoreAutoUpdate() {
+    if (autoUpdateStoppedByUser) return;
+    autoUpdateEnabled = true;
+    startAutoUpdate();
   }
 
   // Legacy Canadian abbreviations still present in older FCC data and saved
@@ -293,10 +326,10 @@
   async function handleClearForm() {
     console.log("🔄 Clearing entry form only...");
 
-    const wasAutoUpdateEnabled = autoUpdateEnabled;
-    const shouldRestoreDateTime = !wasAutoUpdateEnabled && savedDateTime;
+    const shouldRestoreDateTime = autoUpdateStoppedByUser && savedDateTime;
 
-    autoUpdateEnabled = false;
+    // Stop the clock while the form is rebuilt; it is restored below.
+    stopAutoUpdate();
 
     formData = {
       id: null,
@@ -351,19 +384,16 @@
       console.warn("Could not clear pending attachments:", err);
     }
 
-    autoUpdateEnabled = wasAutoUpdateEnabled;
-    if (autoUpdateEnabled) {
-      await loadCurrentDateTime();
+    if (!autoUpdateStoppedByUser) {
+      restoreAutoUpdate();
+    } else if (shouldRestoreDateTime) {
+      formData.date = savedDateTime.date;
+      formData.time = savedDateTime.time;
+      updateDateTimeFields();
     } else {
-      if (shouldRestoreDateTime) {
-        formData.date = savedDateTime.date;
-        formData.time = savedDateTime.time;
-        updateDateTimeFields();
-      } else {
-        formData.date = getFormattedDate();
-        formData.time = getFormattedTime();
-        updateDateTimeFields();
-      }
+      formData.date = getFormattedDate();
+      formData.time = getFormattedTime();
+      updateDateTimeFields();
     }
 
     if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
@@ -385,10 +415,10 @@
   async function resetForm() {
     console.log("🔄 Resetting form (cancel edit)...");
 
-    const wasAutoUpdateEnabled = autoUpdateEnabled;
-    const shouldRestoreDateTime = !wasAutoUpdateEnabled && savedDateTime;
+    const shouldRestoreDateTime = autoUpdateStoppedByUser && savedDateTime;
 
-    autoUpdateEnabled = false;
+    // Stop the clock while the form is rebuilt; it is restored below.
+    stopAutoUpdate();
 
     formData = {
       id: null,
@@ -442,20 +472,17 @@
       console.warn("Could not clear pending attachments:", err);
     }
 
-    autoUpdateEnabled = wasAutoUpdateEnabled;
-    if (autoUpdateEnabled) {
-      await loadCurrentDateTime();
+    if (!autoUpdateStoppedByUser) {
+      restoreAutoUpdate();
+    } else if (shouldRestoreDateTime) {
+      formData.date = savedDateTime.date;
+      formData.time = savedDateTime.time;
+      updateDateTimeFields();
     } else {
-      if (shouldRestoreDateTime) {
-        formData.date = savedDateTime.date;
-        formData.time = savedDateTime.time;
-        updateDateTimeFields();
-      } else {
-        const now = nowInZone($timeZone);
-        formData.date = now.date;
-        formData.time = now.time;
-        updateDateTimeFields();
-      }
+      const now = nowInZone($timeZone);
+      formData.date = now.date;
+      formData.time = now.time;
+      updateDateTimeFields();
     }
 
     console.log("✅ Form reset to add mode (frequency selections preserved)");
@@ -629,13 +656,15 @@
 
     setTimeout(async () => {
       if (autoUpdateEnabled) {
-        await loadCurrentDateTime();
+        // Start the minute tick too: the clock is on by default.
+        startAutoUpdate();
       }
       updateFrequencyDisplay();
     }, 500);
   });
 
   onDestroy(() => {
+    stopAutoUpdate();
     window.removeEventListener("focus", refreshDateFormat);
 
     if (unsubscribeTheme) {
@@ -1029,14 +1058,10 @@
   async function resetFormAfterSubmit() {
     console.log("🔄 Resetting form after submit...");
 
-    const wasAutoUpdateEnabled = autoUpdateEnabled;
-    const shouldRestoreDateTime = !wasAutoUpdateEnabled && savedDateTime;
+    const shouldRestoreDateTime = autoUpdateStoppedByUser && savedDateTime;
 
-    if (autoUpdateEnabled) {
-      await loadCurrentDateTime();
-    } else {
-      console.log("Auto-update disabled - preserving current date/time values");
-    }
+    // Stop the clock while the form is rebuilt; it is restored below.
+    stopAutoUpdate();
 
     formData.id = null;
     formData.callSign = "";
@@ -1075,9 +1100,9 @@
     sunriseTime = "N/A";
     sunsetTime = "N/A";
 
-    autoUpdateEnabled = wasAutoUpdateEnabled;
-
-    if (!autoUpdateEnabled && shouldRestoreDateTime) {
+    if (!autoUpdateStoppedByUser) {
+      restoreAutoUpdate();
+    } else if (shouldRestoreDateTime) {
       formData.date = savedDateTime.date;
       formData.time = savedDateTime.time;
       updateDateTimeFields();
@@ -1107,6 +1132,10 @@
       formData.time = local.time;
       updateDateTimeFields();
     }
+
+    // Editing a record stops the clock so a tick cannot overwrite its time;
+    // Update or Clear turns it back on (unless the user stopped it).
+    markFormEdited();
 
     formData.id = data.id;
     formData.callSign = data.callSign || "";
@@ -1174,6 +1203,10 @@
 
   function handleLogStation(stationData) {
     console.log("Logging station:", stationData);
+
+    // Picking a station fills the form, which counts as editing: stop the
+    // clock so it cannot overwrite the entered time.
+    markFormEdited();
 
     const currentFrequency = selectedFrequency;
     console.log("Current frequency before logging:", currentFrequency);
@@ -1670,6 +1703,7 @@
     <FreqList
       bind:selectedFrequency
       onFrequencySelected={({ frequency }) => {
+        markFormEdited();
         selectedFrequency = frequency;
         formData.frequency = frequency.toString();
         formData.id = updateFrequencyDisplay();
@@ -1701,6 +1735,7 @@
         {autoUpdateEnabled}
         {loading}
         {toggleAutoUpdate}
+        {markFormEdited}
         {handleStateInput}
         {handleStateKeydown}
         {handleStateSelect}

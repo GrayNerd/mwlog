@@ -257,6 +257,26 @@ func TestClearQSLBlobReportsUnknownLogging(t *testing.T) {
 	}
 }
 
+// TestClearAudioBlobLeavesQSLIntact checks that removing an audio attachment
+// does not clear the same logging's QSL attachment.
+func TestClearAudioBlobLeavesQSLIntact(t *testing.T) {
+	app := newAttachmentTestApp(t)
+	id := insertLoggingWithQSL(t, app, []byte("%PDF-1.4 qsl"))
+	if _, err := app.db.Exec("UPDATE loggings SET audio_attach=? WHERE id=?", []byte("RIFF....WAVEfmt "), id); err != nil {
+		t.Fatalf("could not add an audio attachment: %v", err)
+	}
+
+	if err := app.clearAudioBlob(id); err != nil {
+		t.Fatalf("clearAudioBlob returned an error: %v", err)
+	}
+	if hasAudioBlob(t, app, id) {
+		t.Error("the audio attachment should have been removed")
+	}
+	if !hasQSLBlob(t, app, id) {
+		t.Error("the QSL attachment must survive an audio deletion")
+	}
+}
+
 // TestClearQSLBlobLeavesAudioIntact checks that removing a QSL attachment does
 // not clear the same logging's audio attachment.
 func TestClearQSLBlobLeavesAudioIntact(t *testing.T) {

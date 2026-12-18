@@ -5,6 +5,7 @@
     PickAudioAttachment,
     ViewQSLAttachment,
     DeleteQSLAttachment,
+    DeleteAudioAttachment,
     ShowAudioPlayerWindow,
   } from "../../bindings/mwlog/app.js";
   import { distanceUnit, formatDistance, formatBearing } from "../units.js";
@@ -33,6 +34,7 @@
     autoUpdateEnabled = true,
     loading = false,
     toggleAutoUpdate,
+    markFormEdited,
     handleStateInput,
     handleStateKeydown,
     handleStateSelect,
@@ -168,6 +170,7 @@
   }
 
   function commitCountry(name) {
+    markFormEdited?.();
     countryText = name;
     formData.country = name;
     lastValidCountry = name;
@@ -409,6 +412,7 @@
   }
 
   function pickCalendarDate(kind, iso) {
+    markFormEdited?.();
     if (kind === "date") {
       formData.date = iso;
       dateEditing = false;
@@ -539,10 +543,48 @@
     }
   }
 
-  function handleQSLDeleteKeydown(event) {
-    if (showQSLDeleteDialog && event.key === "Escape") {
+  function handleDeleteDialogKeydown(event) {
+    if (event.key !== "Escape") return;
+    if (showQSLDeleteDialog) {
       event.preventDefault();
       cancelQSLDelete();
+    } else if (showAudioDeleteDialog) {
+      event.preventDefault();
+      cancelAudioDelete();
+    }
+  }
+
+  // Audio deletion gets the same confirmation as the QSL: the clip is removed
+  // from the database record permanently, so the user must agree first.
+  let showAudioDeleteDialog = $state(false);
+  let audioDeleteBusy = $state(false);
+  let audioDeleteError = $state("");
+  let audioCancelButton = $state();
+
+  async function requestAudioDelete() {
+    audioDeleteError = "";
+    showAudioDeleteDialog = true;
+    await tick();
+    audioCancelButton?.focus();
+  }
+
+  function cancelAudioDelete() {
+    if (audioDeleteBusy) return;
+    showAudioDeleteDialog = false;
+  }
+
+  async function confirmAudioDelete() {
+    if (audioDeleteBusy) return;
+    audioDeleteBusy = true;
+    audioDeleteError = "";
+    try {
+      await DeleteAudioAttachment(Number(formData.id) || 0);
+      formData.hasAudioAttach = false;
+      showAudioDeleteDialog = false;
+    } catch (err) {
+      audioDeleteError = `Could not delete the audio attachment: ${err}`;
+    } finally {
+      audioDeleteBusy = false;
     }
   }
 
@@ -626,7 +668,11 @@
 {/snippet}
 
 <div class="form-container" class:country-open={countryOpen} class:calendar-open={calendarFor !== null}>
-  <form onsubmit={handleSubmit}>
+  <form
+    onsubmit={handleSubmit}
+    oninput={markFormEdited}
+    onchange={markFormEdited}
+  >
     <!-- First Line: All fields except Notes -->
     <div class="form-section">
       <div class="form-row compact-line">
@@ -1157,6 +1203,16 @@
           >
             {formData.hasAudioAttach ? "Play" : "Load"}
           </button>
+          {#if formData.hasAudioAttach}
+            <button
+              type="button"
+              class="audio-delete-button"
+              onclick={requestAudioDelete}
+              title="Delete the attached audio clip"
+            >
+              Delete
+            </button>
+          {/if}
         </div>
 
         {#if hasReportLabels}
@@ -1263,7 +1319,7 @@
   </form>
 </div>
 
-<svelte:window onkeydown={handleQSLDeleteKeydown} />
+<svelte:window onkeydown={handleDeleteDialogKeydown} />
 
 {#if showQSLDeleteDialog}
   <div class="qsl-dialog-backdrop">
@@ -1300,6 +1356,47 @@
           disabled={qslDeleteBusy}
         >
           {qslDeleteBusy ? "Deleting…" : "Yes"}
+        </button>
+      </div>
+    </div>
+  </div>
+{/if}
+
+{#if showAudioDeleteDialog}
+  <div class="qsl-dialog-backdrop">
+    <div
+      class="qsl-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="audio-delete-title"
+      aria-describedby="audio-delete-detail"
+    >
+      <h2 id="audio-delete-title">Warning</h2>
+      <p id="audio-delete-detail" class="qsl-dialog-detail">
+        This action is not reversible. The attached audio clip will be
+        permanently deleted from this logging's database record.
+      </p>
+      <p class="qsl-dialog-question">Do you want to continue?</p>
+      {#if audioDeleteError}
+        <p class="qsl-dialog-error" role="alert">{audioDeleteError}</p>
+      {/if}
+      <div class="qsl-dialog-buttons">
+        <button
+          type="button"
+          class="qsl-dialog-cancel"
+          bind:this={audioCancelButton}
+          onclick={cancelAudioDelete}
+          disabled={audioDeleteBusy}
+        >
+          No
+        </button>
+        <button
+          type="button"
+          class="qsl-dialog-confirm"
+          onclick={confirmAudioDelete}
+          disabled={audioDeleteBusy}
+        >
+          {audioDeleteBusy ? "Deleting…" : "Yes"}
         </button>
       </div>
     </div>
@@ -1707,7 +1804,8 @@
      shared button styling in theme.css. */
   .attach-button,
   .audio-button,
-  .qsl-delete-button {
+  .qsl-delete-button,
+  .audio-delete-button {
     box-sizing: border-box;
     height: 1.4rem;
     padding: 0 7px;

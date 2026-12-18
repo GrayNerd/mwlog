@@ -135,6 +135,13 @@ executable are migrated into the active directory on first run.
 - The form (`formData.date`/`time`) shows **wall-clock time in the selected
   zone**; `App.updateDateTimeFields()` converts zone → UTC before submit and
   editing converts UTC → zone.
+- **The clock button controls auto-update.** It is on at launch and refreshes
+  Date/Time every minute. Any edit stops it (typing in any form field, picking
+  a calendar date, choosing a country, selecting a frequency, double-clicking
+  an FCC station, or opening a record for editing) so a tick cannot overwrite
+  the time being entered; the icon shows the stopped state. Save and Clear
+  restart it, unless the user stopped it with the clock button, in which case
+  it stays stopped until they start it again.
 - The log table converts UTC → zone in its Date/Time formatters and redraws
   when the zone changes.
 - **Offsets are fixed** (no DST), matching the zone labels offered in Settings.
@@ -256,7 +263,10 @@ objects fail to link with undefined `__ubsan_handle_*` symbols). Without
    on the logging form: the form's Play button only opens it. That window's
    **Delete** calls `DeleteAudioAttachment`, which clears `audio_attach` (or the
    pending buffer for an unsaved logging) and emits `audioAttachmentChanged` so
-   the form's button reverts to Load. One player window is reused — opening it
+   the form's button reverts to Load. The form itself also has a Delete next to
+   Load/Play, confirmed in the same **Warning** dialog as the QSL delete, so a
+   clip can be removed without opening the player. One player window is reused
+   — opening it
    for another logging emits `audioPlayerTarget` instead of stacking windows.
    The player row is hand-built (play/pause, times, seek) because WebKitGTK's
    native control cannot lose its 15 s skip, mute and gear buttons — page CSS
@@ -290,6 +300,8 @@ objects fail to link with undefined `__ubsan_handle_*` symbols). Without
 - [ ] Change Date Format and Save → form and log-list dates use the new format;
       date fields still round-trip through the calendar popups.
 - [ ] Enter a time in a non-UTC zone, save, reopen for edit → same wall-clock.
+- [ ] Clock starts on; editing a field stops it (icon changes); Save or Clear
+      turns it back on; clicking the clock keeps it off until clicked again.
 - [ ] Add a location/receiver/antenna with the “+” dialog → immediately available
       in the logging form comboboxes after Save.
 - [ ] State/Province is validated only for US/Canadian stations.
@@ -300,6 +312,8 @@ objects fail to link with undefined `__ubsan_handle_*` symbols). Without
 - [ ] Set a Report label in Settings → its checkbox appears in the Reports box.
 - [ ] Attach a QSL file and an audio clip → Attach becomes View, Load becomes
       Play, and Play opens the separate Audio window (nothing on the form).
+- [ ] Delete next to Attach/View or Load/Play → Warning dialog; No (or Escape)
+      keeps the attachment, Yes removes it and the button reverts.
 - [ ] In the Audio window, Close closes it and leaves the button as Play;
       Delete closes it and the form's button reverts to Load.
 - [ ] Import a CSV via Import → Select CSV → mapping → Import → row count

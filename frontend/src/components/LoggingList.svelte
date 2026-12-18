@@ -560,11 +560,15 @@
       aria-labelledby="delete-dialog-title"
       aria-describedby="delete-dialog-detail"
     >
-      <h2 id="delete-dialog-title">Delete logging?</h2>
+      <h2 id="delete-dialog-title">Warning</h2>
       <p id="delete-dialog-detail" class="dialog-detail">
-        {pendingDelete.detail || "This logging will be removed."}
+        This action is not reversible. The logging will be permanently deleted
+        from the database.
       </p>
-      <p class="dialog-warning">This cannot be undone.</p>
+      {#if pendingDelete.detail}
+        <p class="dialog-record">{pendingDelete.detail}</p>
+      {/if}
+      <p class="dialog-warning">Do you want to continue?</p>
       <div class="dialog-buttons">
         <button
           type="button"
@@ -572,10 +576,10 @@
           bind:this={cancelDeleteButton}
           onclick={cancelDelete}
         >
-          Cancel
+          No
         </button>
         <button type="button" class="dialog-delete" onclick={confirmDelete}>
-          Delete
+          Yes
         </button>
       </div>
     </div>
@@ -769,6 +773,13 @@
   .dialog-detail {
     color: var(--fg-muted);
     font-size: 0.9rem;
+    overflow-wrap: anywhere;
+  }
+
+  .dialog-record {
+    color: var(--fg);
+    font-size: 0.85rem;
+    font-weight: bold;
     overflow-wrap: anywhere;
   }
 

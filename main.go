@@ -33,6 +33,7 @@ func init() {
 	application.RegisterEvent[ShackChoices]("shackChoicesChanged")
 	application.RegisterEvent[AudioAttachmentChange]("audioAttachmentChanged")
 	application.RegisterEvent[int]("audioPlayerTarget")
+	application.RegisterEvent[struct{}]("audioPlayerStop")
 }
 
 // main function serves as the application's entry point. It initializes the

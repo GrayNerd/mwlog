@@ -12,6 +12,11 @@ import "../github.com/wailsapp/wails/v3/internal/eventcreate.js";
 export const AudioAttachmentChanged = "audioAttachmentChanged";
 
 /**
+ * Name of the custom event "audioPlayerStop".
+ */
+export const AudioPlayerStop = "audioPlayerStop";
+
+/**
  * Name of the custom event "audioPlayerTarget".
  */
 export const AudioPlayerTarget = "audioPlayerTarget";

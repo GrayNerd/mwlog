@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 // ClearPendingAttachments discards attachments chosen for an unsaved logging.
@@ -293,11 +294,11 @@ func (a *App) ShowAudioPlayerWindow(loggingID int) error {
 	// Record the target before the window loads so its first render has it.
 	a.setAudioPlayerTarget(loggingID)
 
-	application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
+	win := application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:             audioPlayerWindowName,
 		Title:            "Audio",
 		Width:            420,
-		Height:           220,
+		Height:           196,
 		DisableResize:    true,
 		InitialPosition:  application.WindowCentered,
 		URL:              "/#audioplayer",
@@ -307,12 +308,26 @@ func (a *App) ShowAudioPlayerWindow(loggingID int) error {
 			Menu: application.NewMenu(),
 		},
 	})
+
+	// A title-bar close on Linux never reaches the component's Close handler and
+	// never fires Common.WindowClosing: GTK reports it as linux:WindowDeleteEvent,
+	// and Wails does not destroy the window for it. So pause the audio here and
+	// then close the window normally, keeping the two paths consistent.
+	win.OnWindowEvent(events.Linux.WindowDeleteEvent, func(_ *application.WindowEvent) {
+		win.EmitEvent(audioPlayerStopEvent)
+	})
+
 	return nil
 }
 
 // audioPlayerTargetEvent retargets an already-open player window at a different
 // logging (the window is reused rather than duplicated).
 const audioPlayerTargetEvent = "audioPlayerTarget"
+
+// audioPlayerStopEvent asks the player window's frontend to stop playback. The
+// window cancels its own close and emits this first, so a title-bar close never
+// leaves audio playing after the webview is gone.
+const audioPlayerStopEvent = "audioPlayerStop"
 
 // GetAudioPlayerTarget returns the logging whose audio the player window should
 // show. It is set by ShowAudioPlayerWindow before the window loads, so the

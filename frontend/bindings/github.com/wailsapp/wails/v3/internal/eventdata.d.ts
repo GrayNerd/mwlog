@@ -13,6 +13,7 @@ declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
             "audioAttachmentChanged": main$0.AudioAttachmentChange;
+            "audioPlayerStop": {};
             "audioPlayerTarget": number;
             "connectionStatus": boolean;
             "customFieldsChanged": main$0.CustomFields;

@@ -40,10 +40,32 @@
     }
   }
 
-  // closeWindow stops playback, then closes the window. The backend cancels the
-  // window's first close (a title-bar close arrives without this code running at
-  // all) and emits audioPlayerStop, which calls this same function once the
-  // element is silent.
+  // Closing from the window manager (the title-bar X) is the one path this
+  // component's own handlers never see, and Wails' Linux backend reports it with
+  // a different event depending on version. So also listen for the page being
+  // torn down or hidden and stop playback then. These fire regardless of which
+  // Wails event (if any) is delivered, so the audio cannot outlive the window.
+  function addCloseSafeguards() {
+    window.addEventListener("pagehide", stopPlayback);
+    window.addEventListener("beforeunload", stopPlayback);
+
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        stopPlayback();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      window.removeEventListener("pagehide", stopPlayback);
+      window.removeEventListener("beforeunload", stopPlayback);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }
+
+  let removeCloseSafeguards = () => {};
+
+  // closeWindow stops playback, then closes the window.
   function closeWindow() {
     stopPlayback();
     Window.Close();
@@ -119,6 +141,8 @@
   }
 
   onMount(async () => {
+    removeCloseSafeguards = addCloseSafeguards();
+
     unsubscribeTheme = Events.On("themeChanged", (event) => {
       applyTheme(event.data);
     });
@@ -140,6 +164,7 @@
     await loadAudio();
 
     return () => {
+      removeCloseSafeguards();
       // Belt and braces: destroying the webview must never leave audio running,
       // even if this component unmounts without going through closeWindow.
       stopPlayback();

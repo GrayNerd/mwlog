@@ -88,6 +88,62 @@
   // volumeLabel reports the level as a percentage, and "Muted" when silenced.
   let volumeLabel = $derived(muted ? "Muted" : `${Math.round(volume * 100)}%`);
 
+  // Transport state for the hand-built player row. The native WebKit control
+  // cannot have its extra buttons (15 s skip, mute, gear) removed, so the row
+  // is built from primitives with only play/pause, the times and the seek bar.
+  let playing = $state(false);
+  let currentTime = $state(0);
+  let duration = $state(0);
+
+  function togglePlay() {
+    if (!audioElement) return;
+    if (audioElement.paused) {
+      audioElement.play().catch((err) => {
+        console.warn("Audio playback failed:", err);
+      });
+    } else {
+      audioElement.pause();
+    }
+  }
+
+  function handleTimeUpdate() {
+    if (audioElement) {
+      currentTime = audioElement.currentTime;
+    }
+  }
+
+  function handleLoadedMetadata() {
+    if (audioElement && Number.isFinite(audioElement.duration)) {
+      duration = audioElement.duration;
+    }
+  }
+
+  /** @param {Event} event */
+  function handleSeekInput(event) {
+    const value = Number(/** @type {HTMLInputElement} */ (event.target).value);
+    if (!Number.isFinite(value)) return;
+    currentTime = value;
+    if (audioElement) {
+      audioElement.currentTime = value;
+    }
+  }
+
+  // formatTime renders seconds as h:mm:ss (h dropped below an hour).
+  function formatTime(t) {
+    if (!Number.isFinite(t) || t < 0) t = 0;
+    const s = Math.floor(t % 60);
+    const m = Math.floor(t / 60) % 60;
+    const h = Math.floor(t / 3600);
+    return (
+      (h > 0 ? `${h}:` : "") +
+      `${h > 0 ? String(m).padStart(2, "0") : m}:${String(s).padStart(2, "0")}`
+    );
+  }
+
+  let seekPercent = $derived(
+    duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0
+  );
+
   // loadAudio fetches the attachment for the current target and starts it
   // playing. Autoplay can be refused; the controls still allow playing.
   async function loadAudio() {
@@ -188,7 +244,47 @@
 
 <div class="player-window">
   {#if audioUrl}
-    <audio class="player" bind:this={audioElement} src={audioUrl} controls></audio>
+    <audio
+      class="media"
+      bind:this={audioElement}
+      src={audioUrl}
+      onplay={() => (playing = true)}
+      onpause={() => (playing = false)}
+      onended={() => (playing = false)}
+      ontimeupdate={handleTimeUpdate}
+      onloadedmetadata={handleLoadedMetadata}
+    ></audio>
+    <div class="transport">
+      <button
+        type="button"
+        class="play"
+        onclick={togglePlay}
+        aria-label={playing ? "Pause" : "Play"}
+      >
+        {#if playing}
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 5h4v14H7zM13 5h4v14h-4z" />
+          </svg>
+        {:else}
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 5v14l11-7z" />
+          </svg>
+        {/if}
+      </button>
+      <span class="time">{formatTime(currentTime)}</span>
+      <input
+        class="seek-slider"
+        type="range"
+        min="0"
+        max={duration || 0}
+        step="0.1"
+        value={currentTime}
+        style={`--pos:${seekPercent}%`}
+        aria-label="Seek"
+        oninput={handleSeekInput}
+      />
+      <span class="time">{formatTime(duration)}</span>
+    </div>
     <div class="volume-row">
       <button
         type="button"
@@ -278,9 +374,105 @@
     background: var(--bg);
   }
 
-  .player {
-    width: 100%;
+  /* The transport row replaces the native control: WebKitGTK's own buttons
+     (15 s skip, mute, gear) cannot be removed with CSS, so the row is built
+     from primitives. Colours are the ones measured from the native control
+     (#333334 pill, #a3a3a3 glyphs, #979797 played / #49494a remaining track). */
+  .media {
+    display: none;
+  }
+
+  .transport {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     height: 30px;
+    padding: 0 10px;
+    box-sizing: border-box;
+    border-radius: 6px;
+    background: #333334;
+  }
+
+  .play {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: #a3a3a3;
+    cursor: pointer;
+  }
+
+  .play:hover {
+    color: #ffffff;
+  }
+
+  .play svg {
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
+  }
+
+  .time {
+    flex: 0 0 auto;
+    font-size: 10px;
+    color: #a3a3a3;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .seek-slider {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 14px;
+    margin: 0;
+    cursor: pointer;
+    background: transparent;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  .seek-slider::-webkit-slider-runnable-track {
+    height: 5px;
+    border-radius: 2px;
+    background: linear-gradient(
+      to right,
+      #979797 var(--pos, 0%),
+      #49494a var(--pos, 0%)
+    );
+  }
+
+  .seek-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 5px;
+    height: 14px;
+    margin-top: -4.5px;
+    border: 0;
+    border-radius: 2px;
+    background: #e8e8e8;
+  }
+
+  .seek-slider::-moz-range-track {
+    height: 5px;
+    border-radius: 2px;
+    background: linear-gradient(
+      to right,
+      #979797 var(--pos, 0%),
+      #49494a var(--pos, 0%)
+    );
+  }
+
+  .seek-slider::-moz-range-thumb {
+    width: 5px;
+    height: 14px;
+    border: 0;
+    border-radius: 2px;
+    background: #e8e8e8;
   }
 
   /* The native player has no volume control, so the speaker (the mute button)

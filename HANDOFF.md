@@ -253,6 +253,12 @@ objects fail to link with undefined `__ubsan_handle_*` symbols). Without
    pending buffer for an unsaved logging) and emits `audioAttachmentChanged` so
    the form's button reverts to Load. One player window is reused — opening it
    for another logging emits `audioPlayerTarget` instead of stacking windows.
+   The player row is hand-built (play/pause, times, seek) because WebKitGTK's
+   native control cannot lose its 15 s skip, mute and gear buttons — page CSS
+   targeting `::-webkit-media-controls-*` is ignored by WebKitGTK 6.0 (verified
+   by rendering; even `display: none !important` on the play button does
+   nothing). A close from the window manager stops playback via
+   `audioPlayerStop` plus the page's own `pagehide`/`visibilitychange` guards.
 7. **CSV import** skips rows without a call sign or frequency.
 8. All Go files are `gofmt`-clean; run `gofmt -w .` after editing.
 9. `bin/`, `frontend/dist/`, `node_modules/`, and the linuxdeploy/AppImage

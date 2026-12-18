@@ -1606,6 +1606,23 @@
     color: var(--accent);
   }
 
+  /* Attach/View and Load/Play sit on the QSL actions row beside the date
+     fields, so they use the same metrics as those inputs: 1.4rem tall with
+     0.8rem text. They only have a class for this rule; colours stay with the
+     shared button styling in theme.css. */
+  .attach-button,
+  .audio-button {
+    box-sizing: border-box;
+    height: 1.4rem;
+    padding: 0 7px;
+    font-size: 0.8rem;
+    font-weight: 400;
+    line-height: 1.2;
+    border-radius: 4px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
   .extra-fields {
     grid-column: 1 / 10;
     margin-right: 8px;

@@ -32,6 +32,7 @@ func init() {
 	application.RegisterEvent[CustomFields]("customFieldsChanged")
 	application.RegisterEvent[ShackChoices]("shackChoicesChanged")
 	application.RegisterEvent[AudioAttachmentChange]("audioAttachmentChanged")
+	application.RegisterEvent[QSLAttachmentChange]("qslAttachmentChanged")
 	application.RegisterEvent[int]("audioPlayerTarget")
 	application.RegisterEvent[struct{}]("audioPlayerStop")
 }

@@ -185,12 +185,13 @@ Notes:
 
 ## Events
 
-Registered in `main.go` (14 total): `frequencyUpdate`, `modeUpdate`,
+Registered in `main.go` (16 total): `frequencyUpdate`, `modeUpdate`,
 `connectionStatus`, `radioRestarted`, `themeChanged`, `distanceUnitChanged`,
 `timeZoneChanged`, `locationChanged`, `dateFormatChanged`,
 `frequencyStepsChanged`, `customFieldsChanged` (`CustomFields`),
 `shackChoicesChanged` (`ShackChoices`), `audioAttachmentChanged`
-(`AudioAttachmentChange`), `audioPlayerTarget` (`int`).
+(`AudioAttachmentChange`), `qslAttachmentChanged` (`QSLAttachmentChange`),
+`audioPlayerTarget` (`int`), `audioPlayerStop` (`struct{}`).
 
 `App.SaveSettings` emits the display-related events when those values change.
 The main window subscribes and updates live. If you add a new display
@@ -246,7 +247,11 @@ objects fail to link with undefined `__ubsan_handle_*` symbols). Without
    not unit-normalized or validated.
 6. **Attachments:** audio is capped at 20 MB (it crosses to the webview as a
    base64 data URL) and QSL files at 100 MB. QSL viewing writes a stable file
-   to `<cache>/mwlog/qsl-<id>.<ext>`.
+   to `<cache>/mwlog/qsl-<id>.<ext>`. Deleting a QSL is confirmed in an in-app
+   **Warning** dialog on the logging form (Yes/No); Yes calls
+   `DeleteQSLAttachment`, which clears `qsl_attach` (or the pending buffer for
+   an unsaved logging) and emits `qslAttachmentChanged` so the View button
+   reverts to Attach.
    Audio plays in its own window (`#audioplayer`, `ShowAudioPlayerWindow`), not
    on the logging form: the form's Play button only opens it. That window's
    **Delete** calls `DeleteAudioAttachment`, which clears `audio_attach` (or the

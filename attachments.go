@@ -208,6 +208,38 @@ func (a *App) DeleteAudioAttachment(loggingID int) error {
 	return nil
 }
 
+// clearQSLBlob removes the QSL attachment for loggingID. An unsaved logging
+// (ID 0) only has a pending attachment in memory, so that is discarded instead.
+func (a *App) clearQSLBlob(loggingID int) error {
+	if loggingID <= 0 {
+		a.pendingAttachMu.Lock()
+		a.pendingQSL = nil
+		a.pendingQSLSet = false
+		a.pendingAttachMu.Unlock()
+		return nil
+	}
+
+	result, err := a.db.Exec("UPDATE loggings SET qsl_attach=NULL WHERE id=?", loggingID)
+	if err != nil {
+		return fmt.Errorf("failed to delete QSL attachment: %w", err)
+	}
+	if rows, err := result.RowsAffected(); err == nil && rows == 0 {
+		return fmt.Errorf("no logging found with ID %d", loggingID)
+	}
+	return nil
+}
+
+// DeleteQSLAttachment deletes the QSL attachment for loggingID (or the pending
+// one for an unsaved logging) and tells the main window so the form's View
+// button reverts to Attach. The caller asks the user to confirm first.
+func (a *App) DeleteQSLAttachment(loggingID int) error {
+	if err := a.clearQSLBlob(loggingID); err != nil {
+		return err
+	}
+	application.Get().Event.Emit(qslAttachmentChangedEvent, QSLAttachmentChange{LoggingID: loggingID, HasQSL: false})
+	return nil
+}
+
 // ViewQSLAttachment opens the saved (or pending, for ID 0) QSL attachment in
 // the system's default viewer by writing it to a temporary file.
 func (a *App) ViewQSLAttachment(loggingID int) error {
@@ -265,6 +297,18 @@ type AudioAttachmentChange struct {
 	LoggingID int `json:"loggingId"`
 	// HasAudio reports whether that logging still has an audio attachment.
 	HasAudio bool `json:"hasAudio"`
+}
+
+// qslAttachmentChangedEvent tells the main window that a QSL attachment was
+// removed, so the logging form's View/Attach button stays in sync.
+const qslAttachmentChangedEvent = "qslAttachmentChanged"
+
+// QSLAttachmentChange is the payload of qslAttachmentChangedEvent.
+type QSLAttachmentChange struct {
+	// LoggingID identifies the logging that changed; 0 is an unsaved logging.
+	LoggingID int `json:"loggingId"`
+	// HasQSL reports whether that logging still has a QSL attachment.
+	HasQSL bool `json:"hasQSL"`
 }
 
 // notifyAudioAttachmentChanged tells the main window that loggingID's audio

@@ -172,6 +172,13 @@
  */
 
 /**
+ * QSLAttachmentChange is the payload of qslAttachmentChangedEvent.
+ * @typedef {Object} QSLAttachmentChange
+ * @property {number} loggingId - LoggingID identifies the logging that changed; 0 is an unsaved logging.
+ * @property {boolean} hasQSL - HasQSL reports whether that logging still has a QSL attachment.
+ */
+
+/**
  * RigModel is one radio Hamlib supports. ID is the internal model number
  * Hamlib assigns, which is exactly what rigctld's -m option takes (3078 is the
  * Icom IC-7610).

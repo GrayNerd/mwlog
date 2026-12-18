@@ -1,9 +1,10 @@
 <script>
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import {
     PickQSLAttachment,
     PickAudioAttachment,
     ViewQSLAttachment,
+    DeleteQSLAttachment,
     ShowAudioPlayerWindow,
   } from "../../bindings/mwlog/app.js";
   import { distanceUnit, formatDistance, formatBearing } from "../units.js";
@@ -501,6 +502,47 @@
       }
     } catch (err) {
       console.error("Could not open QSL attachment:", err);
+    }
+  }
+
+  // QSL deletion is confirmed in an in-app dialog: the image is removed from
+  // the database record permanently, so the user must agree before we act.
+  let showQSLDeleteDialog = $state(false);
+  let qslDeleteBusy = $state(false);
+  let qslDeleteError = $state("");
+  let qslCancelButton = $state();
+
+  async function requestQSLDelete() {
+    qslDeleteError = "";
+    showQSLDeleteDialog = true;
+    await tick();
+    qslCancelButton?.focus();
+  }
+
+  function cancelQSLDelete() {
+    if (qslDeleteBusy) return;
+    showQSLDeleteDialog = false;
+  }
+
+  async function confirmQSLDelete() {
+    if (qslDeleteBusy) return;
+    qslDeleteBusy = true;
+    qslDeleteError = "";
+    try {
+      await DeleteQSLAttachment(Number(formData.id) || 0);
+      formData.hasQslAttach = false;
+      showQSLDeleteDialog = false;
+    } catch (err) {
+      qslDeleteError = `Could not delete the QSL attachment: ${err}`;
+    } finally {
+      qslDeleteBusy = false;
+    }
+  }
+
+  function handleQSLDeleteKeydown(event) {
+    if (showQSLDeleteDialog && event.key === "Escape") {
+      event.preventDefault();
+      cancelQSLDelete();
     }
   }
 
@@ -1097,6 +1139,16 @@
           >
             {formData.hasQslAttach ? "View" : "Attach"}
           </button>
+          {#if formData.hasQslAttach}
+            <button
+              type="button"
+              class="qsl-delete-button"
+              onclick={requestQSLDelete}
+              title="Delete the attached QSL image"
+            >
+              Delete
+            </button>
+          {/if}
           <span class="audio-label">Audio</span>
           <button
             type="button"
@@ -1210,6 +1262,49 @@
     </div>
   </form>
 </div>
+
+<svelte:window onkeydown={handleQSLDeleteKeydown} />
+
+{#if showQSLDeleteDialog}
+  <div class="qsl-dialog-backdrop">
+    <div
+      class="qsl-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="qsl-delete-title"
+      aria-describedby="qsl-delete-detail"
+    >
+      <h2 id="qsl-delete-title">Warning</h2>
+      <p id="qsl-delete-detail" class="qsl-dialog-detail">
+        This action is not reversible. The attached image will be permanently
+        deleted from this logging's database record.
+      </p>
+      <p class="qsl-dialog-question">Do you want to continue?</p>
+      {#if qslDeleteError}
+        <p class="qsl-dialog-error" role="alert">{qslDeleteError}</p>
+      {/if}
+      <div class="qsl-dialog-buttons">
+        <button
+          type="button"
+          class="qsl-dialog-cancel"
+          bind:this={qslCancelButton}
+          onclick={cancelQSLDelete}
+          disabled={qslDeleteBusy}
+        >
+          No
+        </button>
+        <button
+          type="button"
+          class="qsl-dialog-confirm"
+          onclick={confirmQSLDelete}
+          disabled={qslDeleteBusy}
+        >
+          {qslDeleteBusy ? "Deleting…" : "Yes"}
+        </button>
+      </div>
+    </div>
+  </div>
+{/if}
 
 <style>
   .form-container {
@@ -1611,7 +1706,8 @@
      0.8rem text. They only have a class for this rule; colours stay with the
      shared button styling in theme.css. */
   .attach-button,
-  .audio-button {
+  .audio-button,
+  .qsl-delete-button {
     box-sizing: border-box;
     height: 1.4rem;
     padding: 0 7px;
@@ -1621,6 +1717,71 @@
     border-radius: 4px;
     cursor: pointer;
     white-space: nowrap;
+  }
+
+  /* QSL delete confirmation, matching the log list's delete dialog. */
+  .qsl-dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.55);
+  }
+
+  .qsl-dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 360px;
+    max-width: 90vw;
+    padding: 16px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+
+  .qsl-dialog h2 {
+    margin: 0;
+    font-size: 13pt;
+    color: var(--accent);
+  }
+
+  .qsl-dialog p {
+    margin: 0;
+  }
+
+  .qsl-dialog-detail {
+    color: var(--fg-muted);
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+  }
+
+  .qsl-dialog-question {
+    color: var(--danger);
+    font-size: 0.85rem;
+  }
+
+  .qsl-dialog-error {
+    color: var(--danger);
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+  }
+
+  .qsl-dialog-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .qsl-dialog-buttons button {
+    padding: 8px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: bold;
   }
 
   .extra-fields {

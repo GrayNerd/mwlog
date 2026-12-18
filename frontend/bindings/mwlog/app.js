@@ -102,6 +102,17 @@ export function DeleteLogging(id) {
 }
 
 /**
+ * DeleteQSLAttachment deletes the QSL attachment for loggingID (or the pending
+ * one for an unsaved logging) and tells the main window so the form's View
+ * button reverts to Attach. The caller asks the user to confirm first.
+ * @param {number} loggingID
+ * @returns {$CancellablePromise<void>}
+ */
+export function DeleteQSLAttachment(loggingID) {
+    return $Call.ByID(3607417347, loggingID);
+}
+
+/**
  * FindClosestMWFrequency finds the closest MW frequency to the radio's current frequency
  * @returns {$CancellablePromise<number>}
  */

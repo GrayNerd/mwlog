@@ -50,6 +50,7 @@
   let unsubscribeCustomFields = null;
   let unsubscribeShackChoices = null;
   let unsubscribeAudioAttachment = null;
+  let unsubscribeQSLAttachment = null;
 
   // The shack coordinates come from Settings and are the reference point for
   // distance and bearing when the station coordinates are edited by hand.
@@ -571,6 +572,16 @@
       }
     });
 
+    // Deleting a QSL attachment from the form emits this too, so the View
+    // button reverts to Attach if the shown logging is the affected one.
+    unsubscribeQSLAttachment = Events.On("qslAttachmentChanged", (event) => {
+      const changedID = Number(event.data?.loggingId) || 0;
+      const currentID = Number(formData.id) || 0;
+      if (changedID === currentID) {
+        formData.hasQslAttach = Boolean(event.data?.hasQSL);
+      }
+    });
+
     unsubscribeLoggingsImported = Events.On("loggingsImported", async () => {
       try {
         if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
@@ -670,6 +681,10 @@
     if (unsubscribeAudioAttachment) {
       unsubscribeAudioAttachment();
       unsubscribeAudioAttachment = null;
+    }
+    if (unsubscribeQSLAttachment) {
+      unsubscribeQSLAttachment();
+      unsubscribeQSLAttachment = null;
     }
   });
 

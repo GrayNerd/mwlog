@@ -23,6 +23,7 @@ declare module "@wailsio/runtime" {
             "frequencyUpdate": number;
             "locationChanged": main$0.LocationConfig;
             "modeUpdate": string;
+            "qslAttachmentChanged": main$0.QSLAttachmentChange;
             "radioRestarted": boolean;
             "shackChoicesChanged": main$0.ShackChoices;
             "themeChanged": string;

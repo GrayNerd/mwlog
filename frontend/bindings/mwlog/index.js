@@ -66,6 +66,11 @@ import * as $models from "./models.js";
  */
 
 /**
+ * QSLAttachmentChange is the payload of qslAttachmentChangedEvent.
+ * @typedef {$models.QSLAttachmentChange} QSLAttachmentChange
+ */
+
+/**
  * RigModel is one radio Hamlib supports. ID is the internal model number
  * Hamlib assigns, which is exactly what rigctld's -m option takes (3078 is the
  * Icom IC-7610).

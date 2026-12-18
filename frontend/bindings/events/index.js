@@ -62,6 +62,11 @@ export const LocationChanged = "locationChanged";
 export const ModeUpdate = "modeUpdate";
 
 /**
+ * Name of the custom event "qslAttachmentChanged".
+ */
+export const QslAttachmentChanged = "qslAttachmentChanged";
+
+/**
  * Name of the custom event "radioRestarted".
  */
 export const RadioRestarted = "radioRestarted";

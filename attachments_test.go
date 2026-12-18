@@ -24,7 +24,8 @@ func newAttachmentTestApp(t *testing.T) *App {
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			call_sign TEXT NOT NULL,
 			frequency TEXT NOT NULL,
-			audio_attach BLOB
+			audio_attach BLOB,
+			qsl_attach BLOB
 		)`); err != nil {
 		t.Fatalf("could not create the loggings table: %v", err)
 	}
@@ -162,5 +163,116 @@ func TestAudioPlayerTargetRoundTrip(t *testing.T) {
 	app.setAudioPlayerTarget(0)
 	if got := app.GetAudioPlayerTarget(); got != 0 {
 		t.Errorf("GetAudioPlayerTarget after retarget = %d, want 0", got)
+	}
+}
+
+// insertLoggingWithQSL adds a logging carrying the given QSL blob and returns
+// its ID.
+func insertLoggingWithQSL(t *testing.T, app *App, qsl []byte) int {
+	t.Helper()
+
+	result, err := app.db.Exec(
+		"INSERT INTO loggings (call_sign, frequency, qsl_attach) VALUES (?, ?, ?)",
+		"TEST", "1000", qsl,
+	)
+	if err != nil {
+		t.Fatalf("could not insert a test logging: %v", err)
+	}
+	id, err := result.LastInsertId()
+	if err != nil {
+		t.Fatalf("could not read the new logging ID: %v", err)
+	}
+	return int(id)
+}
+
+// hasQSLBlob reports whether id still has a non-empty QSL attachment.
+func hasQSLBlob(t *testing.T, app *App, id int) bool {
+	t.Helper()
+
+	var content []byte
+	if err := app.db.QueryRow("SELECT qsl_attach FROM loggings WHERE id=?", id).Scan(&content); err != nil {
+		t.Fatalf("could not read the QSL attachment: %v", err)
+	}
+	return len(content) > 0
+}
+
+// TestClearQSLBlobRemovesSavedQSL checks that deleting a saved QSL attachment
+// clears the column so the logging no longer reports one.
+func TestClearQSLBlobRemovesSavedQSL(t *testing.T) {
+	app := newAttachmentTestApp(t)
+	id := insertLoggingWithQSL(t, app, []byte("%PDF-1.4 qsl"))
+
+	if !hasQSLBlob(t, app, id) {
+		t.Fatal("the test logging should have started with a QSL attachment")
+	}
+
+	if err := app.clearQSLBlob(id); err != nil {
+		t.Fatalf("clearQSLBlob returned an error: %v", err)
+	}
+	if hasQSLBlob(t, app, id) {
+		t.Error("the QSL attachment was not removed from the database")
+	}
+
+	// A second delete is harmless: the row still exists, with no QSL left.
+	if err := app.clearQSLBlob(id); err != nil {
+		t.Errorf("a repeated clearQSLBlob returned an error: %v", err)
+	}
+}
+
+// TestClearQSLBlobDiscardsPendingQSL checks that an unsaved logging only has a
+// QSL attachment in memory, and that clearing it leaves the pending audio alone.
+func TestClearQSLBlobDiscardsPendingQSL(t *testing.T) {
+	app := newAttachmentTestApp(t)
+
+	app.pendingAttachMu.Lock()
+	app.pendingQSL = []byte("%PDF-1.4 qsl")
+	app.pendingQSLSet = true
+	app.pendingAudio = []byte("RIFF....WAVEfmt ")
+	app.pendingAudioSet = true
+	app.pendingAttachMu.Unlock()
+
+	if err := app.clearQSLBlob(0); err != nil {
+		t.Fatalf("clearQSLBlob returned an error: %v", err)
+	}
+
+	qsl, audio := app.pendingAttachments()
+	if qsl != nil {
+		t.Error("the pending QSL attachment was not discarded")
+	}
+	if audio == nil {
+		t.Error("clearing the QSL must not touch the pending audio attachment")
+	}
+	if _, err := app.getQSLBlob(0); err == nil {
+		t.Error("expected no pending QSL after clearing it")
+	}
+}
+
+// TestClearQSLBlobReportsUnknownLogging checks that deleting a QSL for a logging
+// that does not exist is reported rather than silently ignored.
+func TestClearQSLBlobReportsUnknownLogging(t *testing.T) {
+	app := newAttachmentTestApp(t)
+
+	if err := app.clearQSLBlob(4321); err == nil {
+		t.Fatal("expected an error for a logging that does not exist")
+	}
+}
+
+// TestClearQSLBlobLeavesAudioIntact checks that removing a QSL attachment does
+// not clear the same logging's audio attachment.
+func TestClearQSLBlobLeavesAudioIntact(t *testing.T) {
+	app := newAttachmentTestApp(t)
+	id := insertLoggingWithQSL(t, app, []byte("%PDF-1.4 qsl"))
+	if _, err := app.db.Exec("UPDATE loggings SET audio_attach=? WHERE id=?", []byte("RIFF....WAVEfmt "), id); err != nil {
+		t.Fatalf("could not add an audio attachment: %v", err)
+	}
+
+	if err := app.clearQSLBlob(id); err != nil {
+		t.Fatalf("clearQSLBlob returned an error: %v", err)
+	}
+	if hasQSLBlob(t, app, id) {
+		t.Error("the QSL attachment should have been removed")
+	}
+	if !hasAudioBlob(t, app, id) {
+		t.Error("the audio attachment must survive a QSL deletion")
 	}
 }

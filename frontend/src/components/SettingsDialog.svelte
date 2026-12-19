@@ -1253,6 +1253,9 @@
 
   .input-label {
     min-width: 110px;
+    /* Match the logging form's labels. */
+    font-size: 0.8rem;
+    font-weight: 400;
   }
 
   .coordinate-row {
@@ -1278,9 +1281,12 @@
 
   .input-field {
     flex: 1;
-    padding: 7px;
+    /* Same metrics as the logging form's fields. */
+    height: 1.4rem;
+    padding: 2px 7px;
     box-sizing: border-box;
     font-size: 11pt;
+    font-weight: 400;
     color: var(--fg);
     background: var(--bg-header);
     border: 1px solid var(--border);
@@ -1301,7 +1307,7 @@
      * fixed height, so use a smaller line-height and no vertical padding to
      * keep the text vertically centred without clipping it. Native select
      * chrome is replaced so the background and corners match the text fields. */
-    height: 2.2rem;
+    height: 1.4rem;
     padding-top: 0;
     padding-bottom: 0;
     padding-right: 28px;
@@ -1316,11 +1322,11 @@
   /* "+" button beside a Shack Details combobox. */
   .add-button {
     flex: 0 0 auto;
-    width: 2.2rem;
-    height: 2.2rem;
+    width: 1.4rem;
+    height: 1.4rem;
     padding: 0;
     border-radius: 4px;
-    font-size: 13pt;
+    font-size: 11pt;
     font-weight: bold;
     line-height: 1;
     cursor: pointer;
@@ -1405,7 +1411,7 @@
   /* Give Misc rows the same control-height spacing as the Shack Details
    * fields, so their labels are separated by a matching vertical distance. */
   .misc-group .input-group {
-    min-height: 2.2rem;
+    min-height: 1.4rem;
   }
 
   .rig-row {
@@ -1447,6 +1453,9 @@
     align-items: center;
     gap: 5px;
     cursor: pointer;
+    /* Match the logging form's checkbox labels. */
+    font-size: 0.8rem;
+    font-weight: 400;
   }
 
   .checkbox-line {
@@ -1454,6 +1463,19 @@
     align-items: center;
     gap: 6px;
     cursor: pointer;
+    font-size: 0.8rem;
+    font-weight: 400;
+  }
+
+  /* Checkboxes match the logging form's 15px boxes. */
+  .radio-row input[type="checkbox"],
+  .checkbox-line input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    accent-color: var(--accent);
   }
 
   /* Two columns of report labels share the tab's width, so their labels
@@ -1533,10 +1555,11 @@
   }
 
   .save-button {
-    padding: 8px 16px;
+    padding: 5px 13px;
     border-radius: 4px;
     cursor: pointer;
     font-weight: bold;
+    font-size: 14px;
   }
 
   .save-button:disabled {
@@ -1544,9 +1567,10 @@
   }
 
   .cancel-button {
-    padding: 8px 16px;
+    padding: 5px 13px;
     border-radius: 4px;
     cursor: pointer;
     font-weight: bold;
+    font-size: 14px;
   }
 </style>

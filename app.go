@@ -258,8 +258,8 @@ func (a *App) ShowMapWindow() {
 	application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:             "map",
 		Title:            "Map",
-		Width:            1000,
-		Height:           700,
+		Width:            1024,
+		Height:           768,
 		InitialPosition:  application.WindowCentered,
 		URL:              "/#map",
 		BackgroundColour: themeBackground(a.currentSettings().Theme),

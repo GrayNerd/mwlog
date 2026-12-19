@@ -29,12 +29,15 @@
       report2: "",
       report3: "",
       report4: "",
+      report5: "",
+      report6: "",
     },
     stateValid = true,
     autoUpdateEnabled = true,
     loading = false,
     toggleAutoUpdate,
     markFormEdited,
+    showQSLInfo = false,
     handleStateInput,
     handleStateKeydown,
     handleStateSelect,
@@ -433,7 +436,9 @@
       customLabels?.report1 ||
         customLabels?.report2 ||
         customLabels?.report3 ||
-        customLabels?.report4
+        customLabels?.report4 ||
+        customLabels?.report5 ||
+        customLabels?.report6
     )
   );
 
@@ -1068,9 +1073,16 @@
           </div>
         {/if}
 
-        <div class="form-divider"></div>
+        {#if showQSLInfo || hasReportLabels}
+          <div class="form-divider"></div>
+        {/if}
 
-        <div class="qsl-section" class:has-report={hasReportLabels}>
+        <div
+          class="qsl-section"
+          class:has-report={hasReportLabels}
+          class:qsl-hidden={!showQSLInfo}
+        >
+        {#if showQSLInfo}
         <div class="qsl-row">
           <div class="input-group compact qsl-info-group">
             <label for="qslInfo">QSL Info</label>
@@ -1214,34 +1226,53 @@
             </button>
           {/if}
         </div>
+        {/if}
 
         {#if hasReportLabels}
           <fieldset class="report-box">
             <legend>Reports</legend>
-            {#if customLabels?.report1}
-              <label class="report-checkbox">
-                <input type="checkbox" bind:checked={formData.report1} />
-                {customLabels.report1}
-              </label>
-            {/if}
-            {#if customLabels?.report2}
-              <label class="report-checkbox">
-                <input type="checkbox" bind:checked={formData.report2} />
-                {customLabels.report2}
-              </label>
-            {/if}
-            {#if customLabels?.report3}
-              <label class="report-checkbox">
-                <input type="checkbox" bind:checked={formData.report3} />
-                {customLabels.report3}
-              </label>
-            {/if}
-            {#if customLabels?.report4}
-              <label class="report-checkbox">
-                <input type="checkbox" bind:checked={formData.report4} />
-                {customLabels.report4}
-              </label>
-            {/if}
+            <div class="report-columns">
+              <div class="report-column">
+                {#if customLabels?.report1}
+                  <label class="report-checkbox">
+                    <input type="checkbox" bind:checked={formData.report1} />
+                    {customLabels.report1}
+                  </label>
+                {/if}
+                {#if customLabels?.report2}
+                  <label class="report-checkbox">
+                    <input type="checkbox" bind:checked={formData.report2} />
+                    {customLabels.report2}
+                  </label>
+                {/if}
+                {#if customLabels?.report3}
+                  <label class="report-checkbox">
+                    <input type="checkbox" bind:checked={formData.report3} />
+                    {customLabels.report3}
+                  </label>
+                {/if}
+              </div>
+              <div class="report-column">
+                {#if customLabels?.report4}
+                  <label class="report-checkbox">
+                    <input type="checkbox" bind:checked={formData.report4} />
+                    {customLabels.report4}
+                  </label>
+                {/if}
+                {#if customLabels?.report5}
+                  <label class="report-checkbox">
+                    <input type="checkbox" bind:checked={formData.report5} />
+                    {customLabels.report5}
+                  </label>
+                {/if}
+                {#if customLabels?.report6}
+                  <label class="report-checkbox">
+                    <input type="checkbox" bind:checked={formData.report6} />
+                    {customLabels.report6}
+                  </label>
+                {/if}
+              </div>
+            </div>
           </fieldset>
         {/if}
         </div>
@@ -1492,6 +1523,32 @@
     grid-template-columns: minmax(0, 1fr) 220px;
   }
 
+  /* With the QSL block hidden the report box shrinks to just its entries and
+     sits at the left edge, with the entries justified right on one row. */
+  .qsl-section.qsl-hidden.has-report {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .qsl-section.qsl-hidden .report-box {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-self: start;
+    width: fit-content;
+    max-width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 14px;
+    margin-bottom: 0;
+    padding: 4px 8px 6px;
+  }
+
+  /* The hidden layout is a single row, so the columns dissolve into it. */
+  .qsl-section.qsl-hidden .report-columns,
+  .qsl-section.qsl-hidden .report-column {
+    display: contents;
+  }
+
   .qsl-row {
     grid-column: 1;
     grid-row: 1;
@@ -1723,13 +1780,30 @@
   }
 
   .report-box legend {
-    /* Match the Settings window's fieldset legends. */
+    /* Match the Settings window's fieldset legends, in the same weight as
+       the form's input labels. */
     padding: 0 4px;
     font-size: 0.8rem;
-    font-weight: 700;
+    font-weight: 400;
     color: var(--accent);
     width: auto;
     align-self: flex-start;
+  }
+
+  .report-columns {
+    display: flex;
+    gap: 10px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .report-column {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2px;
+    flex: 1 1 0;
+    min-width: 0;
   }
 
   .report-checkbox {

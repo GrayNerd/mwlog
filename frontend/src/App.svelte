@@ -68,7 +68,13 @@
     report2: "",
     report3: "",
     report4: "",
+    report5: "",
+    report6: "",
   });
+
+  // Whether the logging form shows its QSL information block. Hidden by
+  // default; toggled on the Settings window's Custom tab.
+  let showQSLInfo = $state(false);
 
   // Shack details offered in the logging form's Location/Receiver/Antenna
   // comboboxes, defaulting to the selections saved in Settings.
@@ -116,6 +122,8 @@
     report2: false,
     report3: false,
     report4: false,
+    report5: false,
+    report6: false,
     location: "",
     receiver: "",
     antenna: "",
@@ -366,6 +374,8 @@
       report2: false,
       report3: false,
       report4: false,
+      report5: false,
+      report6: false,
       location: shackChoices.location,
       receiver: shackChoices.receiver,
       antenna: shackChoices.antenna,
@@ -455,6 +465,8 @@
       report2: false,
       report3: false,
       report4: false,
+      report5: false,
+      report6: false,
       location: shackChoices.location,
       receiver: shackChoices.receiver,
       antenna: shackChoices.antenna,
@@ -568,7 +580,10 @@
         report2: event.data?.report2 || "",
         report3: event.data?.report3 || "",
         report4: event.data?.report4 || "",
+        report5: event.data?.report5 || "",
+        report6: event.data?.report6 || "",
       };
+      showQSLInfo = Boolean(event.data?.showQslInfo);
     });
 
     // The Settings window saved new Location/Receiver/Antenna entries: refresh
@@ -956,6 +971,8 @@
         report2: formData.report2 ? 1 : 0,
         report3: formData.report3 ? 1 : 0,
         report4: formData.report4 ? 1 : 0,
+        report5: formData.report5 ? 1 : 0,
+        report6: formData.report6 ? 1 : 0,
         location: String(formData.location || "").trim(),
         receiver: String(formData.receiver || "").trim(),
         antenna: String(formData.antenna || "").trim(),
@@ -996,6 +1013,8 @@
           submissionData.report2,
           submissionData.report3,
           submissionData.report4,
+          submissionData.report5,
+          submissionData.report6,
           submissionData.location,
           submissionData.receiver,
           submissionData.antenna
@@ -1031,6 +1050,8 @@
           submissionData.report2,
           submissionData.report3,
           submissionData.report4,
+          submissionData.report5,
+          submissionData.report6,
           submissionData.location,
           submissionData.receiver,
           submissionData.antenna
@@ -1093,6 +1114,8 @@
     formData.report2 = false;
     formData.report3 = false;
     formData.report4 = false;
+    formData.report5 = false;
+    formData.report6 = false;
     stateValid = true;
     error = null;
     selectedFrequency = null;
@@ -1167,6 +1190,8 @@
     formData.report2 = Number(data.report2) === 1;
     formData.report3 = Number(data.report3) === 1;
     formData.report4 = Number(data.report4) === 1;
+    formData.report5 = Number(data.report5) === 1;
+    formData.report6 = Number(data.report6) === 1;
     formData.location = data.location || shackChoices.location;
     formData.receiver = data.receiver || shackChoices.receiver;
     formData.antenna = data.antenna || shackChoices.antenna;
@@ -1412,7 +1437,10 @@
         report2: settings?.report2 || "",
         report3: settings?.report3 || "",
         report4: settings?.report4 || "",
+        report5: settings?.report5 || "",
+        report6: settings?.report6 || "",
       };
+      showQSLInfo = Boolean(settings?.showQslInfo);
       shackChoices = {
         locations: (settings?.locations || []).map((entry) => entry.name),
         receivers: settings?.receivers || [],
@@ -1736,6 +1764,7 @@
         {loading}
         {toggleAutoUpdate}
         {markFormEdited}
+        {showQSLInfo}
         {handleStateInput}
         {handleStateKeydown}
         {handleStateSelect}

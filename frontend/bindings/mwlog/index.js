@@ -15,7 +15,7 @@ import * as $models from "./models.js";
  */
 
 /**
- * CustomFields is the payload of the customFieldsChanged event.
+ * CustomFields is the payload of customFieldsChanged.
  * @typedef {$models.CustomFields} CustomFields
  */
 

@@ -78,6 +78,8 @@ type LoggingImportMapping struct {
 	Report2     int    `json:"report2"`
 	Report3     int    `json:"report3"`
 	Report4     int    `json:"report4"`
+	Report5     int    `json:"report5"`
+	Report6     int    `json:"report6"`
 	Location    int    `json:"location"`
 	Receiver    int    `json:"receiver"`
 	Antenna     int    `json:"antenna"`
@@ -100,6 +102,7 @@ var loggingFieldNames = map[string]bool{
 	"datercvd": true, "date_rcvd": true, "datereceived": true,
 	"extra1": true, "extra2": true, "extra3": true, "extra4": true,
 	"report1": true, "report2": true, "report3": true, "report4": true,
+	"report5": true, "report6": true,
 	"location": true, "receiver": true, "antenna": true,
 }
 
@@ -385,8 +388,8 @@ func (a *App) ImportLoggingCSV(mapping LoggingImportMapping) (int, error) {
 		}
 	}
 
-	stmt, err := tx.Prepare(`INSERT INTO loggings (call_sign, frequency, city, state, country, power, date_heard, time_heard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qsl_info, qsl_sent, qsl_sent_date, qsl_paper, qsl_email, date_rcvd, extra1, extra2, extra3, extra4, report1, report2, report3, report4, location, receiver, antenna)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+	stmt, err := tx.Prepare(`INSERT INTO loggings (call_sign, frequency, city, state, country, power, date_heard, time_heard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qsl_info, qsl_sent, qsl_sent_date, qsl_paper, qsl_email, date_rcvd, extra1, extra2, extra3, extra4, report1, report2, report3, report4, report5, report6, location, receiver, antenna)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
 	if err != nil {
 		return 0, fmt.Errorf("could not prepare logging insert: %w", err)
 	}
@@ -434,6 +437,8 @@ func (a *App) ImportLoggingCSV(mapping LoggingImportMapping) (int, error) {
 		report2 := importedBool(mappedValue(row, mapping.Report2))
 		report3 := importedBool(mappedValue(row, mapping.Report3))
 		report4 := importedBool(mappedValue(row, mapping.Report4))
+		report5 := importedBool(mappedValue(row, mapping.Report5))
+		report6 := importedBool(mappedValue(row, mapping.Report6))
 		location := strings.TrimSpace(mappedValue(row, mapping.Location))
 		receiver := strings.TrimSpace(mappedValue(row, mapping.Receiver))
 		antenna := strings.TrimSpace(mappedValue(row, mapping.Antenna))
@@ -493,7 +498,7 @@ func (a *App) ImportLoggingCSV(mapping LoggingImportMapping) (int, error) {
 			continue
 		}
 
-		if _, err := stmt.Exec(callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslSentDate, qslPaper, qslEmail, dateRcvd, extra1, extra2, extra3, extra4, report1, report2, report3, report4, location, receiver, antenna); err != nil {
+		if _, err := stmt.Exec(callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslSentDate, qslPaper, qslEmail, dateRcvd, extra1, extra2, extra3, extra4, report1, report2, report3, report4, report5, report6, location, receiver, antenna); err != nil {
 			return 0, fmt.Errorf("could not import row %d: %w", imported+1, err)
 		}
 		imported++

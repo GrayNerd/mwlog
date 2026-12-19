@@ -16,17 +16,18 @@ A step-by-step guide with screen captures is in
   (530–1700 kHz) with date/time, callsign, city, state/province, country,
   notes, QSL details (QSL Info, QSL Sent + Date Sent, Paper QSL,
   Electronic QSL + Received date, calculated Days), QSL/audio attachments,
-  up to four custom extra fields, four report checkboxes, and the
+  up to four custom extra fields, six report checkboxes, and the
   Location/Receiver/Antenna used. The frequency list can show the Americas
   10 kHz plan, the 9 kHz plan, or both.
 - **QSL and audio attachments** — attach a JPG, TXT, or PDF QSL file and view
   it later; load an audio clip and play it in its own Audio window, where it can
-  also be deleted.
+  also be deleted. The whole QSL block can be hidden from Settings → Custom.
 - **Custom logging fields** — define labels for four extra fields in Settings;
   labeled fields appear on the logging form and are stored/imported with each
   logging.
-- **Report checkboxes** — up to four custom report fields (Settings → Custom →
-  Reporting) appear in a box beside the QSL controls when labelled.
+- **Report checkboxes** — up to six custom report fields (Settings → Custom →
+  Reporting) appear in a box beside the QSL controls when labelled, in
+  Organization and Credit columns.
 - **Shack fields on the logging form** — Location, Receiver, and Antenna
   comboboxes use the lists saved in Settings and default to the selected
   Settings values.
@@ -102,8 +103,8 @@ wails3 build DEV=true GOOS=windows  # Development cross-compile
    - **General** — shack details, frequency plans, distance units, and
      appearance.
    - **Radio** — rig model, polling, and CAT/serial configuration.
-   - **Custom** — labels for the four extra logging-form fields and the
-     Reporting box's report fields.
+   - **Custom** — show or hide the QSL block, labels for the four extra
+     logging-form fields and the Reporting box's report fields.
 3. **Connect the radio** (optional) — make sure `rigctld` is running and the
    settings match your radio.
 4. **Log a contact** — fill in the logging form:
@@ -168,12 +169,20 @@ when **Save Settings** is pressed.
 
 ### Custom
 
+- **Show QSL Information** — when ticked, the logging form shows its QSL block
+  (QSL Info, QSL Sent with Date Sent, Paper/Electronic QSL with the Received
+  date and Days, the QSL Attach/View button, and the Audio Load/Play button,
+  each with their Delete buttons). When unticked the block is hidden and the
+  Reports box, if any report labels are set, shrinks to a single left-aligned
+  row of entries. It is unticked by default.
 - **Extra 1** to **Extra 4** — labels for the four custom logging fields.
   Entering a label displays that field on the logging form; leaving it empty
   hides the field. Labels and values are saved with the logging record.
-- **Reporting** — labels for **Report 1** to **Report 4**. Labelled reports
-  appear as checkboxes in the logging form's **Reports** box; the box itself
-  only appears when at least one report label is set.
+- **Reporting** — labels for **Report 1** to **Report 6** in the left
+  (**Organization**) column, and six unlabeled **Credit** values in the right
+  column, kept for future report generation. Labelled reports appear as
+  checkboxes in the logging form's **Reports** box; the box itself only appears
+  when at least one report label is set.
 
 ### Radio
 
@@ -246,7 +255,7 @@ columns to logging fields in the mapping window.
 - The **Notes** field can be built from up to 4 CSV columns, joined with spaces.
 - Mappings are also available for **QSL Info**, **QSL Sent**, **Date Sent**,
   **Paper QSL**, **Electronic QSL**, **Date Rcvd**, **Extra 1–4**,
-  **Report 1–4**, **Location**, **Receiver**, and **Antenna**. Checkbox fields
+  **Report 1–6**, **Location**, **Receiver**, and **Antenna**. Checkbox fields
   accept values such as `1`, `true`, `yes`, `y`, `x`, `on`, or `checked`.
 - Date and time values in the CSV are interpreted in the time zone selected in
   Settings and converted to UTC for storage (same as manual logging).
@@ -331,7 +340,16 @@ Example `settings.json`:
   "report1": "",
   "report2": "",
   "report3": "",
-  "report4": ""
+  "report4": "",
+  "report5": "",
+  "report6": "",
+  "credit1": "",
+  "credit2": "",
+  "credit3": "",
+  "credit4": "",
+  "credit5": "",
+  "credit6": "",
+  "showQslInfo": false
 }
 ```
 
@@ -344,8 +362,9 @@ in UTC regardless. `dateFormat` is `YYYY-MM-DD`, `MM-DD-YYYY`, or
 select the channel plans shown in the main frequency list; the default is the
 10 kHz plan, and at least one is always enabled. `extra1`–`extra4` hold the
 custom labels for the logging form's extra fields (empty hides the field);
-`report1`–`report4` hold the labels for the logging form's report checkboxes
-(empty hides that checkbox).
+`report1`–`report6` hold the labels for the logging form's report checkboxes
+(empty hides that checkbox), listed in the Organization column. `credit1`–`credit6` are free-form values in the Credit column, kept for future
+report generation. `showQslInfo` controls whether the logging form shows its QSL block.
 
 ## Development
 

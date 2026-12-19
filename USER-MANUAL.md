@@ -60,7 +60,7 @@ Fill in the form from left to right:
 | **Latitude / Longitude** | Station coordinates. Editing them recalculates distance, bearing, sunrise and sunset. |
 | **Notes** | Free text (up to 500 characters). |
 | **Extra fields** | Custom fields appear only when their labels are set in Settings → Custom. |
-| **QSL Info** | Free text. |
+| **QSL Info** | Free text. The QSL block below is only shown when **Show QSL Information** is ticked in Settings → Custom. |
 | **QSL Sent / Date Sent** | Tick the checkbox to show the date-sent field. |
 | **Paper QSL / Electronic QSL** | Ticking either shows the **Received** date field; **Days** is calculated from Date Sent and Received. |
 | **Attach / View** | Attach a JPG, TXT or PDF QSL file; the button changes to **View** once one is saved. |
@@ -120,10 +120,14 @@ app's own `rigctld` daemon.
 
 ![Settings – Custom](docs/manual/settings-custom.png)
 
+- **Logging Form** – **Show QSL Information** shows or hides the QSL block on
+  the logging form (hidden by default).
 - **Custom Logging Fields** – labels for **Extra 1–4**. A labelled field
   appears on the logging form.
-- **Reporting** – labels for **Report 1–4**. Labelled reports appear as
-  checkboxes in the **Reports** box on the logging form.
+- **Reporting** – labels for **Report 1–6** in the **Organization** column and
+  six unlabeled **Credit** values beside them (reserved for future report
+  generation). Labelled reports appear as checkboxes in the **Reports** box on
+  the logging form.
 
 ## 7. Importing reference data and loggings
 

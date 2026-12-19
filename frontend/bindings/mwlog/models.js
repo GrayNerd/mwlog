@@ -10,16 +10,19 @@
  */
 
 /**
- * CustomFields is the payload of the customFieldsChanged event.
+ * CustomFields is the payload of customFieldsChanged.
  * @typedef {Object} CustomFields
  * @property {string} extra1
  * @property {string} extra2
  * @property {string} extra3
  * @property {string} extra4
- * @property {string} report1 - Labels for the five report checkboxes on the logging form. An empty label hides that checkbox.
+ * @property {string} report1 - Labels for the report checkboxes on the logging form. An empty label hides that checkbox.
  * @property {string} report2
  * @property {string} report3
  * @property {string} report4
+ * @property {string} report5
+ * @property {string} report6
+ * @property {boolean} showQslInfo - ShowQSLInfo reports whether the logging form should show its QSL block.
  */
 
 /**
@@ -113,6 +116,8 @@
  * @property {number} report2
  * @property {number} report3
  * @property {number} report4
+ * @property {number} report5
+ * @property {number} report6
  * @property {string} location
  * @property {string} receiver
  * @property {string} antenna
@@ -155,6 +160,8 @@
  * @property {number} report2
  * @property {number} report3
  * @property {number} report4
+ * @property {number} report5
+ * @property {number} report6
  * @property {number} location
  * @property {number} receiver
  * @property {number} antenna
@@ -231,10 +238,19 @@
  * @property {string} extra2
  * @property {string} extra3
  * @property {string} extra4
- * @property {string} report1 - Labels for the five report checkboxes on the logging form. An empty label hides that checkbox.
+ * @property {string} report1 - Labels for the report checkboxes on the logging form. An empty label hides that checkbox; the first three sit under Organization, the last three under Credit.
  * @property {string} report2
  * @property {string} report3
  * @property {string} report4
+ * @property {string} report5
+ * @property {string} report6
+ * @property {string} credit1 - Credit1–Credit6 are the free-form entries in the Reporting settings' Credit column. Nothing reads them yet: they are kept for future report generation together with the report labels.
+ * @property {string} credit2
+ * @property {string} credit3
+ * @property {string} credit4
+ * @property {string} credit5
+ * @property {string} credit6
+ * @property {boolean} showQslInfo - ShowQSLInfo controls whether the logging form shows the QSL block: QSL Info, the sent/paper/email flags with their dates, and the QSL and audio attachment buttons. Off by default; the Custom tab toggles it.
  */
 
 /**

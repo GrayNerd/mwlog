@@ -191,27 +191,50 @@ type Settings struct {
 	Extra3 string `json:"extra3"`
 	Extra4 string `json:"extra4"`
 
-	// Labels for the five report checkboxes on the logging form. An empty
-	// label hides that checkbox.
+	// Labels for the report checkboxes on the logging form. An empty label
+	// hides that checkbox; the first three sit under Organization, the last
+	// three under Credit.
 	Report1 string `json:"report1"`
 	Report2 string `json:"report2"`
 	Report3 string `json:"report3"`
 	Report4 string `json:"report4"`
+	Report5 string `json:"report5"`
+	Report6 string `json:"report6"`
+
+	// Credit1–Credit6 are the free-form entries in the Reporting settings'
+	// Credit column. Nothing reads them yet: they are kept for future report
+	// generation together with the report labels.
+	Credit1 string `json:"credit1"`
+	Credit2 string `json:"credit2"`
+	Credit3 string `json:"credit3"`
+	Credit4 string `json:"credit4"`
+	Credit5 string `json:"credit5"`
+	Credit6 string `json:"credit6"`
+
+	// ShowQSLInfo controls whether the logging form shows the QSL block: QSL
+	// Info, the sent/paper/email flags with their dates, and the QSL and audio
+	// attachment buttons. Off by default; the Custom tab toggles it.
+	ShowQSLInfo bool `json:"showQslInfo"`
 }
 
-// CustomFields is the payload of the customFieldsChanged event.
+// CustomFields is the payload of customFieldsChanged.
 type CustomFields struct {
 	Extra1 string `json:"extra1"`
 	Extra2 string `json:"extra2"`
 	Extra3 string `json:"extra3"`
 	Extra4 string `json:"extra4"`
 
-	// Labels for the five report checkboxes on the logging form. An empty
-	// label hides that checkbox.
+	// Labels for the report checkboxes on the logging form. An empty label
+	// hides that checkbox.
 	Report1 string `json:"report1"`
 	Report2 string `json:"report2"`
 	Report3 string `json:"report3"`
 	Report4 string `json:"report4"`
+	Report5 string `json:"report5"`
+	Report6 string `json:"report6"`
+
+	// ShowQSLInfo reports whether the logging form should show its QSL block.
+	ShowQSLInfo bool `json:"showQslInfo"`
 }
 
 // equalStrings reports whether two string slices hold the same values in the
@@ -704,16 +727,21 @@ func (a *App) SaveSettings(s Settings) error {
 	if previous.Extra1 != s.Extra1 || previous.Extra2 != s.Extra2 ||
 		previous.Extra3 != s.Extra3 || previous.Extra4 != s.Extra4 ||
 		previous.Report1 != s.Report1 || previous.Report2 != s.Report2 ||
-		previous.Report3 != s.Report3 || previous.Report4 != s.Report4 {
+		previous.Report3 != s.Report3 || previous.Report4 != s.Report4 ||
+		previous.Report5 != s.Report5 || previous.Report6 != s.Report6 ||
+		previous.ShowQSLInfo != s.ShowQSLInfo {
 		emitEvent("customFieldsChanged", CustomFields{
-			Extra1:  s.Extra1,
-			Extra2:  s.Extra2,
-			Extra3:  s.Extra3,
-			Extra4:  s.Extra4,
-			Report1: s.Report1,
-			Report2: s.Report2,
-			Report3: s.Report3,
-			Report4: s.Report4,
+			Extra1:      s.Extra1,
+			Extra2:      s.Extra2,
+			Extra3:      s.Extra3,
+			Extra4:      s.Extra4,
+			Report1:     s.Report1,
+			Report2:     s.Report2,
+			Report3:     s.Report3,
+			Report4:     s.Report4,
+			Report5:     s.Report5,
+			Report6:     s.Report6,
+			ShowQSLInfo: s.ShowQSLInfo,
 		})
 	}
 

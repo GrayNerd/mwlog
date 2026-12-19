@@ -108,7 +108,10 @@ executable are migrated into the active directory on first run.
   "receivers": [],
   "antennas": [],
   "extra1": "", "extra2": "", "extra3": "", "extra4": "",
-  "report1": "", "report2": "", "report3": "", "report4": ""
+  "report1": "", "report2": "", "report3": "", "report4": "",
+  "report5": "", "report6": "",
+  "credit1": "", "credit2": "", "credit3": "", "credit4": "", "credit5": "", "credit6": "",
+  "showQslInfo": false
 }
 ```
 
@@ -125,7 +128,13 @@ executable are migrated into the active directory on first run.
 - `locations` is an array of `{ name, latitude, longitude }` for the Location
   combobox; `receivers`/`antennas` are string arrays.
 - `extra1`–`extra4`: labels for the logging form's custom fields.
-- `report1`–`report4`: labels for the reporting box checkboxes.
+- `report1`–`report6`: labels for the reporting box checkboxes, listed in the
+  Organization column.
+- `credit1`–`credit6`: free-form Credit column values, kept for future report
+  generation; nothing reads them yet.
+- `showQslInfo`: whether the logging form shows its QSL block. Defaults to
+  false (hidden); the Custom tab toggles it and Save emits
+  `customFieldsChanged`, which also carries it.
 - Validation/defaulting lives in `Settings.normalized()` in `settings.go`.
 
 ## Time, date, and display rules (important)
@@ -165,14 +174,16 @@ executable are migrated into the active directory on first run.
 `id, call_sign, frequency, city, state, country, power, date_heard,
 time_heard, notes, latitude, longitude, distance, bearing, sunrise, sunset,
 qsl_info, qsl_sent, qsl_sent_date, qsl_paper, qsl_email, date_rcvd,
-qsl_attach, audio_attach, extra1–extra4, report1–report4, location, receiver,
+qsl_attach, audio_attach, extra1–extra4, report1–report6, location, receiver,
 antenna`
 
 Notes:
 
-- The startup schema-migration (`updateDatabaseSchema`) was **removed**; new
-  columns in existing databases are managed by hand. New databases get the
-  full schema from `CREATE TABLE`.
+- The general startup schema-migration (`updateDatabaseSchema`) was
+  **removed**; new columns in existing databases are managed by hand, except
+  `ensureReportColumns`, which idempotently adds `report5`/`report6` because
+  the report checkboxes depend on them. New databases get the full schema from
+  `loggingTableSQL` in `app.go`.
 - The database file is `mwlog.db` (was `radio_log.db`). Two startup steps in
   `appdata.go` keep existing data, and both are covered by `appdata_test.go`:
   - `migrateLogDatabaseName` → `renameLogDatabase` renames the old file **and

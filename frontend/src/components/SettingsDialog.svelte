@@ -72,6 +72,15 @@
     report2: "",
     report3: "",
     report4: "",
+    report5: "",
+    report6: "",
+    credit1: "",
+    credit2: "",
+    credit3: "",
+    credit4: "",
+    credit5: "",
+    credit6: "",
+    showQslInfo: false,
   });
 
   // Combobox choices for the Shack Details fields. The saved lists come from
@@ -377,6 +386,14 @@
       settings.report2 = settings.report2 || "";
       settings.report3 = settings.report3 || "";
       settings.report4 = settings.report4 || "";
+      settings.report5 = settings.report5 || "";
+      settings.report6 = settings.report6 || "";
+      settings.credit1 = settings.credit1 || "";
+      settings.credit2 = settings.credit2 || "";
+      settings.credit3 = settings.credit3 || "";
+      settings.credit4 = settings.credit4 || "";
+      settings.credit5 = settings.credit5 || "";
+      settings.credit6 = settings.credit6 || "";
       settings.location = {
         ...settings.location,
         latitude: formatCoordinate(settings.location.latitude),
@@ -490,10 +507,10 @@
       // chrome needs to be added here.
       const targetHeight = height;
       await Window.SetSize(640, targetHeight);
-      // Lock the size so moving the window to a monitor with a different
-      // scale/reflow cannot change it again.
+      // Lock the width but let the height grow: dragging the window taller
+      // shows a long tab without its scrollbar.
       await Window.SetMinSize(640, targetHeight);
-      await Window.SetMaxSize(640, targetHeight);
+      await Window.SetMaxSize(640, 0);
       // Keep the content invisible until the resize has actually been applied,
       // then reveal it.
       await new Promise((resolve) => setTimeout(resolve, 150));
@@ -904,6 +921,11 @@
       <!-- Custom tab: labels for the four user-defined logging fields -->
       {#if activeTab === "custom"}
         <div class="tab-content">
+          <label class="checkbox-line">
+            <input type="checkbox" bind:checked={settings.showQslInfo} />
+            <span>Show QSL Information</span>
+          </label>
+
           <fieldset class="settings-group">
             <legend>Custom Logging Fields</legend>
             <div class="input-group">
@@ -953,49 +975,118 @@
 
           <fieldset class="settings-group">
             <legend>Reporting</legend>
-            <div class="input-group">
-              <label for="report1" class="input-label">Report 1:</label>
-              <input
-                id="report1"
-                type="text"
-                class="input-field"
-                bind:value={settings.report1}
-                maxlength="60"
-              />
+            <div class="report-grid">
+              <div class="report-column">
+                <div class="report-column-header report-column-header-labeled">
+                  Organization
+                </div>
+                <div class="input-group">
+                  <label for="report1" class="input-label">Report 1:</label>
+                  <input
+                    id="report1"
+                    type="text"
+                    class="input-field"
+                    bind:value={settings.report1}
+                    maxlength="60"
+                  />
+                </div>
+                <div class="input-group">
+                  <label for="report2" class="input-label">Report 2:</label>
+                  <input
+                    id="report2"
+                    type="text"
+                    class="input-field"
+                    bind:value={settings.report2}
+                    maxlength="60"
+                  />
+                </div>
+                <div class="input-group">
+                  <label for="report3" class="input-label">Report 3:</label>
+                  <input
+                    id="report3"
+                    type="text"
+                    class="input-field"
+                    bind:value={settings.report3}
+                    maxlength="60"
+                  />
+                </div>
+                <div class="input-group">
+                  <label for="report4" class="input-label">Report 4:</label>
+                  <input
+                    id="report4"
+                    type="text"
+                    class="input-field"
+                    bind:value={settings.report4}
+                    maxlength="60"
+                  />
+                </div>
+                <div class="input-group">
+                  <label for="report5" class="input-label">Report 5:</label>
+                  <input
+                    id="report5"
+                    type="text"
+                    class="input-field"
+                    bind:value={settings.report5}
+                    maxlength="60"
+                  />
+                </div>
+                <div class="input-group">
+                  <label for="report6" class="input-label">Report 6:</label>
+                  <input
+                    id="report6"
+                    type="text"
+                    class="input-field"
+                    bind:value={settings.report6}
+                    maxlength="60"
+                  />
+                </div>
+              </div>
+              <div class="report-column">
+                <div class="report-column-header">Credit</div>
+                <input
+                  type="text"
+                  class="input-field"
+                  aria-label="Credit 1"
+                  bind:value={settings.credit1}
+                  maxlength="60"
+                />
+                <input
+                  type="text"
+                  class="input-field"
+                  aria-label="Credit 2"
+                  bind:value={settings.credit2}
+                  maxlength="60"
+                />
+                <input
+                  type="text"
+                  class="input-field"
+                  aria-label="Credit 3"
+                  bind:value={settings.credit3}
+                  maxlength="60"
+                />
+                <input
+                  type="text"
+                  class="input-field"
+                  aria-label="Credit 4"
+                  bind:value={settings.credit4}
+                  maxlength="60"
+                />
+                <input
+                  type="text"
+                  class="input-field"
+                  aria-label="Credit 5"
+                  bind:value={settings.credit5}
+                  maxlength="60"
+                />
+                <input
+                  type="text"
+                  class="input-field"
+                  aria-label="Credit 6"
+                  bind:value={settings.credit6}
+                  maxlength="60"
+                />
+              </div>
             </div>
-            <div class="input-group">
-              <label for="report2" class="input-label">Report 2:</label>
-              <input
-                id="report2"
-                type="text"
-                class="input-field"
-                bind:value={settings.report2}
-                maxlength="60"
-              />
-            </div>
-            <div class="input-group">
-              <label for="report3" class="input-label">Report 3:</label>
-              <input
-                id="report3"
-                type="text"
-                class="input-field"
-                bind:value={settings.report3}
-                maxlength="60"
-              />
-            </div>
-            <div class="input-group">
-              <label for="report4" class="input-label">Report 4:</label>
-              <input
-                id="report4"
-                type="text"
-                class="input-field"
-                bind:value={settings.report4}
-                maxlength="60"
-              />
-            </div>
-            <p class="hint">
-              A labelled report checkbox appears on the logging form when set.
-            </p>
           </fieldset>
         </div>
       {/if}
@@ -1356,6 +1447,52 @@
     align-items: center;
     gap: 5px;
     cursor: pointer;
+  }
+
+  .checkbox-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+  }
+
+  /* Two columns of report labels share the tab's width, so their labels
+     shrink from the usual 110px to leave room for the inputs. */
+  .report-grid {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .report-column {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .report-grid .input-label {
+    min-width: 64px;
+  }
+
+  /* The bare Credit inputs are column items, so flex:1 must not stretch them
+     vertically; the column's stretch already gives them full width. */
+  .report-column > .input-field {
+    flex: 0 0 auto;
+  }
+
+  .report-column-header {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--accent);
+    text-align: center;
+  }
+
+  /* Center "Organization" over the inputs rather than over their labels:
+     skip the label column (64px) and its 8px gap. */
+  .report-column-header-labeled {
+    padding-left: 72px;
   }
 
   .control-lines-row {

@@ -38,6 +38,8 @@
     { key: "report2", label: "Report 2" },
     { key: "report3", label: "Report 3" },
     { key: "report4", label: "Report 4" },
+    { key: "report5", label: "Report 5" },
+    { key: "report6", label: "Report 6" },
     { key: "location", label: "Location" },
     { key: "receiver", label: "Receiver" },
     { key: "antenna", label: "Antenna" },
@@ -74,6 +76,8 @@
     report2: "-1",
     report3: "-1",
     report4: "-1",
+    report5: "-1",
+    report6: "-1",
     location: "-1",
     receiver: "-1",
     antenna: "-1",
@@ -139,6 +143,8 @@
     mapping.report2 = find("report2", "report_2");
     mapping.report3 = find("report3", "report_3");
     mapping.report4 = find("report4", "report_4");
+    mapping.report5 = find("report5", "report_5");
+    mapping.report6 = find("report6", "report_6");
     mapping.location = find("location");
     mapping.receiver = find("receiver");
     mapping.antenna = find("antenna");
@@ -232,6 +238,8 @@
         report2: Number(mapping.report2),
         report3: Number(mapping.report3),
         report4: Number(mapping.report4),
+        report5: Number(mapping.report5),
+        report6: Number(mapping.report6),
         location: Number(mapping.location),
         receiver: Number(mapping.receiver),
         antenna: Number(mapping.antenna),

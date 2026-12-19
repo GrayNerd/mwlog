@@ -18,6 +18,49 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
+// loggingTableSQL creates the loggings table. Columns added after a database
+// was created are handled by ensureReportColumns (and by hand for the rest).
+const loggingTableSQL = `
+	CREATE TABLE IF NOT EXISTS loggings (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		call_sign TEXT NOT NULL,
+		frequency TEXT NOT NULL,
+		city TEXT,
+		state TEXT,
+		country TEXT,
+		power TEXT,
+		date_heard TEXT NOT NULL,
+		time_heard TEXT NOT NULL,
+		notes TEXT,
+		latitude TEXT,
+		longitude TEXT,
+		distance TEXT,
+		bearing TEXT,
+		sunrise TEXT,
+		sunset TEXT,
+		qsl_info TEXT,
+		qsl_sent INTEGER DEFAULT 0,
+		qsl_sent_date TEXT,
+		qsl_paper INTEGER DEFAULT 0,
+		qsl_email INTEGER DEFAULT 0,
+		date_rcvd TEXT,
+		qsl_attach BLOB,
+		audio_attach BLOB,
+		extra1 TEXT,
+		extra2 TEXT,
+		extra3 TEXT,
+		extra4 TEXT,
+		report1 INTEGER DEFAULT 0,
+		report2 INTEGER DEFAULT 0,
+		report3 INTEGER DEFAULT 0,
+		report4 INTEGER DEFAULT 0,
+		report5 INTEGER DEFAULT 0,
+		report6 INTEGER DEFAULT 0,
+		location TEXT,
+		receiver TEXT,
+		antenna TEXT
+	);`
+
 // App struct
 type App struct {
 	ctx context.Context
@@ -121,6 +164,8 @@ type Logging struct {
 	Report2        int    `json:"report2"`
 	Report3        int    `json:"report3"`
 	Report4        int    `json:"report4"`
+	Report5        int    `json:"report5"`
+	Report6        int    `json:"report6"`
 	Location       string `json:"location"`
 	Receiver       string `json:"receiver"`
 	Antenna        string `json:"antenna"`
@@ -170,14 +215,13 @@ func (a *App) ShowSettingsDialog() {
 
 	// Create the settings window pointing at the "#settings" route
 	// (frontend/src/main.js renders the settings UI when that hash is present).
-	// Fixed size: the Radio tab is laid out for exactly this window, so
-	// neither resizing nor a different size can clip or force scrolling.
+	// The frontend sizes it to its content and locks the width; the height can
+	// be dragged larger so a long tab can be shown without scrolling.
 	win := application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:             "settings",
 		Title:            "Settings",
 		Width:            640,
 		Height:           640,
-		DisableResize:    true,
 		InitialPosition:  application.WindowCentered,
 		URL:              "/#settings",
 		BackgroundColour: themeBackground(a.currentSettings().Theme),
@@ -371,45 +415,15 @@ func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOpt
 	a.db = db
 
 	// Create table if it doesn't exist
-	createTableSQL := `
-	CREATE TABLE IF NOT EXISTS loggings (
-		id INTEGER PRIMARY KEY AUTOINCREMENT,
-		call_sign TEXT NOT NULL,
-		frequency TEXT NOT NULL,
-		city TEXT,
-		state TEXT,
-		country TEXT,
-		power TEXT,
-		date_heard TEXT NOT NULL,
-		time_heard TEXT NOT NULL,
-		notes TEXT,
-		latitude TEXT,
-		longitude TEXT,
-		distance TEXT,
-		bearing TEXT,
-		sunrise TEXT,
-		sunset TEXT,
-		qsl_info TEXT,
-		qsl_sent INTEGER DEFAULT 0,
-		qsl_sent_date TEXT,
-		qsl_paper INTEGER DEFAULT 0,
-		qsl_email INTEGER DEFAULT 0,
-		date_rcvd TEXT,
-		qsl_attach BLOB,
-		audio_attach BLOB,
-		extra1 TEXT,
-		extra2 TEXT,
-		extra3 TEXT,
-		extra4 TEXT,
-		report1 INTEGER DEFAULT 0,
-		report2 INTEGER DEFAULT 0,
-		report3 INTEGER DEFAULT 0,
-		report4 INTEGER DEFAULT 0
-	);`
-
-	_, err = db.Exec(createTableSQL)
+	_, err = db.Exec(loggingTableSQL)
 	if err != nil {
 		return fmt.Errorf("failed to create table: %w", err)
+	}
+
+	// CREATE TABLE IF NOT EXISTS leaves an older table untouched, so add the
+	// report columns introduced after it was created.
+	if err = ensureReportColumns(db); err != nil {
+		return fmt.Errorf("failed to update the loggings table: %w", err)
 	}
 
 	// Log database status
@@ -432,6 +446,31 @@ func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOpt
 	// listen for (frequencyUpdate, modeUpdate, connectionStatus).
 	go a.pollRadioFrequency()
 
+	return nil
+}
+
+// ensureReportColumns adds the report columns that postdate an existing
+// loggings table. It is idempotent: a column already present is left alone
+// (the old report5 column some databases still carry is kept, not dropped).
+func ensureReportColumns(db *sql.DB) error {
+	for _, column := range []string{"report5", "report6"} {
+		var exists bool
+		if err := db.QueryRow(
+			"SELECT EXISTS (SELECT 1 FROM pragma_table_info('loggings') WHERE name = ?)",
+			column,
+		).Scan(&exists); err != nil {
+			return fmt.Errorf("failed to check for column %s: %w", column, err)
+		}
+		if exists {
+			continue
+		}
+		if _, err := db.Exec(
+			fmt.Sprintf("ALTER TABLE loggings ADD COLUMN %s INTEGER DEFAULT 0", column),
+		); err != nil {
+			return fmt.Errorf("failed to add column %s: %w", column, err)
+		}
+		fmt.Printf("✅ Added column '%s' to loggings table\n", column)
+	}
 	return nil
 }
 
@@ -492,6 +531,7 @@ func (a *App) GetAllLoggings() ([]Logging, error) {
               COALESCE(qsl_info, ''), COALESCE(qsl_sent, 0), COALESCE(qsl_sent_date, ''), COALESCE(qsl_paper, 0), COALESCE(qsl_email, 0), COALESCE(date_rcvd, ''),
               COALESCE(extra1, ''), COALESCE(extra2, ''), COALESCE(extra3, ''), COALESCE(extra4, ''),
               COALESCE(report1, 0), COALESCE(report2, 0), COALESCE(report3, 0), COALESCE(report4, 0),
+              COALESCE(report5, 0), COALESCE(report6, 0),
               COALESCE(location, ''), COALESCE(receiver, ''), COALESCE(antenna, ''),
               CASE WHEN qsl_attach IS NOT NULL AND length(qsl_attach) > 0 THEN 1 ELSE 0 END,
               CASE WHEN audio_attach IS NOT NULL AND length(audio_attach) > 0 THEN 1 ELSE 0 END
@@ -515,6 +555,7 @@ func (a *App) GetAllLoggings() ([]Logging, error) {
 		var (
 			qslSent, qslPaper, qslEmail, hasQSL, hasAudio int
 			report1, report2, report3, report4            int
+			report5, report6                              int
 			extra1, extra2, extra3, extra4                string
 		)
 		err := rows.Scan(
@@ -548,6 +589,8 @@ func (a *App) GetAllLoggings() ([]Logging, error) {
 			&report2,
 			&report3,
 			&report4,
+			&report5,
+			&report6,
 			&l.Location,
 			&l.Receiver,
 			&l.Antenna,
@@ -581,6 +624,8 @@ func (a *App) GetAllLoggings() ([]Logging, error) {
 		l.Report2 = report2
 		l.Report3 = report3
 		l.Report4 = report4
+		l.Report5 = report5
+		l.Report6 = report6
 		l.HasQSLAttach = hasQSL != 0
 		l.HasAudioAttach = hasAudio != 0
 
@@ -594,7 +639,7 @@ func (a *App) GetAllLoggings() ([]Logging, error) {
 	return loggings, nil
 }
 
-func (a *App) AddLogging(callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo string, qslSent int, qslSentDate string, qslPaper, qslEmail int, dateRcvd string, extra1, extra2, extra3, extra4 string, report1, report2, report3, report4 int, location, receiver, antenna string) error {
+func (a *App) AddLogging(callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo string, qslSent int, qslSentDate string, qslPaper, qslEmail int, dateRcvd string, extra1, extra2, extra3, extra4 string, report1, report2, report3, report4, report5, report6 int, location, receiver, antenna string) error {
 	callSign = strings.ToUpper(strings.TrimSpace(callSign))
 	frequency = strings.TrimSpace(frequency)
 	if callSign == "" {
@@ -615,9 +660,9 @@ func (a *App) AddLogging(callSign, frequency, city, state, country, power, dateH
 
 	qslBlob, audioBlob := a.pendingAttachments()
 
-	query := `INSERT INTO loggings (call_sign, frequency, city, state, country, power, date_heard, time_heard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qsl_info, qsl_sent, qsl_sent_date, qsl_paper, qsl_email, date_rcvd, extra1, extra2, extra3, extra4, report1, report2, report3, report4, location, receiver, antenna, qsl_attach, audio_attach)
-	          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-	_, err = a.db.Exec(query, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslSentDate, qslPaper, qslEmail, dateRcvd, extra1, extra2, extra3, extra4, report1, report2, report3, report4, location, receiver, antenna, qslBlob, audioBlob)
+	query := `INSERT INTO loggings (call_sign, frequency, city, state, country, power, date_heard, time_heard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qsl_info, qsl_sent, qsl_sent_date, qsl_paper, qsl_email, date_rcvd, extra1, extra2, extra3, extra4, report1, report2, report3, report4, report5, report6, location, receiver, antenna, qsl_attach, audio_attach)
+	          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	_, err = a.db.Exec(query, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslSentDate, qslPaper, qslEmail, dateRcvd, extra1, extra2, extra3, extra4, report1, report2, report3, report4, report5, report6, location, receiver, antenna, qslBlob, audioBlob)
 	if err != nil {
 		return fmt.Errorf("failed to insert logging: %v", err)
 	}
@@ -626,7 +671,7 @@ func (a *App) AddLogging(callSign, frequency, city, state, country, power, dateH
 	return nil
 }
 
-func (a *App) UpdateLogging(id int, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo string, qslSent int, qslSentDate string, qslPaper, qslEmail int, dateRcvd string, extra1, extra2, extra3, extra4 string, report1, report2, report3, report4 int, location, receiver, antenna string) error {
+func (a *App) UpdateLogging(id int, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo string, qslSent int, qslSentDate string, qslPaper, qslEmail int, dateRcvd string, extra1, extra2, extra3, extra4 string, report1, report2, report3, report4, report5, report6 int, location, receiver, antenna string) error {
 	callSign = strings.ToUpper(strings.TrimSpace(callSign))
 	frequency = strings.TrimSpace(frequency)
 	if callSign == "" {
@@ -649,9 +694,9 @@ func (a *App) UpdateLogging(id int, callSign, frequency, city, state, country, p
 	          SET call_sign=?, frequency=?, city=?, state=?, country=?, power=?, date_heard=?,
 			      time_heard=?, notes=?, latitude=?, longitude=?, distance=?, bearing=?, sunrise=?, sunset=?,
 			      qsl_info=?, qsl_sent=?, qsl_sent_date=?, qsl_paper=?, qsl_email=?, date_rcvd=?, extra1=?, extra2=?, extra3=?, extra4=?,
-			      report1=?, report2=?, report3=?, report4=?, location=?, receiver=?, antenna=?
+			      report1=?, report2=?, report3=?, report4=?, report5=?, report6=?, location=?, receiver=?, antenna=?
 	          WHERE id=?`
-	result, err := a.db.Exec(query, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslSentDate, qslPaper, qslEmail, dateRcvd, extra1, extra2, extra3, extra4, report1, report2, report3, report4, location, receiver, antenna, id)
+	result, err := a.db.Exec(query, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslSentDate, qslPaper, qslEmail, dateRcvd, extra1, extra2, extra3, extra4, report1, report2, report3, report4, report5, report6, location, receiver, antenna, id)
 	if err != nil {
 		return fmt.Errorf("failed to update logging: %v", err)
 	}

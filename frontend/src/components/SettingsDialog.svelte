@@ -1489,7 +1489,9 @@
   .report-column {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    /* Same spacing as the extra fields, which sit in a settings-group with
+       a 3px gap. */
+    gap: 3px;
     flex: 1 1 0;
     min-width: 0;
   }

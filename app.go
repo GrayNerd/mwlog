@@ -297,6 +297,34 @@ func (a *App) ShowFCCImportDialog() {
 	configureSettingsWindow(win)
 }
 
+// ShowExportDialog opens the logging export dialog (or focuses it if already
+// open). It writes a CSV of some or all loggings to a file the user picks.
+func (a *App) ShowExportDialog() {
+	if w, exists := application.Get().Window.GetByName("export"); exists {
+		w.Focus()
+		return
+	}
+
+	win := application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
+		Name:             "export",
+		Title:            "Export CSV",
+		Width:            460,
+		Height:           250,
+		DisableResize:    true,
+		InitialPosition:  application.WindowCentered,
+		URL:              "/#export",
+		BackgroundColour: themeBackground(a.currentSettings().Theme),
+		// Like the other dialogs, an empty menu keeps the application menu
+		// from being inherited on Linux.
+		Linux: application.LinuxWindow{
+			Menu: application.NewMenu(),
+		},
+	})
+	// Present it as a transient dialog so the window manager does not offer a
+	// minimise button on a fixed-size window.
+	configureSettingsWindow(win)
+}
+
 // ImportFCCFromWeb downloads the FCC AM list and replaces the stored FCC data.
 // It returns the number of stations that were saved.
 func (a *App) ImportFCCFromWeb() (int, error) {
@@ -949,6 +977,11 @@ func (a *App) setupMenu() *application.Menu {
 		SetAccelerator("CmdOrCtrl+i").
 		OnClick(func(ctx *application.Context) {
 			a.ShowFCCImportDialog()
+		})
+	appMenu.Add("Export CSV").
+		SetAccelerator("CmdOrCtrl+e").
+		OnClick(func(ctx *application.Context) {
+			a.ShowExportDialog()
 		})
 	appMenu.Add("Settings").
 		SetAccelerator("CmdOrCtrl+s").

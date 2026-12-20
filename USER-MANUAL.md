@@ -158,6 +158,20 @@ state/province, missing coordinates are looked up from the ISED city table,
 and distance, bearing, sunrise and sunset are calculated. Dates and times in
 the CSV are treated as being in the Settings time zone and stored as UTC.
 
+### Exporting loggings
+
+Press `Ctrl+E` (or choose **Export** from the menu) to write loggings to a CSV
+file:
+
+1. Optionally set a **From** and/or **To** date (the calendar button opens the
+   same date picker as the logging form). An empty date means no limit on that
+   side.
+2. Press **Choose File…** and pick an existing file to overwrite or type a new
+   name.
+3. Choose the **CSV Separator** (comma, semicolon, tab or pipe).
+4. Press **Export**. The file gets a header row and every logging in the range,
+   oldest first, with every field surrounded by double quotes.
+
 ## 8. Map window
 
 ![Map window](docs/manual/map-window.png)
@@ -174,6 +188,7 @@ city.
 | `Ctrl+M` | Open the map window |
 | `Ctrl+S` | Open Settings |
 | `Ctrl+I` | Open the Import dialog |
+| `Ctrl+E` | Open the Export dialog |
 | `Ctrl+Q` | Exit |
 
 ## 10. Data storage

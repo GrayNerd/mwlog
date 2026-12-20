@@ -269,6 +269,21 @@ columns to logging fields in the mapping window.
   (falling back to the built-in default when unset).
 - A last-import date/time is shown beside each import button.
 
+## Logging CSV export
+
+Choose **Export** (`Ctrl+E`) from the app menu to write loggings to a CSV
+file:
+
+- **Date Range** – optional **From**/**To** dates (with the logging form's
+  calendar popup). Leave a date empty to include everything on that side.
+- **File** – **Choose File…** opens a save dialog; pick an existing file to
+  overwrite or type a new name.
+- **CSV Separator** – comma, semicolon, tab or pipe.
+- **Export** writes a header row plus every selected logging (oldest first),
+  with every field surrounded by double quotes (`"`); quotes inside a value
+  are doubled. The columns match the import mapping, so an export can be
+  re-imported.
+
 ## Keyboard shortcuts
 
 | Shortcut | Action              |
@@ -276,6 +291,7 @@ columns to logging fields in the mapping window.
 | `Ctrl+M` | Open the map window |
 | `Ctrl+S` | Open Settings       |
 | `Ctrl+I` | Open the Import dialog |
+| `Ctrl+E` | Open the Export dialog |
 | `Ctrl+Q` | Exit                |
 
 ## Data and configuration
@@ -404,6 +420,7 @@ mwlog/
 ├── importFCC.go          # FCC data import and distance/bearing maths
 ├── importISED.go         # ISED archive download and amstatio.dbf parsing
 ├── importLoggings.go     # Logging CSV selection/mapping/import and sun times
+├── exportLoggings.go     # Logging CSV export (date range, separator, save dialog)
 ├── attachments.go        # QSL and audio attachment storage/view/play helpers
 ├── filedialog.go         # Native/zenity file picker helper
 ├── process_alive_*.go    # Platform-specific process checks
@@ -421,6 +438,7 @@ mwlog/
 │   │       ├── LoggingForm.svelte
 │   │       ├── LoggingList.svelte
 │   │       ├── LoggingImportMapping.svelte
+│   │       ├── ExportDialog.svelte
 │   │       ├── FCCImportDialog.svelte
 │   │       ├── FCCList.svelte
 │   │       ├── FreqList.svelte

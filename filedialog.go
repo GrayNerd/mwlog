@@ -64,3 +64,56 @@ func chooseFile(title string, filters []fileDialogFilter) (string, error) {
 	}
 	return path, nil
 }
+
+// chooseSaveFile opens a save dialog for an existing or new file and returns
+// the chosen path ("" when the user cancels). Like chooseFile, Linux prefers
+// zenity so the dialog appears immediately; other platforms use Wails.
+func chooseSaveFile(title, defaultName string, filters []fileDialogFilter) (string, error) {
+	if runtime.GOOS == "linux" {
+		if zenity, err := exec.LookPath("zenity"); err == nil {
+			args := []string{
+				"--file-selection", "--save", "--confirm-overwrite",
+				"--title=" + title,
+			}
+			if defaultName != "" {
+				args = append(args, "--filename="+defaultName)
+			}
+			for _, f := range filters {
+				args = append(args, "--file-filter="+f.name+" | "+strings.Join(f.patterns, " "))
+			}
+			cmd := exec.Command(zenity, args...)
+			var stderr bytes.Buffer
+			cmd.Stderr = &stderr
+			output, err := cmd.Output()
+			if err == nil {
+				return strings.TrimSpace(string(output)), nil
+			}
+			var exitErr *exec.ExitError
+			if errors.As(err, &exitErr) {
+				// zenity exits 1 both when the user cancels and when it
+				// fails; it only explains failures on stderr.
+				if exitErr.ExitCode() == 1 && stderr.Len() == 0 {
+					return "", nil // cancelled
+				}
+			} else {
+				return "", fmt.Errorf("could not open file dialog: %w", err)
+			}
+		}
+	}
+
+	dialog := application.Get().Dialog.SaveFile().SetMessage(title)
+	if defaultName != "" {
+		dialog = dialog.SetFilename(defaultName)
+	}
+	for _, f := range filters {
+		dialog = dialog.AddFilter(f.name, strings.Join(f.patterns, ";"))
+	}
+	path, err := dialog.PromptForSingleSelection()
+	if err != nil {
+		if strings.Contains(strings.ToLower(err.Error()), "cancel") {
+			return "", nil
+		}
+		return "", fmt.Errorf("could not open file dialog: %w", err)
+	}
+	return path, nil
+}

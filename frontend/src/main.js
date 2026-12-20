@@ -7,6 +7,7 @@ import SettingsWindow from './components/SettingsDialog.svelte'
 import AudioPlayerWindow from './components/AudioPlayerDialog.svelte'
 import FCCImportWindow from './components/FCCImportDialog.svelte'
 import LoggingImportWindow from './components/LoggingImportMapping.svelte'
+import ExportWindow from './components/ExportDialog.svelte'
 import MapWindow from './Map.svelte'
 import { loadTheme } from './theme.js'
 import { loadPrefs } from './units.js'
@@ -20,6 +21,7 @@ const isSettingsWindow = window.location.hash === '#settings'
 const isMapWindow = window.location.hash === '#map'
 const isFCCImportWindow = window.location.hash === '#fccimport'
 const isLoggingImportWindow = window.location.hash === '#loggingimport'
+const isExportWindow = window.location.hash === '#export'
 const isAudioPlayerWindow = window.location.hash === '#audioplayer'
 
 const target = document.getElementById('app')
@@ -33,11 +35,13 @@ const Root = isSettingsWindow
     ? FCCImportWindow
     : isLoggingImportWindow
       ? LoggingImportWindow
-      : isMapWindow
-        ? MapWindow
-        : isAudioPlayerWindow
-          ? AudioPlayerWindow
-          : App
+      : isExportWindow
+        ? ExportWindow
+        : isMapWindow
+          ? MapWindow
+          : isAudioPlayerWindow
+            ? AudioPlayerWindow
+            : App
 
 const app = mount(Root, { target })
 

@@ -69,6 +69,15 @@ export function CalculateSunTimes(date, latitude, longitude) {
 }
 
 /**
+ * ChooseExportFile asks for the file to export to: an existing file may be
+ * overwritten or a new name typed. It returns "" when the user cancels.
+ * @returns {$CancellablePromise<string>}
+ */
+export function ChooseExportFile() {
+    return $Call.ByID(3719407736);
+}
+
+/**
  * ClearPendingAttachments discards attachments chosen for an unsaved logging.
  * @returns {$CancellablePromise<void>}
  */
@@ -112,6 +121,21 @@ export function DeleteLogging(id) {
  */
 export function DeleteQSLAttachment(loggingID) {
     return $Call.ByID(3607417347, loggingID);
+}
+
+/**
+ * ExportLoggings writes the loggings heard between fromDate and toDate
+ * (inclusive ISO dates; empty means unbounded) to path as CSV. Every field is
+ * quoted and the chosen separator is used. It returns the number of rows
+ * written.
+ * @param {string} fromDate
+ * @param {string} toDate
+ * @param {string} path
+ * @param {string} separator
+ * @returns {$CancellablePromise<number>}
+ */
+export function ExportLoggings(fromDate, toDate, path, separator) {
+    return $Call.ByID(1422865861, fromDate, toDate, path, separator);
 }
 
 /**
@@ -442,6 +466,15 @@ export function SetFrequency(frequencykHz) {
  */
 export function ShowAudioPlayerWindow(loggingID) {
     return $Call.ByID(1545469431, loggingID);
+}
+
+/**
+ * ShowExportDialog opens the logging export dialog (or focuses it if already
+ * open). It writes a CSV of some or all loggings to a file the user picks.
+ * @returns {$CancellablePromise<void>}
+ */
+export function ShowExportDialog() {
+    return $Call.ByID(1566077650);
 }
 
 /**

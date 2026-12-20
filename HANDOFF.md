@@ -50,6 +50,7 @@ screen captures) and the source.
 | `importFCC.go`           | FCC AM Query download/parse, distance/bearing maths, FCC cache        |
 | `importISED.go`          | ISED archive download, `amstatio.dbf`/`city.dbf` parsing, city cache   |
 | `importLoggings.go`      | Logging CSV selection/mapping/import; sun-time calculation for the frontend |
+| `exportLoggings.go`      | Logging CSV export: date range, separator, save-file dialog, quoted fields |
 | `attachments.go`         | QSL/audio attachment pickers, blob storage/view/delete, audio player window |
 | `filedialog.go`          | File picker helper (zenity on Linux, Wails dialog fallback)            |
 | `process_alive_*.go`     | Platform-specific process liveness checks                             |
@@ -329,6 +330,9 @@ objects fail to link with undefined `__ubsan_handle_*` symbols). Without
       Delete closes it and the form's button reverts to Load.
 - [ ] Import a CSV via Import → Select CSV → mapping → Import → row count
       dialog, and the log list refreshes.
+- [ ] Export (`Ctrl+E`): set a date range, choose a file and separator, Export →
+      the CSV has only the range's rows, oldest first, every field quoted, and
+      it re-imports through the mapping window.
 - [ ] Upgrade with a `radio_log.db` in the data directory → app starts with the
       old loggings and `mwlog.db` now exists (the old file is gone). The unit
       tests cover the rename, so this is a smoke check that startup calls it.

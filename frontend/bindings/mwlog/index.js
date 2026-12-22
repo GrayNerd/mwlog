@@ -71,6 +71,27 @@ import * as $models from "./models.js";
  */
 
 /**
+ * Report is the generated output for one organization: the rendered rows and
+ * the template they came from.
+ * @typedef {$models.Report} Report
+ */
+
+/**
+ * ReportFormat is one named report template defined on the Reporting tab's
+ * Formats box. Format is a line template with {field} placeholders naming
+ * loggings columns (or {credit}) that are replaced for each logging.
+ * @typedef {$models.ReportFormat} ReportFormat
+ */
+
+/**
+ * ReportRow is one logging in a generated report. Columns holds one cell per
+ * report column: formats with \t separators produce one column per segment,
+ * while a format without tabs gives the first field in column one and the
+ * rest of the line in column two.
+ * @typedef {$models.ReportRow} ReportRow
+ */
+
+/**
  * RigModel is one radio Hamlib supports. ID is the internal model number
  * Hamlib assigns, which is exactly what rigctld's -m option takes (3078 is the
  * Icom IC-7610).

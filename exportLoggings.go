@@ -31,7 +31,7 @@ var loggingExportHeader = []string{
 // ChooseExportFile asks for the file to export to: an existing file may be
 // overwritten or a new name typed. It returns "" when the user cancels.
 func (a *App) ChooseExportFile() (string, error) {
-	return chooseSaveFile("Export Loggings", "loggings.csv", []fileDialogFilter{
+	return chooseSaveFile("Export Loggings", "loggings.csv", a.currentSettings().ExportCSVLocation, true, []fileDialogFilter{
 		{name: "CSV files", patterns: []string{"*.csv"}},
 		{name: "All files", patterns: []string{"*"}},
 	})
@@ -67,12 +67,16 @@ func (a *App) ExportLoggings(fromDate, toDate, path, separator string) (int, err
 		return 0, err
 	}
 
+	zone := a.currentSettings().TimeZone
 	selected := make([]Logging, 0, len(loggings))
 	for _, l := range loggings {
-		if from != "" && l.DateHeard < from {
+		// The dialog's dates are wall-clock in the selected zone; compare
+		// against each logging's converted local date (DST-aware).
+		localDate, _ := utcToZoneDateTime(l.DateHeard, l.TimeHeard, zone)
+		if from != "" && localDate < from {
 			continue
 		}
-		if to != "" && l.DateHeard > to {
+		if to != "" && localDate > to {
 			continue
 		}
 		selected = append(selected, l)

@@ -297,6 +297,30 @@ func (a *App) ShowFCCImportDialog() {
 	configureSettingsWindow(win)
 }
 
+// ShowReportsWindow opens the Reports window (or focuses it if already open).
+// It generates and prints a report for one organization from a chosen date.
+func (a *App) ShowReportsWindow() {
+	if w, exists := application.Get().Window.GetByName("reports"); exists {
+		w.Focus()
+		return
+	}
+
+	application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
+		Name:             "reports",
+		Title:            "Reports",
+		Width:            680,
+		Height:           620,
+		MinWidth:         480,
+		MinHeight:        400,
+		InitialPosition:  application.WindowCentered,
+		URL:              "/#reports",
+		BackgroundColour: themeBackground(a.currentSettings().Theme),
+		Linux: application.LinuxWindow{
+			Menu: application.NewMenu(),
+		},
+	})
+}
+
 // ShowExportDialog opens the logging export dialog (or focuses it if already
 // open). It writes a CSV of some or all loggings to a file the user picks.
 func (a *App) ShowExportDialog() {
@@ -972,6 +996,11 @@ func (a *App) setupMenu() *application.Menu {
 		SetAccelerator("CmdOrCtrl+m").
 		OnClick(func(ctx *application.Context) {
 			a.ShowMapWindow()
+		})
+	appMenu.Add("Reports").
+		SetAccelerator("CmdOrCtrl+r").
+		OnClick(func(ctx *application.Context) {
+			a.ShowReportsWindow()
 		})
 	appMenu.Add("Import").
 		SetAccelerator("CmdOrCtrl+i").

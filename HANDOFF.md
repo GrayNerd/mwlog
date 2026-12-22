@@ -51,6 +51,7 @@ screen captures) and the source.
 | `importISED.go`          | ISED archive download, `amstatio.dbf`/`city.dbf` parsing, city cache   |
 | `importLoggings.go`      | Logging CSV selection/mapping/import; sun-time calculation for the frontend |
 | `exportLoggings.go`      | Logging CSV export: date range, separator, save-file dialog, quoted fields |
+| `reports.go`             | Report generation (formats, credits, ordering), last-run dates, printing |
 | `attachments.go`         | QSL/audio attachment pickers, blob storage/view/delete, audio player window |
 | `filedialog.go`          | File picker helper (zenity on Linux, Wails dialog fallback)            |
 | `process_alive_*.go`     | Platform-specific process liveness checks                             |
@@ -61,7 +62,7 @@ screen captures) and the source.
 
 | File                              | Responsibility                                                   |
 | --------------------------------- | ---------------------------------------------------------------- |
-| `main.js`                         | Entry point; `mount()`s the root for `#settings`, `#map`, `#fccimport`, `#loggingimport` or the main window |
+| `main.js`                         | Entry point; `mount()`s the root for `#settings`, `#map`, `#fccimport`, `#loggingimport`, `#export`, `#reports`, `#audioplayer` or the main window |
 | `App.svelte`                      | Main window: form wiring, log CRUD, sun times, power, events      |
 | `Map.svelte`                      | Map window (OpenLayers) with logged country/state shapes and station markers |
 | `components/*.svelte`             | Logging form/list, FCC list, frequency list, settings, import and mapping dialogs |
@@ -112,7 +113,13 @@ executable are migrated into the active directory on first run.
   "report1": "", "report2": "", "report3": "", "report4": "",
   "report5": "", "report6": "",
   "credit1": "", "credit2": "", "credit3": "", "credit4": "", "credit5": "", "credit6": "",
-  "showQslInfo": false
+  "formats": [],
+  "format1": "", "format2": "", "format3": "", "format4": "", "format5": "", "format6": "",
+  "showQslInfo": false,
+  "qslAttachLocation": "",
+  "audioLoadLocation": "",
+  "importCsvLocation": "",
+  "exportCsvLocation": ""
 }
 ```
 
@@ -121,7 +128,8 @@ executable are migrated into the active directory on first run.
   `dark` for Blue Mode and `neutral` for Dark Mode.
 - `distanceUnit`: `km` | `mi`.
 - `timeZone`: `UTC`, `Newfoundland`, `Atlantic`, `Eastern`, `Central`,
-  `Mountain`, `Pacific`, `Alaska`, `Hawaii-Aleutian`.
+  `Mountain`, `Pacific`, `Alaska`, `Hawaii-Aleutian`, or a no-DST zone
+  (`Saskatchewan`, `Alberta`, `BritishColumbia`, `Yukon`, `Arizona`).
 - `dateFormat`: `YYYY-MM-DD` | `MM-DD-YYYY` | `DD-MM-YYYY`. Stored dates are
   always ISO; this only controls display and manual date entry.
 - `frequency10kHz` / `frequency9kHz`: channel plans shown in the main list
@@ -130,12 +138,25 @@ executable are migrated into the active directory on first run.
   combobox; `receivers`/`antennas` are string arrays.
 - `extra1`–`extra4`: labels for the logging form's custom fields.
 - `report1`–`report6`: labels for the reporting box checkboxes, listed in the
-  Organization column.
-- `credit1`–`credit6`: free-form Credit column values, kept for future report
-  generation; nothing reads them yet.
+  Organization column of the Reporting tab.
+- `credit1`–`credit6`: Credit column values, substituted for `{credit}` in a
+  report for the matching organization.
+- `formats`: array of `{ name, format }` report templates from the Reporting
+  tab's Formats box. `format` may contain `{field}` placeholders naming any
+  loggings database column plus `{credit}`; unknown fields are rejected when
+  generating a report. `format1`–`format6` select which named format each
+  organization uses.
 - `showQslInfo`: whether the logging form shows its QSL block. Defaults to
   false (hidden); the Custom tab toggles it and Save emits
   `customFieldsChanged`, which also carries it.
+- `qslAttachLocation` / `audioLoadLocation` / `importCsvLocation` /
+  `exportCsvLocation`: directories the QSL Attach, Audio Load, Import CSV and
+  Export CSV dialogs open in; empty uses the user's home directory.
+  `ValidateQSLLocation` / `ValidateAudioLoadLocation` /
+  `ValidateImportCSVLocation` / `ValidateExportCSVLocation` / `SaveSettings`
+  reject a non-empty value that is not an existing directory; the Settings
+  window shows a Warning dialog. `ChooseDirectory` backs the Browse… buttons.
+- Last report dates are runtime state in `ReportDates.json` (not settings).
 - Validation/defaulting lives in `Settings.normalized()` in `settings.go`.
 
 ## Time, date, and display rules (important)
@@ -154,7 +175,12 @@ executable are migrated into the active directory on first run.
   it stays stopped until they start it again.
 - The log table converts UTC → zone in its Date/Time formatters and redraws
   when the zone changes.
-- **Offsets are fixed** (no DST), matching the zone labels offered in Settings.
+- **Offsets follow daylight saving** – each zone key maps to an IANA zone
+  (e.g. Central → America/Chicago); both the frontend (`Intl`) and backend
+  (`time.LoadLocation` with embedded `time/tzdata`) apply DST for the date.
+  Saskatchewan, Alberta, British Columbia, Yukon and Arizona are fixed no-DST
+  zones (`timeZoneFixedOffsets` in `timezone.go`; `offsetMinutes` entries in
+  `timezone.js`).
 - **Dates are stored ISO.** All logging date fields (main Date, Date Sent,
   Received) are text inputs showing the configured `dateFormat` with a
   built-in calendar popup (the WebKitGTK native date picker proved unreliable).
@@ -254,8 +280,9 @@ objects fail to link with undefined `__ubsan_handle_*` symbols). Without
 1. **Pre-timezone loggings:** before commit `9a53cbd`, form times were the
    host's local wall-clock. They are now treated as UTC, so old rows may
    appear shifted unless the host was already UTC. No migration was done.
-2. **DST:** fixed offsets only; the selected zone does not observe daylight
-   saving.
+2. **DST:** conversions use IANA zones and observe daylight saving time;
+   Hawaii–Aleutian uses Pacific/Honolulu (no DST) and UTC is fixed. Ambiguous
+   times at the fall-back hour resolve to one occurrence, as usual.
 3. **FCC list distances** are computed at import time (now from the Settings
    shack coordinates). Changing the location does not rewrite cached
    `FCCData.json`; re-import to refresh it.
@@ -295,7 +322,6 @@ objects fail to link with undefined `__ubsan_handle_*` symbols). Without
 
 ## Possible next steps
 
-- Add DST handling (IANA zones) as an opt-in beyond the fixed-offset list.
 - Store sunrise/sunset as UTC and convert on display, like logging times.
 - Add JS tests for `timezone.js` and `dateformat.js`.
 - Migrate old loggings saved in host-local time (needs a decision on how to
@@ -321,15 +347,20 @@ objects fail to link with undefined `__ubsan_handle_*` symbols). Without
 - [ ] Editing latitude/longitude recalculates distance/bearing/sun times.
 - [ ] Tick QSL Sent → Date Sent appears; tick Paper/Electronic → Received
       appears; both dates set → Days is calculated.
-- [ ] Set a Report label in Settings → its checkbox appears in the Reports box.
+- [ ] Set a Report label in Settings → Reporting → its checkbox appears in the
+      Reports box; add a Format in the Formats box and choose it for that
+      organization → Reports (`Ctrl+R`) previews one formatted line per ticked
+      logging dated on or after the chosen date, ordered by the format's first
+      `{field}`, with `{credit}` filled in; Print opens the print dialog and
+      saves today as the organization's last report date.
 - [ ] Attach a QSL file and an audio clip → Attach becomes View, Load becomes
       Play, and Play opens the separate Audio window (nothing on the form).
 - [ ] Delete next to Attach/View or Load/Play → Warning dialog; No (or Escape)
       keeps the attachment, Yes removes it and the button reverts.
 - [ ] In the Audio window, Close closes it and leaves the button as Play;
       Delete closes it and the form's button reverts to Load.
-- [ ] Import a CSV via Import → Select CSV → mapping → Import → row count
-      dialog, and the log list refreshes.
+- [ ] Import a CSV via Import → Import CSV → Choose File → mapping → Import →
+      row count dialog, and the log list refreshes.
 - [ ] Export (`Ctrl+E`): set a date range, choose a file and separator, Export →
       the CSV has only the range's rows, oldest first, every field quoted, and
       it re-imports through the mapping window.

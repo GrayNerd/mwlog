@@ -186,6 +186,35 @@
  */
 
 /**
+ * Report is the generated output for one organization: the rendered rows and
+ * the template they came from.
+ * @typedef {Object} Report
+ * @property {string} organization
+ * @property {string} credit
+ * @property {string} formatName
+ * @property {string} format
+ * @property {ReportRow[] | null} items
+ */
+
+/**
+ * ReportFormat is one named report template defined on the Reporting tab's
+ * Formats box. Format is a line template with {field} placeholders naming
+ * loggings columns (or {credit}) that are replaced for each logging.
+ * @typedef {Object} ReportFormat
+ * @property {string} name
+ * @property {string} format
+ */
+
+/**
+ * ReportRow is one logging in a generated report. Columns holds one cell per
+ * report column: formats with \t separators produce one column per segment,
+ * while a format without tabs gives the first field in column one and the
+ * rest of the line in column two.
+ * @typedef {Object} ReportRow
+ * @property {string[] | null} columns
+ */
+
+/**
  * RigModel is one radio Hamlib supports. ID is the internal model number
  * Hamlib assigns, which is exactly what rigctld's -m option takes (3078 is the
  * Icom IC-7610).
@@ -244,13 +273,24 @@
  * @property {string} report4
  * @property {string} report5
  * @property {string} report6
- * @property {string} credit1 - Credit1–Credit6 are the free-form entries in the Reporting settings' Credit column. Nothing reads them yet: they are kept for future report generation together with the report labels.
+ * @property {string} credit1 - Credit1–Credit6 are the free-form Credit column entries in the Reporting settings, one per organization row.
  * @property {string} credit2
  * @property {string} credit3
  * @property {string} credit4
  * @property {string} credit5
  * @property {string} credit6
+ * @property {ReportFormat[] | null} formats - Formats are the named report templates defined in the Reporting tab's Formats box. Format1–Format6 select which of them each organization row uses when a report is generated.
+ * @property {string} format1
+ * @property {string} format2
+ * @property {string} format3
+ * @property {string} format4
+ * @property {string} format5
+ * @property {string} format6
  * @property {boolean} showQslInfo - ShowQSLInfo controls whether the logging form shows the QSL block: QSL Info, the sent/paper/email flags with their dates, and the QSL and audio attachment buttons. Off by default; the Custom tab toggles it.
+ * @property {string} qslAttachLocation - QSLAttachLocation is the directory the QSL Attach file dialog opens in. Empty defaults to the user's home directory; a non-empty value must be an existing directory.
+ * @property {string} audioLoadLocation - AudioLoadLocation is the directory the Audio Load file dialog opens in. Empty defaults to the user's home directory; a non-empty value must be an existing directory.
+ * @property {string} importCsvLocation - ImportCSVLocation and ExportCSVLocation are the directories the Import CSV and Export CSV file dialogs open in. Empty defaults to the user's home directory; a non-empty value must be an existing directory.
+ * @property {string} exportCsvLocation
  */
 
 /**

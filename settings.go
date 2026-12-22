@@ -56,8 +56,8 @@ const (
 )
 
 // Time zones accepted by Settings.TimeZone. Logging times are always stored in
-// UTC and converted to the selected zone for entry and display. Offsets are
-// fixed (no daylight saving) to match the choices offered in Settings.
+// UTC and converted to the selected zone for entry and display; each key maps
+// to an IANA zone so daylight saving time is applied.
 const (
 	TimeZoneUTC            = "UTC"
 	TimeZoneNewfoundland   = "Newfoundland"
@@ -68,6 +68,12 @@ const (
 	TimeZonePacific        = "Pacific"
 	TimeZoneAlaska         = "Alaska"
 	TimeZoneHawaiiAleutian = "Hawaii-Aleutian"
+	// Places that do not observe daylight saving time.
+	TimeZoneSaskatchewan    = "Saskatchewan"
+	TimeZoneAlberta         = "Alberta"
+	TimeZoneBritishColumbia = "BritishColumbia"
+	TimeZoneYukon           = "Yukon"
+	TimeZoneArizona         = "Arizona"
 )
 
 // timeZoneChoices lists the accepted TimeZone values.
@@ -81,6 +87,11 @@ var timeZoneChoices = []string{
 	TimeZonePacific,
 	TimeZoneAlaska,
 	TimeZoneHawaiiAleutian,
+	TimeZoneSaskatchewan,
+	TimeZoneAlberta,
+	TimeZoneBritishColumbia,
+	TimeZoneYukon,
+	TimeZoneArizona,
 }
 
 // Date formats accepted by Settings.DateFormat. Dates are stored in ISO form;
@@ -109,6 +120,14 @@ var pollIntervalChoices = []int{250, 500, 1000, 2000, 5000}
 type FrequencySteps struct {
 	Frequency10kHz bool `json:"frequency10kHz"`
 	Frequency9kHz  bool `json:"frequency9kHz"`
+}
+
+// ReportFormat is one named report template defined on the Reporting tab's
+// Formats box. Format is a line template with {field} placeholders naming
+// loggings columns (or {credit}) that are replaced for each logging.
+type ReportFormat struct {
+	Name   string `json:"name"`
+	Format string `json:"format"`
 }
 
 // Settings holds every persisted user preference. The Radio fields mirror the
@@ -201,9 +220,8 @@ type Settings struct {
 	Report5 string `json:"report5"`
 	Report6 string `json:"report6"`
 
-	// Credit1–Credit6 are the free-form entries in the Reporting settings'
-	// Credit column. Nothing reads them yet: they are kept for future report
-	// generation together with the report labels.
+	// Credit1–Credit6 are the free-form Credit column entries in the Reporting
+	// settings, one per organization row.
 	Credit1 string `json:"credit1"`
 	Credit2 string `json:"credit2"`
 	Credit3 string `json:"credit3"`
@@ -211,10 +229,37 @@ type Settings struct {
 	Credit5 string `json:"credit5"`
 	Credit6 string `json:"credit6"`
 
+	// Formats are the named report templates defined in the Reporting tab's
+	// Formats box. Format1–Format6 select which of them each organization row
+	// uses when a report is generated.
+	Formats []ReportFormat `json:"formats"`
+	Format1 string         `json:"format1"`
+	Format2 string         `json:"format2"`
+	Format3 string         `json:"format3"`
+	Format4 string         `json:"format4"`
+	Format5 string         `json:"format5"`
+	Format6 string         `json:"format6"`
+
 	// ShowQSLInfo controls whether the logging form shows the QSL block: QSL
 	// Info, the sent/paper/email flags with their dates, and the QSL and audio
 	// attachment buttons. Off by default; the Custom tab toggles it.
 	ShowQSLInfo bool `json:"showQslInfo"`
+
+	// QSLAttachLocation is the directory the QSL Attach file dialog opens in.
+	// Empty defaults to the user's home directory; a non-empty value must be
+	// an existing directory.
+	QSLAttachLocation string `json:"qslAttachLocation"`
+
+	// AudioLoadLocation is the directory the Audio Load file dialog opens in.
+	// Empty defaults to the user's home directory; a non-empty value must be
+	// an existing directory.
+	AudioLoadLocation string `json:"audioLoadLocation"`
+
+	// ImportCSVLocation and ExportCSVLocation are the directories the Import
+	// CSV and Export CSV file dialogs open in. Empty defaults to the user's
+	// home directory; a non-empty value must be an existing directory.
+	ImportCSVLocation string `json:"importCsvLocation"`
+	ExportCSVLocation string `json:"exportCsvLocation"`
 }
 
 // CustomFields is the payload of customFieldsChanged.
@@ -317,6 +362,7 @@ func defaultSettings() Settings {
 		Locations: []LocationEntry{},
 		Receivers: []string{},
 		Antennas:  []string{},
+		Formats:   []ReportFormat{},
 	}
 }
 
@@ -390,6 +436,13 @@ func (s Settings) normalized() Settings {
 	if s.Antennas == nil {
 		s.Antennas = []string{}
 	}
+	if s.Formats == nil {
+		s.Formats = []ReportFormat{}
+	}
+	s.QSLAttachLocation = strings.TrimSpace(s.QSLAttachLocation)
+	s.AudioLoadLocation = strings.TrimSpace(s.AudioLoadLocation)
+	s.ImportCSVLocation = strings.TrimSpace(s.ImportCSVLocation)
+	s.ExportCSVLocation = strings.TrimSpace(s.ExportCSVLocation)
 	return s
 }
 
@@ -613,6 +666,62 @@ func (a *App) currentSettings() Settings {
 	return a.settings
 }
 
+// validateDirectoryLocation accepts an empty value or an existing directory.
+func validateDirectoryLocation(label, path string) error {
+	path = strings.TrimSpace(path)
+	if path == "" {
+		return nil
+	}
+	info, err := os.Stat(path)
+	if err != nil || !info.IsDir() {
+		return fmt.Errorf("%s location is not an existing directory: %s", label, path)
+	}
+	return nil
+}
+
+func validateQSLLocation(path string) error {
+	return validateDirectoryLocation("QSL Attach", path)
+}
+
+func validateAudioLoadLocation(path string) error {
+	return validateDirectoryLocation("Audio Load", path)
+}
+
+func validateImportCSVLocation(path string) error {
+	return validateDirectoryLocation("Import CSV", path)
+}
+
+func validateExportCSVLocation(path string) error {
+	return validateDirectoryLocation("Export CSV", path)
+}
+
+// ValidateQSLLocation reports whether path is acceptable for the Settings
+// window's QSL Attach location field (empty, or an existing directory).
+func (a *App) ValidateQSLLocation(path string) error {
+	return validateQSLLocation(path)
+}
+
+// ValidateAudioLoadLocation reports whether path is acceptable for the
+// Settings window's Audio Load location field (empty, or an existing
+// directory).
+func (a *App) ValidateAudioLoadLocation(path string) error {
+	return validateAudioLoadLocation(path)
+}
+
+// ValidateImportCSVLocation reports whether path is acceptable for the
+// Settings window's Import CSV location field (empty, or an existing
+// directory).
+func (a *App) ValidateImportCSVLocation(path string) error {
+	return validateImportCSVLocation(path)
+}
+
+// ValidateExportCSVLocation reports whether path is acceptable for the
+// Settings window's Export CSV location field (empty, or an existing
+// directory).
+func (a *App) ValidateExportCSVLocation(path string) error {
+	return validateExportCSVLocation(path)
+}
+
 // GetSettings returns the current settings for the Settings window.
 func (a *App) GetSettings() Settings {
 	return a.currentSettings()
@@ -627,6 +736,18 @@ func (a *App) GetSettings() Settings {
 // and returns hamlib's own message, which the dialog shows verbatim.
 func (a *App) SaveSettings(s Settings) error {
 	s = s.normalized()
+	if err := validateQSLLocation(s.QSLAttachLocation); err != nil {
+		return err
+	}
+	if err := validateAudioLoadLocation(s.AudioLoadLocation); err != nil {
+		return err
+	}
+	if err := validateImportCSVLocation(s.ImportCSVLocation); err != nil {
+		return err
+	}
+	if err := validateExportCSVLocation(s.ExportCSVLocation); err != nil {
+		return err
+	}
 
 	a.settingsMu.Lock()
 	previous := a.settings

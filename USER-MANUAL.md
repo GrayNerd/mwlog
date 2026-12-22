@@ -65,7 +65,7 @@ Fill in the form from left to right:
 | **Paper QSL / Electronic QSL** | Ticking either shows the **Received** date field; **Days** is calculated from Date Sent and Received. |
 | **Attach / View** | Attach a JPG, TXT or PDF QSL file; the button changes to **View** once one is saved. |
 | **Audio / Load** | Load an audio file; the button changes to **Play**, which opens the audio in a separate **Audio** window with its own player. |
-| **Reports** | Custom report checkboxes (labels set in Settings → Custom → Reporting). |
+| **Reports** | Custom report checkboxes (labels set in Settings → Reporting). |
 | **Location / Receiver / Antenna** | Comboboxes filled from the lists in Settings. |
 
 Press **Add Logging** to save the entry (**Clear** empties the form). After a
@@ -124,10 +124,27 @@ app's own `rigctld` daemon.
   the logging form (hidden by default).
 - **Custom Logging Fields** – labels for **Extra 1–4**. A labelled field
   appears on the logging form.
-- **Reporting** – labels for **Report 1–6** in the **Organization** column and
-  six unlabeled **Credit** values beside them (reserved for future report
-  generation). Labelled reports appear as checkboxes in the **Reports** box on
-  the logging form.
+- **File Locations** – **QSL Attach**, **Audio Load**, **Import CSV** and
+  **Export CSV** are the directories the corresponding file dialogs start in.
+  Enter a path directly or press **Browse…** to pick the directory; leaving one
+  empty defaults to your home directory. An invalid path is rejected with a
+  warning dialog when saving.
+
+### Reporting
+
+- **Reporting** – three columns: **Organization** labels for **Report 1–6**
+  (shown as checkboxes in the **Reports** box on the logging form), **Credit**
+  values, and a **Format** combobox per organization selecting one of the
+  named formats below.
+- **Formats** – press **Add Format** to define a report line template with a
+  **Name** (up to 15 characters) and a **Format** string (up to 200
+  characters). Use `{field}` placeholders naming database fields (for example
+  `{call_sign}`, `{frequency}`, `{date_heard}`) and `{credit}` for the
+  organization's credit. A date pattern such as `{DD/MM/YYYY}` or
+  `{MMM DD}` can replace `date_heard` to format the date. A custom label for
+  Extra 1–4 (Settings → Custom) can be used as a placeholder for that extra
+  field. Pressing Tab inserts `\t`; each `\t` starts a new report column (the
+  last column wraps).
 
 ## 7. Importing reference data and loggings
 
@@ -138,14 +155,16 @@ Press `Ctrl+I` (or choose **Import** from the menu).
 - **Reference Data** – **Import FCC** downloads the FCC AM station list;
   **Import ISED** downloads the Canadian ISED database. Each button shows the
   date/time of its last import.
-- **Logging Import** – **Select CSV** opens a CSV file and the mapping window.
+- **Logging Import** – **Import CSV** opens the mapping window, where the CSV
+  file is chosen and the delimiter set.
 
 ### Mapping a CSV import
 
 ![CSV mapping window](docs/manual/csv-mapping-window.png)
 
-1. Set the **Delimiter** (`,` by default) and press **Reload** if the file uses
-   a different separator.
+1. In the mapping window, press **Choose File…** and pick the CSV (the dialog
+   has a file-name entry, so a path can be typed). Set the **Delimiter** and
+   press **Reload** if the file uses a different separator.
 2. Choose **Append** to keep existing loggings or **Over Write** to replace
    them.
 3. Map each logging field to a CSV column. **Notes** can combine up to four
@@ -181,17 +200,37 @@ red; logged US states and Canadian provinces are green. Yellow markers show
 individual logged stations – hover one to see its call sign, frequency and
 city.
 
-## 9. Keyboard shortcuts
+## 9. Reports window
+
+Open it with `Ctrl+R` (or choose **Reports** from the menu). The window opens
+blank: no organization or date is selected and the report area is empty. Pick
+an **Organization** (one of the labelled organizations from Settings →
+Reporting); **From Date** is filled with the last date a report was run for
+that organization, which you can use as displayed or change with the calendar
+popup. Press **Generate** next to the date to build the report. The preview
+lists every logging whose report checkbox is ticked for that organization on
+or after the selected date, ordered by the first `{field}` in the
+organization's format, with each placeholder replaced by the logging's value.
+Stored UTC dates and times are shown in the selected time zone, matching the
+logging form's Date and Time fields, and the date filter compares the
+converted local date. The first field sits in its own column and the rest in a
+second; `\t` in the format starts additional columns and the last column wraps,
+with a blank line between loggings. **Print** opens the print dialog and saves
+today as the organization's last report date; **OK** (or the window's close
+button) closes the window without saving anything.
+
+## 10. Keyboard shortcuts
 
 | Shortcut | Action |
 | --- | --- |
 | `Ctrl+M` | Open the map window |
+| `Ctrl+R` | Open the Reports window |
 | `Ctrl+S` | Open Settings |
 | `Ctrl+I` | Open the Import dialog |
 | `Ctrl+E` | Open the Export dialog |
 | `Ctrl+Q` | Exit |
 
-## 10. Data storage
+## 11. Data storage
 
 Everything is stored per user:
 
@@ -203,6 +242,7 @@ Everything is stored per user:
 | `ISEDCities.json` | Cached city coordinates used by imports |
 | `FCCImportTime.txt` / `ISEDImportTime.txt` / `LoggingImportTime.txt` | Last import timestamps |
 | `FCCListSource.txt` | Last station-list source |
+| `ReportDates.json` | Last report date per organization |
 
 On Linux these live in `~/.local/share/mwlog/` (production) or
 `~/.local/share/mwlog-dev/` (development builds). Back up

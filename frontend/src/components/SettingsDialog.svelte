@@ -11,6 +11,11 @@
     GetSerialPorts,
     GetDaemonStatus,
     GetRigctlVersion,
+    ChooseDirectory,
+    ValidateQSLLocation,
+    ValidateAudioLoadLocation,
+    ValidateImportCSVLocation,
+    ValidateExportCSVLocation,
   } from "../../bindings/mwlog/app.js";
   import { Window } from "@wailsio/runtime";
   import { onMount, tick } from "svelte";
@@ -80,7 +85,18 @@
     credit4: "",
     credit5: "",
     credit6: "",
+    formats: [],
+    format1: "",
+    format2: "",
+    format3: "",
+    format4: "",
+    format5: "",
+    format6: "",
     showQslInfo: false,
+    qslAttachLocation: "",
+    audioLoadLocation: "",
+    importCsvLocation: "",
+    exportCsvLocation: "",
   });
 
   // Combobox choices for the Shack Details fields. The saved lists come from
@@ -131,6 +147,78 @@
     if (!settings.frequency10kHz && !settings.frequency9kHz) {
       settings.frequency10kHz = true;
     }
+  }
+
+  // Format names offered by the Reporting column's Format comboboxes: every
+  // named entry in the Formats box, plus any name already selected so a
+  // renamed/removed format stays visible rather than silently changing.
+  let formatNames = $derived.by(() => {
+    const names = [];
+    const add = (value) => {
+      const name = String(value ?? "");
+      if (name.trim() && !names.includes(name)) names.push(name);
+    };
+    for (const fmt of settings.formats || []) add(fmt?.name);
+    for (const selected of [
+      settings.format1,
+      settings.format2,
+      settings.format3,
+      settings.format4,
+      settings.format5,
+      settings.format6,
+    ]) {
+      add(selected);
+    }
+    return names;
+  });
+
+  function addFormat() {
+    settings.formats = [...(settings.formats || []), { name: "", format: "" }];
+  }
+
+  function removeFormat(index) {
+    const removed = settings.formats?.[index];
+    const removedName = removed?.name || "";
+    settings.formats = (settings.formats || []).filter((_, i) => i !== index);
+    // A removed format can no longer be selected for an organization.
+    if (removedName) {
+      for (const key of ["format1", "format2", "format3", "format4", "format5", "format6"]) {
+        if (settings[key] === removedName) settings[key] = "";
+      }
+    }
+  }
+
+  // In the Format field a tab is shown as the two characters \t (which the
+  // report generator treats as a column separator) instead of moving focus.
+  async function handleFormatKeydown(event, index) {
+    if (event.key !== "Tab") return;
+    event.preventDefault();
+    const el = event.currentTarget;
+    const value = settings.formats[index].format ?? "";
+    const start = el.selectionStart ?? value.length;
+    const end = el.selectionEnd ?? start;
+    const next = value.slice(0, start) + "\\t" + value.slice(end);
+    settings.formats[index].format = next;
+    await tick();
+    el.selectionStart = el.selectionEnd = start + 2;
+  }
+
+  function handleFormatInput(event, index) {
+    const el = event.currentTarget;
+    const raw = el.value;
+    if (!raw.includes("\t")) {
+      settings.formats[index].format = raw;
+      return;
+    }
+    // A pasted tab is shown as \t too.
+    const start = el.selectionStart ?? raw.length;
+    const tabsBefore = (raw.slice(0, start).match(/\t/g) || []).length;
+    const next = raw.replace(/\t/g, "\\t");
+    settings.formats[index].format = next;
+    const pos = start + tabsBefore;
+    tick().then(() => {
+      el.selectionStart = el.selectionEnd = pos;
+    });
   }
 
   // The add-entry dialog opened by the "+" buttons beside the comboboxes.
@@ -225,6 +313,30 @@
   function show(text, isError) {
     message = text;
     messageIsError = isError;
+  }
+
+  // Warning dialog used to reject an invalid File Locations path.
+  let warningMessage = $state("");
+  let warningButton = $state();
+
+  function showWarning(text) {
+    warningMessage = text;
+    tick().then(() => warningButton?.focus());
+  }
+
+  function closeWarning() {
+    warningMessage = "";
+  }
+
+  async function browseFileLocation(field, title) {
+    try {
+      const picked = await ChooseDirectory(title, settings[field] || "");
+      if (picked) {
+        settings[field] = picked;
+      }
+    } catch (err) {
+      showWarning(`Could not choose a directory: ${err.message || err}`);
+    }
   }
 
   // A network backend (hamlib's NET rigctl, or any other network link) is
@@ -394,6 +506,22 @@
       settings.credit4 = settings.credit4 || "";
       settings.credit5 = settings.credit5 || "";
       settings.credit6 = settings.credit6 || "";
+      settings.formats = Array.isArray(settings.formats)
+        ? settings.formats.map((fmt) => ({
+            name: fmt?.name || "",
+            format: String(fmt?.format || "").replace(/\t/g, "\\t"),
+          }))
+        : [];
+      settings.format1 = settings.format1 || "";
+      settings.format2 = settings.format2 || "";
+      settings.format3 = settings.format3 || "";
+      settings.format4 = settings.format4 || "";
+      settings.format5 = settings.format5 || "";
+      settings.format6 = settings.format6 || "";
+      settings.qslAttachLocation = settings.qslAttachLocation || "";
+      settings.audioLoadLocation = settings.audioLoadLocation || "";
+      settings.importCsvLocation = settings.importCsvLocation || "";
+      settings.exportCsvLocation = settings.exportCsvLocation || "";
       settings.location = {
         ...settings.location,
         latitude: formatCoordinate(settings.location.latitude),
@@ -434,6 +562,22 @@
     if (!settings.rigModel) {
       show("Choose your rig before saving.", true);
       return;
+    }
+    const locationFields = [
+      ["qslAttachLocation", ValidateQSLLocation],
+      ["audioLoadLocation", ValidateAudioLoadLocation],
+      ["importCsvLocation", ValidateImportCSVLocation],
+      ["exportCsvLocation", ValidateExportCSVLocation],
+    ];
+    for (const [field, validate] of locationFields) {
+      const location = (settings[field] || "").trim();
+      if (!location) continue;
+      try {
+        await validate(location);
+      } catch (err) {
+        showWarning(err?.message || String(err));
+        return;
+      }
     }
     saving = true;
     show("", false);
@@ -523,7 +667,9 @@
   // Handle Escape key to close the settings window
   function handleKeydown(event) {
     if (event.key === "Escape") {
-      if (entryDialog) {
+      if (warningMessage) {
+        closeWarning();
+      } else if (entryDialog) {
         closeEntryDialog();
       } else {
         closeWindow();
@@ -579,6 +725,12 @@
         onclick={() => changeTab("custom")}
       >
         Custom
+      </button>
+      <button
+        class="tab-button {activeTab === 'reporting' ? 'active' : ''}"
+        onclick={() => changeTab("reporting")}
+      >
+        Reporting
       </button>
     </div>
 
@@ -974,6 +1126,100 @@
           </fieldset>
 
           <fieldset class="settings-group">
+            <legend>File Locations</legend>
+            <div class="input-group file-location-row">
+              <label for="qsl-attach-location" class="input-label">
+                QSL Attach:
+              </label>
+              <input
+                id="qsl-attach-location"
+                type="text"
+                class="input-field"
+                bind:value={settings.qslAttachLocation}
+                spellcheck="false"
+                placeholder="Home directory"
+              />
+              <button
+                type="button"
+                class="browse-button"
+                onclick={() =>
+                  browseFileLocation("qslAttachLocation", "QSL Attach Location")}
+              >
+                Browse…
+              </button>
+            </div>
+            <div class="input-group file-location-row">
+              <label for="audio-load-location" class="input-label">
+                Audio Load:
+              </label>
+              <input
+                id="audio-load-location"
+                type="text"
+                class="input-field"
+                bind:value={settings.audioLoadLocation}
+                spellcheck="false"
+                placeholder="Home directory"
+              />
+              <button
+                type="button"
+                class="browse-button"
+                onclick={() =>
+                  browseFileLocation("audioLoadLocation", "Audio Load Location")}
+              >
+                Browse…
+              </button>
+            </div>
+            <div class="input-group file-location-row">
+              <label for="import-csv-location" class="input-label">
+                Import CSV:
+              </label>
+              <input
+                id="import-csv-location"
+                type="text"
+                class="input-field"
+                bind:value={settings.importCsvLocation}
+                spellcheck="false"
+                placeholder="Home directory"
+              />
+              <button
+                type="button"
+                class="browse-button"
+                onclick={() =>
+                  browseFileLocation("importCsvLocation", "Import CSV Location")}
+              >
+                Browse…
+              </button>
+            </div>
+            <div class="input-group file-location-row">
+              <label for="export-csv-location" class="input-label">
+                Export CSV:
+              </label>
+              <input
+                id="export-csv-location"
+                type="text"
+                class="input-field"
+                bind:value={settings.exportCsvLocation}
+                spellcheck="false"
+                placeholder="Home directory"
+              />
+              <button
+                type="button"
+                class="browse-button"
+                onclick={() =>
+                  browseFileLocation("exportCsvLocation", "Export CSV Location")}
+              >
+                Browse…
+              </button>
+            </div>
+          </fieldset>
+        </div>
+      {/if}
+
+      <!-- Reporting tab: the organization rows with their credit and format,
+           plus the named report formats those rows choose from. -->
+      {#if activeTab === "reporting"}
+        <div class="tab-content">
+          <fieldset class="settings-group">
             <legend>Reporting</legend>
             <div class="report-grid">
               <div class="report-column">
@@ -1086,7 +1332,136 @@
                   maxlength="60"
                 />
               </div>
+              <div class="report-column">
+                <div class="report-column-header">Format</div>
+                <select
+                  class="input-field"
+                  aria-label="Format 1"
+                  bind:value={settings.format1}
+                >
+                  <option value="">(none)</option>
+                  {#each formatNames as name (name)}
+                    <option value={name}>{name}</option>
+                  {/each}
+                </select>
+                <select
+                  class="input-field"
+                  aria-label="Format 2"
+                  bind:value={settings.format2}
+                >
+                  <option value="">(none)</option>
+                  {#each formatNames as name (name)}
+                    <option value={name}>{name}</option>
+                  {/each}
+                </select>
+                <select
+                  class="input-field"
+                  aria-label="Format 3"
+                  bind:value={settings.format3}
+                >
+                  <option value="">(none)</option>
+                  {#each formatNames as name (name)}
+                    <option value={name}>{name}</option>
+                  {/each}
+                </select>
+                <select
+                  class="input-field"
+                  aria-label="Format 4"
+                  bind:value={settings.format4}
+                >
+                  <option value="">(none)</option>
+                  {#each formatNames as name (name)}
+                    <option value={name}>{name}</option>
+                  {/each}
+                </select>
+                <select
+                  class="input-field"
+                  aria-label="Format 5"
+                  bind:value={settings.format5}
+                >
+                  <option value="">(none)</option>
+                  {#each formatNames as name (name)}
+                    <option value={name}>{name}</option>
+                  {/each}
+                </select>
+                <select
+                  class="input-field"
+                  aria-label="Format 6"
+                  bind:value={settings.format6}
+                >
+                  <option value="">(none)</option>
+                  {#each formatNames as name (name)}
+                    <option value={name}>{name}</option>
+                  {/each}
+                </select>
+              </div>
             </div>
+          </fieldset>
+
+          <fieldset class="settings-group">
+            <legend>Formats</legend>
+            {#if settings.formats.length === 0}
+              <p class="formats-empty">No formats defined yet.</p>
+            {/if}
+            {#each settings.formats as fmt, index (index)}
+              <div class="format-entry">
+                <div class="format-row">
+                  <div class="input-group format-name-group">
+                    <label for={`format-name-${index}`} class="input-label">
+                      Name:
+                    </label>
+                    <input
+                      id={`format-name-${index}`}
+                      type="text"
+                      class="input-field"
+                      bind:value={fmt.name}
+                      maxlength="15"
+                      spellcheck="false"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    class="format-remove-button"
+                    onclick={() => removeFormat(index)}
+                  >
+                    Remove
+                  </button>
+                </div>
+                <div class="format-text-group">
+                  <label for={`format-text-${index}`} class="input-label">
+                    Format:
+                  </label>
+                  <textarea
+                    id={`format-text-${index}`}
+                    class="input-field format-textarea"
+                    rows="2"
+                    value={fmt.format}
+                    oninput={(event) => handleFormatInput(event, index)}
+                    onkeydown={(event) => handleFormatKeydown(event, index)}
+                    maxlength="200"
+                    spellcheck="false"
+                    placeholder="&#123;call_sign&#125;&#92;t&#123;frequency&#125; kHz &#123;credit&#125;"
+                  ></textarea>
+                </div>
+              </div>
+            {/each}
+            <div class="format-actions">
+              <button type="button" class="format-add-button" onclick={addFormat}>
+                Add Format
+              </button>
+            </div>
+            <p class="hint formats-hint">
+              Use <code>&#123;field&#125;</code> placeholders naming a loggings
+              column (for example <code>&#123;call_sign&#125;</code>,
+              <code>&#123;frequency&#125;</code>,
+              <code>&#123;date_heard&#125;</code>) or
+              <code>&#123;credit&#125;</code> for the organization's credit.
+              A date format such as <code>&#123;DD/MM/YYYY&#125;</code> or
+              <code>&#123;MMM DD&#125;</code> formats date_heard (tokens YYYY,
+              YY, MMMM, MMM, MM, M, DD, D). A custom label set for Extra 1–4 on
+              the Custom tab can be used as a placeholder too. Press Tab to
+              insert <code>\t</code>; each tab starts a new report column.
+            </p>
           </fieldset>
         </div>
       {/if}
@@ -1163,6 +1538,30 @@
             </button>
             <button type="button" class="save-button" onclick={addEntry}>
               Add
+            </button>
+          </div>
+        </div>
+      </div>
+    {/if}
+
+    {#if warningMessage}
+      <div class="dialog-backdrop">
+        <div
+          class="dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="warning-dialog-title"
+        >
+          <h2 id="warning-dialog-title">Warning</h2>
+          <p class="warning-message">{warningMessage}</p>
+          <div class="dialog-buttons">
+            <button
+              type="button"
+              class="save-button"
+              bind:this={warningButton}
+              onclick={closeWarning}
+            >
+              OK
             </button>
           </div>
         </div>
@@ -1517,6 +1916,107 @@
      skip the label column (64px) and its 8px gap. */
   .report-column-header-labeled {
     padding-left: 72px;
+  }
+
+  .format-entry {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .format-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .format-row .input-group {
+    min-width: 0;
+  }
+
+  .format-row .input-label,
+  .format-text-group .input-label {
+    min-width: 64px;
+  }
+
+  .format-row .format-name-group {
+    flex: 1 1 auto;
+  }
+
+  .format-row .format-name-group .input-field {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .format-text-group {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .format-textarea {
+    width: 100%;
+    flex: 0 0 auto;
+    height: auto;
+    min-height: 2.8rem;
+    padding: 4px 7px;
+    line-height: 1.3;
+    font-family: inherit;
+    resize: vertical;
+  }
+
+  .format-remove-button,
+  .format-add-button {
+    padding: 3px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+
+  .format-remove-button {
+    flex: 0 0 auto;
+  }
+
+  .file-location-row .input-field {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .browse-button {
+    flex: 0 0 auto;
+    padding: 3px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+
+  .warning-message {
+    margin: 0;
+    color: var(--fg);
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+  }
+
+  .format-actions {
+    display: flex;
+    justify-content: flex-start;
+    margin-top: 2px;
+  }
+
+  .formats-empty {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--fg-dim);
+  }
+
+  .formats-hint {
+    margin: 2px 0 0 0;
   }
 
   .control-lines-row {

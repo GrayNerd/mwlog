@@ -25,9 +25,10 @@ A step-by-step guide with screen captures is in
 - **Custom logging fields** — define labels for four extra fields in Settings;
   labeled fields appear on the logging form and are stored/imported with each
   logging.
-- **Report checkboxes** — up to six custom report fields (Settings → Custom →
-  Reporting) appear in a box beside the QSL controls when labelled, in
-  Organization and Credit columns.
+- **Report checkboxes** — up to six custom report fields (Settings → Reporting)
+  appear in a box beside the QSL controls when labelled, in Organization and
+  Credit columns. Each organization can be given a report format and printed
+  from the **Reports** window (`Ctrl+R`).
 - **Shack fields on the logging form** — Location, Receiver, and Antenna
   comboboxes use the lists saved in Settings and default to the selected
   Settings values.
@@ -99,12 +100,13 @@ wails3 build DEV=true GOOS=windows  # Development cross-compile
 
 1. **Launch the application** — run `bin/mwlog`.
 2. **Configure settings** — open the app menu and choose **Settings**
-   (`Ctrl+S`). The dialog has three tabs:
+   (`Ctrl+S`). The dialog has four tabs:
    - **General** — shack details, frequency plans, distance units, and
      appearance.
    - **Radio** — rig model, polling, and CAT/serial configuration.
-   - **Custom** — show or hide the QSL block, labels for the four extra
-     logging-form fields and the Reporting box's report fields.
+   - **Custom** — show or hide the QSL block and labels for the four extra
+     logging-form fields.
+   - **Reporting** — organizations, credits, and report formats.
 3. **Connect the radio** (optional) — make sure `rigctld` is running and the
    settings match your radio.
 4. **Log a contact** — fill in the logging form:
@@ -131,6 +133,8 @@ wails3 build DEV=true GOOS=windows  # Development cross-compile
    filter result leaves the table blank.
 7. **Open the map** — choose **Map** (`Ctrl+M`) to see logged countries/states
    and station markers. Hover a marker to see its callsign, frequency, and city.
+8. **Print a report** — choose **Reports** (`Ctrl+R`), pick an organization
+   and the starting date, then **Print**.
 
 ## Settings
 
@@ -160,7 +164,9 @@ wails3 build DEV=true GOOS=windows  # Development cross-compile
     always stored in UTC; choosing a zone only changes entry and display.
     Sunrise and sunset are shown in the same zone. Choices: UTC, Newfoundland,
     Atlantic, Eastern, Central, Mountain, Pacific, Alaska, and Hawaii–Aleutian
-    (fixed offsets; no daylight saving).
+    (which observe daylight saving time except UTC and Hawaii–Aleutian), plus
+    no-DST choices **Saskatchewan** (UTC-6), **Alberta** (UTC-7),
+    **British Columbia** (UTC-8), **Yukon** (UTC-7), and **Arizona** (UTC-7).
 - **Appearance**
   - **Theme** — Light Mode, Blue Mode, or Dark Mode.
 
@@ -175,14 +181,34 @@ when **Save Settings** is pressed.
   each with their Delete buttons). When unticked the block is hidden and the
   Reports box, if any report labels are set, shrinks to a single left-aligned
   row of entries. It is unticked by default.
+- **File Locations** — **QSL Attach**, **Audio Load**, **Import CSV** and
+  **Export CSV** are the directories the QSL Attach, Audio Load, Import CSV and
+  Export CSV file dialogs open in. Type a path directly or press **Browse…** to
+  choose a directory. Leaving one empty uses the user's home directory; a path
+  that is not an existing directory is rejected with a Warning dialog when
+  saving.
 - **Extra 1** to **Extra 4** — labels for the four custom logging fields.
   Entering a label displays that field on the logging form; leaving it empty
   hides the field. Labels and values are saved with the logging record.
-- **Reporting** — labels for **Report 1** to **Report 6** in the left
-  (**Organization**) column, and six unlabeled **Credit** values in the right
-  column, kept for future report generation. Labelled reports appear as
-  checkboxes in the logging form's **Reports** box; the box itself only appears
-  when at least one report label is set.
+
+### Reporting
+
+- **Reporting** — three columns of six rows: **Organization** labels for
+  **Report 1** to **Report 6** (they become the checkboxes in the logging
+  form's **Reports** box), **Credit** values, and a **Format** combobox that
+  selects one of the named formats defined below for each organization.
+- **Formats** — named report line templates. **Add Format** adds a row with a
+  **Name** (up to 15 characters) and a **Format** string (up to 200
+  characters). Use `{field}` placeholders naming loggings database columns
+  (for example `{call_sign}`, `{frequency}`, `{date_heard}`, `{notes}`) and
+  `{credit}` for the organization row's Credit value. A date format pattern
+  such as `{DD/MM/YYYY}` (22/12/2026) or `{MMM DD}` (DEC 22) can be used in
+  place of `date_heard`; tokens are `YYYY`, `YY`, `MMMM`, `MMM`, `MM`, `M`,
+  `DD`, `DDD`, `D`. A custom label defined for `Extra 1`–`Extra 4` on the
+  Custom tab can be used as a placeholder for that extra field (for example
+  `{blah}` when Extra 1 is labelled `blah`). Pressing Tab in the Format field
+  inserts `\t`; each `\t` starts a new report column. Unknown placeholders are
+  rejected when a report is generated.
 
 ### Radio
 
@@ -243,8 +269,9 @@ is replaced by a non-zero value from the later row.
 ## Logging CSV import
 
 The **Import** dialog also has a **Logging Import** section for importing log
-entries from a CSV file. Press **Select CSV**, choose a CSV file, then map CSV
-columns to logging fields in the mapping window.
+entries from a CSV file. Press **Import CSV** to open the mapping window, where
+**Choose File…** picks the CSV (a file-name entry is available) and the
+delimiter is set, then map CSV columns to logging fields.
 
 - Choose **Append** to add rows after existing loggings, or **Over Write** to
   replace existing loggings before importing.
@@ -284,11 +311,38 @@ file:
   are doubled. The columns match the import mapping, so an export can be
   re-imported.
 
+## Reports
+
+Choose **Reports** (`Ctrl+R`) from the app menu to open the Reports window:
+
+- **Organization:** combobox of the organizations (report labels) defined in
+  Settings → Reporting. The window opens blank; selecting an organization
+  fills **From Date:** with the last date a report was run for it.
+- **From Date:** date selector (same text field and calendar as the logging
+  form). Select another date to override the last-run date.
+- Press **Generate** (beside the date selector) to build the report. Nothing is
+  generated automatically when the form opens or the fields change. The
+  preview then shows every logging whose report checkbox for that organization
+  is ticked and whose date (in the selected time zone) is on or after the
+  selected date, ordered by the first `{field}` placeholder in the
+  organization's format. Dates and times in the report follow the logging
+  form's rules: `date_heard`/`time_heard` and date-format placeholders are
+  converted from stored UTC to the selected time zone. That first field becomes
+  its own column and the rest forms a second. If the format contains
+  `\t` separators, each tab-delimited segment becomes its own column and the
+  last column wraps. Each line is the format with every placeholder replaced
+  by the logging's value (and `{credit}` by the organization's credit); a blank
+  line separates loggings.
+- **Print** opens the system print dialog and records today as the
+  organization's last report date (then clears the report); **OK** (or the
+  window's close button) closes the window without saving anything.
+
 ## Keyboard shortcuts
 
 | Shortcut | Action              |
 | -------- | ------------------- |
 | `Ctrl+M` | Open the map window |
+| `Ctrl+R` | Open the Reports window |
 | `Ctrl+S` | Open Settings       |
 | `Ctrl+I` | Open the Import dialog |
 | `Ctrl+E` | Open the Export dialog |
@@ -314,6 +368,7 @@ versions are migrated into the active directory.
 | `ISEDImportTime.txt`    | Last ISED import timestamp                    |
 | `LoggingImportTime.txt` | Last CSV logging import timestamp             |
 | `FCCListSource.txt`     | Last selected station-list source             |
+| `ReportDates.json`      | Last date a report was run for each organization |
 
 Example `settings.json`:
 
@@ -365,22 +420,39 @@ Example `settings.json`:
   "credit4": "",
   "credit5": "",
   "credit6": "",
-  "showQslInfo": false
+  "formats": [],
+  "format1": "",
+  "format2": "",
+  "format3": "",
+  "format4": "",
+  "format5": "",
+  "format6": "",
+  "showQslInfo": false,
+  "qslAttachLocation": "",
+  "audioLoadLocation": "",
+  "importCsvLocation": "",
+  "exportCsvLocation": ""
 }
 ```
 
 `theme` is one of `light` (Light Mode), `blue` (Blue Mode), or `dark` (Dark Mode).
-`distanceUnit` is `km` or `mi`. `timeZone` is one of the fixed-offset zone keys
-listed in Settings (`UTC`, `Newfoundland`, `Atlantic`, `Eastern`, `Central`,
-`Mountain`, `Pacific`, `Alaska`, `Hawaii-Aleutian`); logging times are stored
-in UTC regardless. `dateFormat` is `YYYY-MM-DD`, `MM-DD-YYYY`, or
+`distanceUnit` is `km` or `mi`. `timeZone` is one of the zone keys listed in
+Settings (`UTC`, `Newfoundland`, `Atlantic`, `Eastern`, `Central`, `Mountain`,
+`Pacific`, `Alaska`, `Hawaii-Aleutian`, `Saskatchewan`, `Alberta`,
+`BritishColumbia`, `Yukon`, `Arizona`); conversions to and from stored UTC
+follow the zone's daylight saving rules (the last five are fixed no-DST zones). `dateFormat` is `YYYY-MM-DD`, `MM-DD-YYYY`, or
 `DD-MM-YYYY`; stored dates remain ISO. `frequency10kHz` and `frequency9kHz`
 select the channel plans shown in the main frequency list; the default is the
 10 kHz plan, and at least one is always enabled. `extra1`–`extra4` hold the
 custom labels for the logging form's extra fields (empty hides the field);
 `report1`–`report6` hold the labels for the logging form's report checkboxes
-(empty hides that checkbox), listed in the Organization column. `credit1`–`credit6` are free-form values in the Credit column, kept for future
-report generation. `showQslInfo` controls whether the logging form shows its QSL block.
+(empty hides that checkbox), listed in the Organization column. `credit1`–`credit6` are the Credit column values. `formats` is the list of named report
+templates (`name` and `format`), and `format1`–`format6` select which of those
+names each organization uses. `showQslInfo` controls whether the logging form
+shows its QSL block. `qslAttachLocation`, `audioLoadLocation`,
+`importCsvLocation` and `exportCsvLocation` are the directories the QSL Attach,
+Audio Load, Import CSV and Export CSV file dialogs open in (empty uses the
+user's home directory; otherwise each must exist).
 
 ## Development
 
@@ -421,6 +493,7 @@ mwlog/
 ├── importISED.go         # ISED archive download and amstatio.dbf parsing
 ├── importLoggings.go     # Logging CSV selection/mapping/import and sun times
 ├── exportLoggings.go     # Logging CSV export (date range, separator, save dialog)
+├── reports.go            # Report generation (formats, credits), last-run dates, printing
 ├── attachments.go        # QSL and audio attachment storage/view/play helpers
 ├── filedialog.go         # Native/zenity file picker helper
 ├── process_alive_*.go    # Platform-specific process checks
@@ -439,6 +512,7 @@ mwlog/
 │   │       ├── LoggingList.svelte
 │   │       ├── LoggingImportMapping.svelte
 │   │       ├── ExportDialog.svelte
+│   │       ├── ReportsDialog.svelte
 │   │       ├── FCCImportDialog.svelte
 │   │       ├── FCCList.svelte
 │   │       ├── FreqList.svelte

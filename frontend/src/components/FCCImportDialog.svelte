@@ -7,7 +7,7 @@
     GetLoggingImportTime,
     ImportFCCFromWeb,
     ImportISEDFromWeb,
-    SelectLoggingCSVFile,
+    ShowLoggingImportMappingWindow,
   } from "../../bindings/mwlog/app.js";
   import { dateFormat, formatDate, setDateFormat } from "../dateformat.js";
   import { timeZone, msToZone } from "../timezone.js";
@@ -94,16 +94,13 @@
   async function startLoggingImport() {
     if (busy) return;
     pickingLog = true;
-    message = "Select a CSV file to import…";
+    message = "";
     messageIsError = false;
     try {
-      const selection = await SelectLoggingCSVFile();
-      message = "";
-      if (!selection) {
-        message = "";
-      }
+      // The mapping window owns the file choice and the delimiter now.
+      await ShowLoggingImportMappingWindow();
     } catch (err) {
-      message = `Import failed: ${err}`;
+      message = `Could not open the mapping window: ${err}`;
       messageIsError = true;
     } finally {
       pickingLog = false;
@@ -191,7 +188,7 @@
         onclick={startLoggingImport}
         disabled={busy}
       >
-        {pickingLog ? "Selecting…" : "Select CSV"}
+        {pickingLog ? "Opening…" : "Import CSV"}
       </button>
       <span class="last-import">Last import: {lastLogging || "never"}</span>
     </div>

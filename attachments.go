@@ -42,7 +42,7 @@ func (a *App) pendingAttachments() (qsl []byte, audio []byte) {
 // otherwise it is held for the next AddLogging call. It reports whether a
 // file was selected.
 func (a *App) PickQSLAttachment(loggingID int) (bool, error) {
-	path, err := chooseFile("Attach QSL", []fileDialogFilter{
+	path, err := chooseFile("Attach QSL", a.currentSettings().QSLAttachLocation, []fileDialogFilter{
 		{name: "QSL files", patterns: []string{"*.jpg", "*.jpeg", "*.txt", "*.pdf"}},
 		{name: "All files", patterns: []string{"*"}},
 	})
@@ -80,7 +80,7 @@ func (a *App) PickQSLAttachment(loggingID int) (bool, error) {
 // the file is stored in that logging's audio_attach column; otherwise it is
 // held for the next AddLogging call. It reports whether a file was selected.
 func (a *App) PickAudioAttachment(loggingID int) (bool, error) {
-	path, err := chooseFile("Load Audio", []fileDialogFilter{
+	path, err := chooseFile("Load Audio", a.currentSettings().AudioLoadLocation, []fileDialogFilter{
 		{name: "Audio files", patterns: []string{"*.mp3", "*.wav", "*.ogg", "*.m4a", "*.aac", "*.flac"}},
 		{name: "All files", patterns: []string{"*"}},
 	})

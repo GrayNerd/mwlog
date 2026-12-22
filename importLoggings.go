@@ -116,26 +116,27 @@ func importedBool(value string) int {
 	}
 }
 
-// SelectLoggingCSVFile opens a file picker, reads the selected CSV, stores it
-// for the mapping window, and opens that window. It returns the selection.
-func (a *App) SelectLoggingCSVFile() (*LoggingImportSelection, error) {
-	path, err := application.Get().Dialog.OpenFile().
-		SetTitle("Import Loggings").
-		AddFilter("CSV files", "*.csv;*.tsv;*.txt").
-		AddFilter("All files", "*").
-		PromptForSingleSelection()
+// ChooseLoggingImportFile opens a file dialog for a CSV, reads the chosen file
+// using delimiter, stores it for the mapping window and returns the selection
+// (nil when the user cancels).
+func (a *App) ChooseLoggingImportFile(delimiter string) (*LoggingImportSelection, error) {
+	// The save-style dialog is used for its Name field, matching the Export
+	// dialog: the user can type or paste a path instead of only browsing.
+	path, err := chooseSaveFile("Import Loggings", "loggings.csv", a.currentSettings().ImportCSVLocation, false, []fileDialogFilter{
+		{name: "CSV files", patterns: []string{"*.csv", "*.tsv", "*.txt"}},
+		{name: "All files", patterns: []string{"*"}},
+	})
 	if err != nil {
-		// A cancelled dialog is not an import failure.
-		if strings.Contains(strings.ToLower(err.Error()), "cancel") {
-			return nil, nil
-		}
-		return nil, fmt.Errorf("could not open file dialog: %w", err)
+		return nil, err
 	}
 	if path == "" {
 		return nil, nil
 	}
+	if info, statErr := os.Stat(path); statErr != nil || info.IsDir() {
+		return nil, fmt.Errorf("no CSV file found at %s", path)
+	}
 
-	selection, rows, err := readLoggingCSV(path, ',')
+	selection, rows, err := readLoggingCSV(path, delimiterRune(delimiter))
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +146,6 @@ func (a *App) SelectLoggingCSVFile() (*LoggingImportSelection, error) {
 	a.pendingLoggingRows = rows
 	a.pendingLoggingMu.Unlock()
 
-	a.ShowLoggingImportMappingWindow()
 	application.Get().Event.Emit("loggingImportSelectionChanged", selection.Path)
 	return selection, nil
 }
@@ -163,6 +163,26 @@ func (a *App) GetLoggingImportSelection() (*LoggingImportSelection, error) {
 	return &copy, nil
 }
 
+// delimiterRune turns the mapping window's delimiter text into the rune the
+// CSV reader uses. Empty means comma.
+func delimiterRune(delimiter string) rune {
+	// A literal tab is the common case and would be trimmed away below.
+	if delimiter == "\t" {
+		return '\t'
+	}
+	trimmed := strings.TrimSpace(delimiter)
+	if trimmed == "" {
+		return ','
+	}
+	switch strings.ToLower(trimmed) {
+	case "\\t", "tab":
+		return '\t'
+	case "\\s", "semicolon":
+		return ';'
+	}
+	return []rune(trimmed)[0]
+}
+
 // ReloadLoggingImportSelection re-reads the selected CSV using the given
 // delimiter (defaults to comma when empty) and updates the pending import.
 func (a *App) ReloadLoggingImportSelection(delimiter string) (*LoggingImportSelection, error) {
@@ -173,21 +193,7 @@ func (a *App) ReloadLoggingImportSelection(delimiter string) (*LoggingImportSele
 		return nil, fmt.Errorf("no CSV file has been selected")
 	}
 
-	delim := ','
-	trimmed := strings.TrimSpace(delimiter)
-	if trimmed != "" {
-		switch strings.ToLower(trimmed) {
-		case "\\t", "tab":
-			delim = '\t'
-		case "\\s", "semicolon":
-			delim = ';'
-		default:
-			runes := []rune(trimmed)
-			delim = runes[0]
-		}
-	}
-
-	selection, rows, err := readLoggingCSV(current.Path, delim)
+	selection, rows, err := readLoggingCSV(current.Path, delimiterRune(delimiter))
 	if err != nil {
 		return nil, err
 	}
@@ -590,7 +596,8 @@ func loadCityLookupFromISEDData() map[string]cityCoordinate {
 	return cities
 }
 
-// timeZoneOffsets mirrors the fixed UTC offsets used by the frontend.
+// timeZoneOffsets is the standard-time fallback used only if loading the
+// embedded IANA zone database fails for a configured time zone.
 var timeZoneOffsets = map[string]int{
 	"UTC":             0,
 	"Newfoundland":    -210,
@@ -601,13 +608,11 @@ var timeZoneOffsets = map[string]int{
 	"Pacific":         -480,
 	"Alaska":          -540,
 	"Hawaii-Aleutian": -600,
-}
-
-func zoneOffsetMinutesGo(zone string) int {
-	if minutes, ok := timeZoneOffsets[zone]; ok {
-		return minutes
-	}
-	return 0
+	"Saskatchewan":    -360,
+	"Alberta":         -420,
+	"BritishColumbia": -480,
+	"Yukon":           -420,
+	"Arizona":         -420,
 }
 
 // calculateSunriseSunset returns sunrise and sunset as HHMM in the given
@@ -619,7 +624,7 @@ func calculateSunriseSunset(dateStr string, lat, lon float64, zone string) (stri
 	}
 	sunrise := sunEventUTC(t, lat, lon, true)
 	sunset := sunEventUTC(t, lat, lon, false)
-	return formatSunTime(sunrise, zone), formatSunTime(sunset, zone)
+	return formatSunTime(sunrise, t, zone), formatSunTime(sunset, t, zone)
 }
 
 func parseImportDate(value string) (time.Time, error) {
@@ -642,19 +647,14 @@ func parseImportDate(value string) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("unsupported date %q", value)
 }
 
-func formatSunTime(utcMinutes float64, zone string) string {
+func formatSunTime(utcMinutes float64, date time.Time, zone string) string {
 	if math.IsNaN(utcMinutes) || math.IsInf(utcMinutes, 0) {
 		return "N/A"
 	}
-	total := int(math.Round(utcMinutes)) + zoneOffsetMinutesGo(zone)
-	// normalise to 0..1439
-	total %= 24 * 60
-	if total < 0 {
-		total += 24 * 60
-	}
-	hours := total / 60
-	mins := total % 60
-	return fmt.Sprintf("%02d%02d", hours, mins)
+	minutes := int(math.Round(utcMinutes))
+	utc := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, time.UTC).
+		Add(time.Duration(minutes) * time.Minute)
+	return utc.In(timeZoneLocation(zone)).Format("1504")
 }
 
 // sunEventUTC calculates sunrise (rise=true) or sunset (rise=false) in minutes
@@ -739,10 +739,11 @@ func convertImportDateTimeToUTC(dateStr, timeStr, zone string) (string, string) 
 		return t.Format("2006-01-02"), normalizeImportTime(timeStr)
 	}
 
-	// Treat the wall-clock value as UTC, then subtract the zone offset to get
-	// the actual UTC instant (same as frontend wallToUtcMs).
-	wall := time.Date(t.Year(), t.Month(), t.Day(), hour, minute, 0, 0, time.UTC)
-	utc := wall.Add(-time.Duration(zoneOffsetMinutesGo(zone)) * time.Minute)
+	// Treat the wall-clock value as local time in the selected zone; Go
+	// resolves the zone's daylight saving offset for that date.
+	loc := timeZoneLocation(zone)
+	wall := time.Date(t.Year(), t.Month(), t.Day(), hour, minute, 0, 0, loc)
+	utc := wall.UTC()
 	return utc.Format("2006-01-02"), utc.Format("1504")
 }
 

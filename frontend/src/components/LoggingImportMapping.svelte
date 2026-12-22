@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { Events, Window } from "@wailsio/runtime";
   import {
+    ChooseLoggingImportFile,
     CloseLoggingImportWindows,
     GetLoggingImportSelection,
     ImportLoggingCSV,
@@ -43,6 +44,13 @@
     { key: "location", label: "Location" },
     { key: "receiver", label: "Receiver" },
     { key: "antenna", label: "Antenna" },
+  ];
+
+  const SEPARATORS = [
+    { value: ",", label: "Comma (,)" },
+    { value: ";", label: "Semicolon (;)" },
+    { value: "\t", label: "Tab" },
+    { value: "|", label: "Pipe (|)" },
   ];
 
   let selection = $state(null);
@@ -155,47 +163,53 @@
 
   let loadError = $state("");
 
+  // applySelection fills the mapping view from a CSV selection (or clears it
+  // when next is null, the window's starting state before a file is chosen).
+  function applySelection(next) {
+    selection = next;
+    headers = Array.isArray(next?.headers) ? next.headers : [];
+    loadError =
+      next && headers.length === 0
+        ? "No CSV columns were found in the selected file."
+        : "";
+    importMode = next?.mode || importMode || "append";
+    autoMap(headers);
+    mapping = { ...mapping, notes: [...mapping.notes] };
+  }
+
   async function loadSelection() {
     try {
-      selection = await GetLoggingImportSelection();
-      headers = Array.isArray(selection?.headers) ? selection.headers : [];
-      loadError = headers.length === 0 ? "No CSV columns were found in the selected file." : "";
-      importMode = selection?.mode || importMode || "append";
-      autoMap(headers);
-      mapping = { ...mapping, notes: [...mapping.notes] };
+      applySelection(await GetLoggingImportSelection());
     } catch (err) {
-      // Retry once in case the window mounted before the selection was stored.
-      try {
-        await new Promise((r) => setTimeout(r, 150));
-        selection = await GetLoggingImportSelection();
-        headers = Array.isArray(selection?.headers) ? selection.headers : [];
-        loadError = headers.length === 0 ? "No CSV columns were found in the selected file." : "";
-        importMode = selection?.mode || importMode || "append";
-        autoMap(headers);
-        mapping = { ...mapping, notes: [...mapping.notes] };
-        return;
-      } catch (err2) {
-        loadError = String(err2 || err);
-      }
-      resultError = true;
-      resultMessage = loadError;
-      showResultDialog = true;
+      // No file has been chosen yet; that is not an error.
+      applySelection(null);
     }
   }
 
-  async function reloadSelection() {
+  // chooseFile opens the file dialog from inside this window, so pressing
+  // Import CSV in the Import dialog only has to open this window.
+  async function chooseFile() {
     if (loadingSelection) return;
     loadingSelection = true;
     loadError = "";
     try {
-      selection = await ReloadLoggingImportSelection(delimiter);
-      headers = Array.isArray(selection?.headers) ? selection.headers : [];
-      if (headers.length === 0) {
-        loadError = "No CSV columns were found in the selected file.";
+      const picked = await ChooseLoggingImportFile(delimiter);
+      if (picked) {
+        applySelection(picked);
       }
-      importMode = selection?.mode || importMode || "append";
-      autoMap(headers);
-      mapping = { ...mapping, notes: [...mapping.notes] };
+    } catch (err) {
+      loadError = String(err);
+    } finally {
+      loadingSelection = false;
+    }
+  }
+
+  async function reloadSelection() {
+    if (loadingSelection || !selection) return;
+    loadingSelection = true;
+    loadError = "";
+    try {
+      applySelection(await ReloadLoggingImportSelection(delimiter));
     } catch (err) {
       loadError = String(err);
     } finally {
@@ -298,24 +312,39 @@
 <svelte:window onkeydown={handleKeydown} />
 
 <div class="mapping-window">
+  <div class="file-row">
+    <button
+      type="button"
+      class="choose-file-button"
+      onclick={chooseFile}
+      disabled={loadingSelection || importing}
+    >
+      {loadingSelection ? "Loading…" : "Choose File…"}
+    </button>
+    <span class="file-path" title={selection?.path || ""}>
+      {selection?.path || "No CSV file selected"}
+    </span>
+  </div>
+
   <div class="delimiter-row">
     <label class="label" for="csv-delimiter">Delimiter</label>
-    <input
+    <select
       id="csv-delimiter"
-      class="delimiter-input"
-      type="text"
+      class="delimiter-select"
       bind:value={delimiter}
-      maxlength="3"
-      spellcheck="false"
-    />
+      onchange={reloadSelection}
+      disabled={loadingSelection || importing}
+    >
+      {#each SEPARATORS as option (option.value)}
+        <option value={option.value}>{option.label}</option>
+      {/each}
+    </select>
     <button type="button" class="reload-button" onclick={reloadSelection} disabled={loadingSelection || !selection}>
       {loadingSelection ? "Loading…" : "Reload"}
     </button>
-    <span class="delimiter-hint">Use <code>,</code> <code>;</code> <code>tab</code> or <code>|</code></span>
   </div>
 
   <div class="file-info">
-    <div><span class="label">CSV file:</span> {selection?.path || ""}</div>
     <div><span class="label">Rows:</span> {selection?.totalRows ?? 0} &nbsp; <span class="label">Columns:</span> {headers.length}</div>
     {#if loadError}
       <div class="load-error">{loadError}</div>
@@ -325,11 +354,11 @@
   <div class="mode-row">
     <span class="label">Import mode:</span>
     <label class="mode-option">
-      <input type="radio" name="import-mode" value="overwrite" bind:group={importMode} disabled={importing} />
+      <input type="radio" name="import-mode" value="overwrite" bind:group={importMode} disabled={importing || !selection} />
       Over Write
     </label>
     <label class="mode-option">
-      <input type="radio" name="import-mode" value="append" bind:group={importMode} disabled={importing} />
+      <input type="radio" name="import-mode" value="append" bind:group={importMode} disabled={importing || !selection} />
       Append
     </label>
   </div>
@@ -343,7 +372,7 @@
     {#each fields as field}
       <div class="mapping-row">
         <label class="field-label" for={`map-${field.key}`}>{field.label}</label>
-        <select id={`map-${field.key}`} bind:value={mapping[field.key]} disabled={importing}>
+        <select id={`map-${field.key}`} bind:value={mapping[field.key]} disabled={importing || !selection}>
           <option value="-1">(not mapped)</option>
           {#each headers as header, i}
             <option value={String(i)}>{header}</option>
@@ -356,7 +385,7 @@
       <div class="field-label">Notes</div>
       <div class="notes-selects">
         {#each [0, 1, 2, 3] as noteIndex}
-          <select bind:value={mapping.notes[noteIndex]} disabled={importing} aria-label={`Notes column ${noteIndex + 1}`}>
+          <select bind:value={mapping.notes[noteIndex]} disabled={importing || !selection} aria-label={`Notes column ${noteIndex + 1}`}>
             <option value="-1">(not mapped)</option>
             {#each headers as header, i}
               <option value={String(i)}>{header}</option>
@@ -402,25 +431,35 @@
     font-size: 9pt;
   }
 
+  .file-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    min-width: 0;
+  }
+  .choose-file-button {
+    flex: 0 0 auto;
+    padding: 5px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font: inherit;
+    font-weight: bold;
+  }
+  .file-path {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--fg-dim);
+  }
+
   .delimiter-row {
     display: flex;
     align-items: center;
     gap: 8px;
     margin-bottom: 10px;
     flex-wrap: wrap;
-  }
-  .delimiter-input {
-    width: 56px;
-    padding: 4px 6px;
-    border: 1px solid var(--border-strong);
-    border-radius: 4px;
-    background: var(--bg-panel);
-    color: var(--fg);
-    font: inherit;
-  }
-  .delimiter-hint {
-    color: var(--fg-dim);
-    font-size: 8pt;
   }
   .reload-button {
     padding: 5px 10px;
@@ -492,6 +531,20 @@
     color: var(--fg);
     font: inherit;
     box-sizing: border-box;
+  }
+
+  /* Kept after the generic select rule: Svelte collapses the class selector
+     to `select`, so order decides which width wins. */
+  .delimiter-select {
+    width: auto;
+    min-width: 120px;
+    padding: 4px 24px 4px 6px;
+    background-color: var(--bg-panel);
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: var(--select-arrow);
+    background-repeat: no-repeat;
+    background-position: right 8px center;
   }
 
   .notes-row {

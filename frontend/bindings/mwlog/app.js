@@ -69,12 +69,34 @@ export function CalculateSunTimes(date, latitude, longitude) {
 }
 
 /**
+ * ChooseDirectory opens a directory picker for the Settings window's File
+ * Locations fields. defaultPath is the directory to open in, when valid.
+ * @param {string} title
+ * @param {string} defaultPath
+ * @returns {$CancellablePromise<string>}
+ */
+export function ChooseDirectory(title, defaultPath) {
+    return $Call.ByID(3924319963, title, defaultPath);
+}
+
+/**
  * ChooseExportFile asks for the file to export to: an existing file may be
  * overwritten or a new name typed. It returns "" when the user cancels.
  * @returns {$CancellablePromise<string>}
  */
 export function ChooseExportFile() {
     return $Call.ByID(3719407736);
+}
+
+/**
+ * ChooseLoggingImportFile opens a file dialog for a CSV, reads the chosen file
+ * using delimiter, stores it for the mapping window and returns the selection
+ * (nil when the user cancels).
+ * @param {string} delimiter
+ * @returns {$CancellablePromise<$models.LoggingImportSelection | null>}
+ */
+export function ChooseLoggingImportFile(delimiter) {
+    return $Call.ByID(3853284334, delimiter);
 }
 
 /**
@@ -144,6 +166,23 @@ export function ExportLoggings(fromDate, toDate, path, separator) {
  */
 export function FindClosestMWFrequency() {
     return $Call.ByID(2646706653);
+}
+
+/**
+ * GenerateReport renders the report for organization (1–6) using the format
+ * selected for it. Only loggings whose matching report checkbox is ticked and
+ * whose date_heard lies between fromDate and toDate (inclusive ISO dates,
+ * either may be empty for unbounded) are included. Items are ordered by the
+ * first {field} declared in the format. A \t in the format starts a new report
+ * column; without tabs the first field forms column one and the rest of the
+ * format column two.
+ * @param {number} organization
+ * @param {string} fromDate
+ * @param {string} toDate
+ * @returns {$CancellablePromise<$models.Report | null>}
+ */
+export function GenerateReport(organization, fromDate, toDate) {
+    return $Call.ByID(3926927472, organization, fromDate, toDate);
 }
 
 /**
@@ -244,6 +283,16 @@ export function GetFormattedTime() {
  */
 export function GetISEDImportTime() {
     return $Call.ByID(2616741278);
+}
+
+/**
+ * GetLastReportDate returns the last date a report was run for organization
+ * (1–6) as an ISO date, or "" when no report has been run yet.
+ * @param {number} organization
+ * @returns {$CancellablePromise<string>}
+ */
+export function GetLastReportDate(organization) {
+    return $Call.ByID(3908828557, organization);
 }
 
 /**
@@ -364,6 +413,17 @@ export function LoadISEDList() {
 }
 
 /**
+ * MarkReportRun records date (ISO YYYY-MM-DD) as the last date a report was
+ * run for organization (1–6).
+ * @param {number} organization
+ * @param {string} date
+ * @returns {$CancellablePromise<void>}
+ */
+export function MarkReportRun(organization, date) {
+    return $Call.ByID(2425607539, organization, date);
+}
+
+/**
  * PickAudioAttachment opens a file dialog for an audio file. When loggingID > 0
  * the file is stored in that logging's audio_attach column; otherwise it is
  * held for the next AddLogging call. It reports whether a file was selected.
@@ -384,6 +444,15 @@ export function PickAudioAttachment(loggingID) {
  */
 export function PickQSLAttachment(loggingID) {
     return $Call.ByID(2199687809, loggingID);
+}
+
+/**
+ * PrintReports sends the open Reports window to the printer through the
+ * platform's print dialog.
+ * @returns {$CancellablePromise<void>}
+ */
+export function PrintReports() {
+    return $Call.ByID(20914699);
 }
 
 /**
@@ -418,15 +487,6 @@ export function SaveFCCList(stations) {
  */
 export function SaveSettings(s) {
     return $Call.ByID(1949631069, s);
-}
-
-/**
- * SelectLoggingCSVFile opens a file picker, reads the selected CSV, stores it
- * for the mapping window, and opens that window. It returns the selection.
- * @returns {$CancellablePromise<$models.LoggingImportSelection | null>}
- */
-export function SelectLoggingCSVFile() {
-    return $Call.ByID(1615063384);
 }
 
 /**
@@ -501,6 +561,15 @@ export function ShowLoggingImportMappingWindow() {
  */
 export function ShowMapWindow() {
     return $Call.ByID(4188141990);
+}
+
+/**
+ * ShowReportsWindow opens the Reports window (or focuses it if already open).
+ * It generates and prints a report for one organization from a chosen date.
+ * @returns {$CancellablePromise<void>}
+ */
+export function ShowReportsWindow() {
+    return $Call.ByID(2202993135);
 }
 
 /**
@@ -579,6 +648,49 @@ export function UpdateConfig(address) {
  */
 export function UpdateLogging(id, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslSentDate, qslPaper, qslEmail, dateRcvd, extra1, extra2, extra3, extra4, report1, report2, report3, report4, report5, report6, location, receiver, antenna) {
     return $Call.ByID(3445895805, id, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslSentDate, qslPaper, qslEmail, dateRcvd, extra1, extra2, extra3, extra4, report1, report2, report3, report4, report5, report6, location, receiver, antenna);
+}
+
+/**
+ * ValidateAudioLoadLocation reports whether path is acceptable for the
+ * Settings window's Audio Load location field (empty, or an existing
+ * directory).
+ * @param {string} path
+ * @returns {$CancellablePromise<void>}
+ */
+export function ValidateAudioLoadLocation(path) {
+    return $Call.ByID(753240320, path);
+}
+
+/**
+ * ValidateExportCSVLocation reports whether path is acceptable for the
+ * Settings window's Export CSV location field (empty, or an existing
+ * directory).
+ * @param {string} path
+ * @returns {$CancellablePromise<void>}
+ */
+export function ValidateExportCSVLocation(path) {
+    return $Call.ByID(185988516, path);
+}
+
+/**
+ * ValidateImportCSVLocation reports whether path is acceptable for the
+ * Settings window's Import CSV location field (empty, or an existing
+ * directory).
+ * @param {string} path
+ * @returns {$CancellablePromise<void>}
+ */
+export function ValidateImportCSVLocation(path) {
+    return $Call.ByID(1034829993, path);
+}
+
+/**
+ * ValidateQSLLocation reports whether path is acceptable for the Settings
+ * window's QSL Attach location field (empty, or an existing directory).
+ * @param {string} path
+ * @returns {$CancellablePromise<void>}
+ */
+export function ValidateQSLLocation(path) {
+    return $Call.ByID(574930466, path);
 }
 
 /**

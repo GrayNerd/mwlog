@@ -367,6 +367,16 @@ export function GetSettings() {
 }
 
 /**
+ * HasSavedWindowGeometry reports whether a saved geometry exists for the named
+ * window (used by the Settings window to skip its automatic content sizing).
+ * @param {string} name
+ * @returns {$CancellablePromise<boolean>}
+ */
+export function HasSavedWindowGeometry(name) {
+    return $Call.ByID(3837455166, name);
+}
+
+/**
  * ImportFCCFromWeb downloads the FCC AM list and replaces the stored FCC data.
  * It returns the number of stations that were saved.
  * @returns {$CancellablePromise<number>}
@@ -487,6 +497,15 @@ export function SaveFCCList(stations) {
  */
 export function SaveSettings(s) {
     return $Call.ByID(1949631069, s);
+}
+
+/**
+ * SaveWindowGeometryNow saves the size and position of all open windows. Bound
+ * to the Save Now button in Settings -> General -> Appearance.
+ * @returns {$CancellablePromise<void>}
+ */
+export function SaveWindowGeometryNow() {
+    return $Call.ByID(632575940);
 }
 
 /**

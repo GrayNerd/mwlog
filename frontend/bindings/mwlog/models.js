@@ -287,6 +287,7 @@
  * @property {string} format5
  * @property {string} format6
  * @property {boolean} showQslInfo - ShowQSLInfo controls whether the logging form shows the QSL block: QSL Info, the sent/paper/email flags with their dates, and the QSL and audio attachment buttons. Off by default; the Custom tab toggles it.
+ * @property {boolean} saveWindowGeometry - SaveWindowGeometry controls whether the size and position of all open windows are saved when the application exits. The Save Now button in Appearance saves them immediately regardless.
  * @property {string} qslAttachLocation - QSLAttachLocation is the directory the QSL Attach file dialog opens in. Empty defaults to the user's home directory; a non-empty value must be an existing directory.
  * @property {string} audioLoadLocation - AudioLoadLocation is the directory the Audio Load file dialog opens in. Empty defaults to the user's home directory; a non-empty value must be an existing directory.
  * @property {string} importCsvLocation - ImportCSVLocation and ExportCSVLocation are the directories the Import CSV and Export CSV file dialogs open in. Empty defaults to the user's home directory; a non-empty value must be an existing directory.

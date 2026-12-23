@@ -16,6 +16,8 @@
     ValidateAudioLoadLocation,
     ValidateImportCSVLocation,
     ValidateExportCSVLocation,
+    SaveWindowGeometryNow,
+    HasSavedWindowGeometry,
   } from "../../bindings/mwlog/app.js";
   import { Window } from "@wailsio/runtime";
   import { onMount, tick } from "svelte";
@@ -97,6 +99,7 @@
     audioLoadLocation: "",
     importCsvLocation: "",
     exportCsvLocation: "",
+    saveWindowGeometry: false,
   });
 
   // Combobox choices for the Shack Details fields. The saved lists come from
@@ -339,6 +342,18 @@
     }
   }
 
+  async function saveWindowGeometryNow() {
+    try {
+      await SaveWindowGeometryNow();
+      show("Window sizes and positions saved.", false);
+    } catch (err) {
+      show(
+        `Could not save window sizes and positions: ${err.message || err}`,
+        true
+      );
+    }
+  }
+
   // A network backend (hamlib's NET rigctl, or any other network link) is
   // driven by the address of another rigctld rather than by a serial device,
   // so the CAT control box swaps its serial controls for a host:port field.
@@ -522,6 +537,7 @@
       settings.audioLoadLocation = settings.audioLoadLocation || "";
       settings.importCsvLocation = settings.importCsvLocation || "";
       settings.exportCsvLocation = settings.exportCsvLocation || "";
+      settings.saveWindowGeometry = Boolean(settings.saveWindowGeometry);
       settings.location = {
         ...settings.location,
         latitude: formatCoordinate(settings.location.latitude),
@@ -621,6 +637,19 @@
   async function fitWindowToContent() {
     await tick();
     if (!settingsWindow || loading || !layoutReady || windowSized) return;
+    // If a saved window geometry exists, keep the size and position it was
+    // opened with instead of sizing to the content.
+    let hasSavedGeometry = false;
+    try {
+      hasSavedGeometry = await HasSavedWindowGeometry("settings");
+    } catch (err) {
+      console.warn("Could not read saved window geometry:", err);
+    }
+    if (hasSavedGeometry) {
+      windowSized = true;
+      settingsWindow.style.opacity = "1";
+      return;
+    }
     // Measure the Radio tab in its tallest form: serial port settings are
     // shown even when the saved rig is a network or port-less backend, so the
     // locked window can display them if the user picks a serial rig later.
@@ -1066,6 +1095,22 @@
             <p class="hint appearance-hint">
               Applies to the main window when the settings are saved.
             </p>
+            <div class="input-group geometry-row">
+              <label class="checkbox-line geometry-checkbox">
+                <input
+                  type="checkbox"
+                  bind:checked={settings.saveWindowGeometry}
+                />
+                <span>Save Window Size/Position on Exit</span>
+              </label>
+              <button
+                type="button"
+                class="save-now-button"
+                onclick={saveWindowGeometryNow}
+              >
+                Save Now
+              </button>
+            </div>
           </fieldset>
         </div>
       {/if}
@@ -1987,13 +2032,20 @@
     min-width: 0;
   }
 
-  .browse-button {
+  .browse-button,
+  .save-now-button {
     flex: 0 0 auto;
     padding: 3px 10px;
     border-radius: 4px;
     cursor: pointer;
     font-size: 0.8rem;
     white-space: nowrap;
+  }
+
+  .geometry-row {
+    margin-top: 4px;
+    gap: 12px;
+    flex-wrap: wrap;
   }
 
   .warning-message {

@@ -69,8 +69,10 @@ func main() {
 	// app menu actions and keep their accelerators.
 	wailsApp.Menu.SetApplicationMenu(app.setupMenu())
 
-	// Create a new window with the necessary options.
-	mainWindow := wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
+	// Create a new window with the necessary options. The saved geometry, if
+	// any, overrides the default size/position.
+	mainOpts := application.WebviewWindowOptions{
+		Name:             "main",
 		Title:            "MW Log",
 		Width:            1200,
 		Height:           1000,
@@ -84,6 +86,15 @@ func main() {
 		Linux: application.LinuxWindow{
 			MenuStyle: application.LinuxMenuStylePrimaryMenu,
 		},
+	}
+	applySavedWindowGeometry("main", &mainOpts)
+	mainWindow := wailsApp.Window.NewWithOptions(mainOpts)
+
+	// Save the geometry of all open windows before the main window (and then
+	// the auxiliary ones) are destroyed. The setting decides whether this
+	// happens on exit.
+	mainWindow.RegisterHook(events.Common.WindowClosing, func(_ *application.WindowEvent) {
+		app.saveWindowGeometryOnExit()
 	})
 
 	// Wails packs the primary menu button at the trailing edge of the GTK

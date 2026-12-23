@@ -338,7 +338,7 @@ func (a *App) ShowAudioPlayerWindow(loggingID int) error {
 	// Record the target before the window loads so its first render has it.
 	a.setAudioPlayerTarget(loggingID)
 
-	win := application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
+	opts := application.WebviewWindowOptions{
 		Name:             audioPlayerWindowName,
 		Title:            "Audio",
 		Width:            420,
@@ -351,7 +351,9 @@ func (a *App) ShowAudioPlayerWindow(loggingID int) error {
 		Linux: application.LinuxWindow{
 			Menu: application.NewMenu(),
 		},
-	})
+	}
+	applySavedWindowGeometry(audioPlayerWindowName, &opts)
+	win := application.Get().Window.NewWithOptions(opts)
 
 	// A title-bar close on Linux never reaches the component's Close handler and
 	// never fires Common.WindowClosing: GTK reports it as linux:WindowDeleteEvent,

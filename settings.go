@@ -245,6 +245,11 @@ type Settings struct {
 	// attachment buttons. Off by default; the Custom tab toggles it.
 	ShowQSLInfo bool `json:"showQslInfo"`
 
+	// SaveWindowGeometry controls whether the size and position of all open
+	// windows are saved when the application exits. The Save Now button in
+	// Appearance saves them immediately regardless.
+	SaveWindowGeometry bool `json:"saveWindowGeometry"`
+
 	// QSLAttachLocation is the directory the QSL Attach file dialog opens in.
 	// Empty defaults to the user's home directory; a non-empty value must be
 	// an existing directory.

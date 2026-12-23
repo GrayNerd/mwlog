@@ -106,7 +106,9 @@ Open **Settings** from the app menu (or press `Ctrl+S`). There are three tabs.
   **Receiver** and **Antenna** comboboxes. Use **+** to add entries.
 - **Miscellaneous** – frequency plans (10 kHz / 9 kHz), distance units,
   date format, and time zone.
-- **Appearance** – Light, Blue or Dark theme.
+- **Appearance** – Light, Blue or Dark theme; **Save Window Size/Position on
+  Exit** and **Save Now** for saving the size and position of all open windows
+  (restored when windows open again).
 
 ### Radio
 

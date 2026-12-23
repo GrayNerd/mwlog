@@ -52,6 +52,7 @@ screen captures) and the source.
 | `importLoggings.go`      | Logging CSV selection/mapping/import; sun-time calculation for the frontend |
 | `exportLoggings.go`      | Logging CSV export: date range, separator, save-file dialog, quoted fields |
 | `reports.go`             | Report generation (formats, credits, ordering), last-run dates, printing |
+| `windowgeometry.go`      | Per-window saved size/position (`WindowGeometry.json`), Save Now / on-exit |
 | `attachments.go`         | QSL/audio attachment pickers, blob storage/view/delete, audio player window |
 | `filedialog.go`          | File picker helper (zenity on Linux, Wails dialog fallback)            |
 | `process_alive_*.go`     | Platform-specific process liveness checks                             |
@@ -116,6 +117,7 @@ executable are migrated into the active directory on first run.
   "formats": [],
   "format1": "", "format2": "", "format3": "", "format4": "", "format5": "", "format6": "",
   "showQslInfo": false,
+  "saveWindowGeometry": false,
   "qslAttachLocation": "",
   "audioLoadLocation": "",
   "importCsvLocation": "",
@@ -156,6 +158,9 @@ executable are migrated into the active directory on first run.
   `ValidateImportCSVLocation` / `ValidateExportCSVLocation` / `SaveSettings`
   reject a non-empty value that is not an existing directory; the Settings
   window shows a Warning dialog. `ChooseDirectory` backs the Browse… buttons.
+- `saveWindowGeometry`: save all open windows' size/position on exit; Save Now
+  saves immediately. Geometry is stored per window name in `WindowGeometry.json`
+  and applied when windows are created (closed windows keep their entries).
 - Last report dates are runtime state in `ReportDates.json` (not settings).
 - Validation/defaulting lives in `Settings.normalized()` in `settings.go`.
 

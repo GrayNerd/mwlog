@@ -226,7 +226,7 @@ func (a *App) ShowLoggingImportMappingWindow() {
 		return
 	}
 
-	win := application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
+	opts := application.WebviewWindowOptions{
 		Name:             "loggingimport",
 		Title:            "Import Loggings",
 		Width:            500,
@@ -239,7 +239,9 @@ func (a *App) ShowLoggingImportMappingWindow() {
 		Linux: application.LinuxWindow{
 			Menu: application.NewMenu(),
 		},
-	})
+	}
+	applySavedWindowGeometry("loggingimport", &opts)
+	win := application.Get().Window.NewWithOptions(opts)
 	configureSettingsWindow(win)
 }
 

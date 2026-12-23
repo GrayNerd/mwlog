@@ -169,6 +169,12 @@ wails3 build DEV=true GOOS=windows  # Development cross-compile
     **British Columbia** (UTC-8), **Yukon** (UTC-7), and **Arizona** (UTC-7).
 - **Appearance**
   - **Theme** — Light Mode, Blue Mode, or Dark Mode.
+  - **Save Window Size/Position on Exit** — when ticked, the size and position
+    of every open window are saved when the application exits. **Save Now**
+    saves the currently open windows immediately. Closed windows keep their
+    previously saved geometry. Saved geometry is restored when the application
+    starts or a window is opened; otherwise the window's default size and
+    position apply.
 
 New combobox entries are kept in memory and saved with the rest of the form
 when **Save Settings** is pressed.
@@ -369,6 +375,7 @@ versions are migrated into the active directory.
 | `LoggingImportTime.txt` | Last CSV logging import timestamp             |
 | `FCCListSource.txt`     | Last selected station-list source             |
 | `ReportDates.json`      | Last date a report was run for each organization |
+| `WindowGeometry.json`   | Saved size and position for each window name  |
 
 Example `settings.json`:
 
@@ -428,6 +435,7 @@ Example `settings.json`:
   "format5": "",
   "format6": "",
   "showQslInfo": false,
+  "saveWindowGeometry": false,
   "qslAttachLocation": "",
   "audioLoadLocation": "",
   "importCsvLocation": "",
@@ -449,7 +457,9 @@ custom labels for the logging form's extra fields (empty hides the field);
 (empty hides that checkbox), listed in the Organization column. `credit1`–`credit6` are the Credit column values. `formats` is the list of named report
 templates (`name` and `format`), and `format1`–`format6` select which of those
 names each organization uses. `showQslInfo` controls whether the logging form
-shows its QSL block. `qslAttachLocation`, `audioLoadLocation`,
+shows its QSL block. `saveWindowGeometry` controls saving all open windows'
+size and position on exit (the Save Now button saves them immediately; saved
+geometry lives in `WindowGeometry.json`). `qslAttachLocation`, `audioLoadLocation`,
 `importCsvLocation` and `exportCsvLocation` are the directories the QSL Attach,
 Audio Load, Import CSV and Export CSV file dialogs open in (empty uses the
 user's home directory; otherwise each must exist).

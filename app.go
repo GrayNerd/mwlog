@@ -215,9 +215,10 @@ func (a *App) ShowSettingsDialog() {
 
 	// Create the settings window pointing at the "#settings" route
 	// (frontend/src/main.js renders the settings UI when that hash is present).
-	// The frontend sizes it to its content and locks the width; the height can
-	// be dragged larger so a long tab can be shown without scrolling.
-	win := application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
+	// Without saved geometry the frontend sizes it to its content and locks
+	// the width; the height can be dragged larger so a long tab can be shown
+	// without scrolling. With saved geometry the frontend keeps that size.
+	opts := application.WebviewWindowOptions{
 		Name:             "settings",
 		Title:            "Settings",
 		Width:            640,
@@ -230,7 +231,9 @@ func (a *App) ShowSettingsDialog() {
 		Linux: application.LinuxWindow{
 			Menu: application.NewMenu(),
 		},
-	})
+	}
+	applySavedWindowGeometry("settings", &opts)
+	win := application.Get().Window.NewWithOptions(opts)
 	// Present it as a transient dialog so the window manager does not offer a
 	// minimise button on a fixed-size settings window.
 	configureSettingsWindow(win)
@@ -255,7 +258,7 @@ func (a *App) ShowMapWindow() {
 	// The Map window loads the "#map" route, which
 	// frontend/src/main.js mounts with the Map component. It is resizable and
 	// gets an empty per-window menu so it does not fall back to the app menu.
-	application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
+	opts := application.WebviewWindowOptions{
 		Name:             "map",
 		Title:            "Map",
 		Width:            1024,
@@ -266,7 +269,9 @@ func (a *App) ShowMapWindow() {
 		Linux: application.LinuxWindow{
 			Menu: application.NewMenu(),
 		},
-	})
+	}
+	applySavedWindowGeometry("map", &opts)
+	application.Get().Window.NewWithOptions(opts)
 }
 
 // ShowFCCImportDialog opens the import dialog (or focuses it if already
@@ -277,7 +282,7 @@ func (a *App) ShowFCCImportDialog() {
 		return
 	}
 
-	win := application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
+	opts := application.WebviewWindowOptions{
 		Name:             "fccimport",
 		Title:            "Import",
 		Width:            500,
@@ -291,7 +296,9 @@ func (a *App) ShowFCCImportDialog() {
 		Linux: application.LinuxWindow{
 			Menu: application.NewMenu(),
 		},
-	})
+	}
+	applySavedWindowGeometry("fccimport", &opts)
+	win := application.Get().Window.NewWithOptions(opts)
 	// Present it as a transient dialog so the window manager does not offer a
 	// minimise button on a fixed-size window.
 	configureSettingsWindow(win)
@@ -305,7 +312,7 @@ func (a *App) ShowReportsWindow() {
 		return
 	}
 
-	application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
+	opts := application.WebviewWindowOptions{
 		Name:             "reports",
 		Title:            "Reports",
 		Width:            680,
@@ -318,7 +325,9 @@ func (a *App) ShowReportsWindow() {
 		Linux: application.LinuxWindow{
 			Menu: application.NewMenu(),
 		},
-	})
+	}
+	applySavedWindowGeometry("reports", &opts)
+	application.Get().Window.NewWithOptions(opts)
 }
 
 // ShowExportDialog opens the logging export dialog (or focuses it if already
@@ -329,7 +338,7 @@ func (a *App) ShowExportDialog() {
 		return
 	}
 
-	win := application.Get().Window.NewWithOptions(application.WebviewWindowOptions{
+	opts := application.WebviewWindowOptions{
 		Name:             "export",
 		Title:            "Export CSV",
 		Width:            460,
@@ -343,7 +352,9 @@ func (a *App) ShowExportDialog() {
 		Linux: application.LinuxWindow{
 			Menu: application.NewMenu(),
 		},
-	})
+	}
+	applySavedWindowGeometry("export", &opts)
+	win := application.Get().Window.NewWithOptions(opts)
 	// Present it as a transient dialog so the window manager does not offer a
 	// minimise button on a fixed-size window.
 	configureSettingsWindow(win)
@@ -810,6 +821,7 @@ func (a *App) GetFormattedTime() string {
 
 // Shutdown gracefully shuts down the application
 func (a *App) Shutdown() {
+	a.saveWindowGeometryOnExit()
 	if a.db != nil {
 		a.db.Close()
 	}

@@ -52,8 +52,11 @@ var reportFieldLabels = map[string]string{
 	"sunrise": "sunrise", "sunset": "sunset", "qslinfo": "qsl_info",
 	"qslsent": "qsl_sent", "datesent": "qsl_sent_date",
 	"paperqsl": "qsl_paper", "electronicqsl": "qsl_email",
-	"datercvd": "date_rcvd",
-	"extra 1":  "extra1", "extra 2": "extra2",
+	"datercvd":  "date_rcvd",
+	"qslattach": "qsl_attach", "audioattach": "audio_attach",
+	"qsl attachment": "qsl_attach", "audio attachment": "audio_attach",
+	"qslsentdate": "qsl_sent_date",
+	"extra 1":     "extra1", "extra 2": "extra2",
 	"extra 3": "extra3", "extra 4": "extra4",
 	"report 1": "report1", "report 2": "report2", "report 3": "report3",
 	"report 4": "report4", "report 5": "report5", "report 6": "report6",
@@ -197,9 +200,9 @@ func formatReportDate(value, pattern string) string {
 }
 
 // ReportRow is one logging in a generated report. Columns holds one cell per
-// report column: formats with \t separators produce one column per segment,
-// while a format without tabs gives the first field in column one and the
-// rest of the line in column two.
+// report column: formats with | separators produce one column per segment,
+// while a format without separators gives the first field in column one and
+// the rest of the line in column two.
 type ReportRow struct {
 	Columns []string `json:"columns"`
 }
@@ -476,13 +479,18 @@ func compareReportValues(a, b string) int {
 	return strings.Compare(a, b)
 }
 
-// splitReportColumns splits a format on its column separators. The canonical
-// separator is the two-character sequence \c; a legacy \t marker and a real
-// tab character are also accepted. A trailing separator is ignored.
+// normalizeFormatSeparators converts legacy column markers to the canonical
+// | separator. Real tab characters are also converted so pasted formats work.
+func normalizeFormatSeparators(format string) string {
+	format = strings.ReplaceAll(format, `\c`, "|")
+	format = strings.ReplaceAll(format, "\t", "|")
+	return format
+}
+
+// splitReportColumns splits a format on its | column separators. A trailing
+// separator is ignored.
 func splitReportColumns(format string) []string {
-	normalized := strings.ReplaceAll(format, "\t", `\t`)
-	normalized = strings.ReplaceAll(normalized, `\t`, `\c`)
-	parts := strings.Split(normalized, `\c`)
+	parts := strings.Split(normalizeFormatSeparators(format), "|")
 	for len(parts) > 1 && strings.TrimSpace(parts[len(parts)-1]) == "" {
 		parts = parts[:len(parts)-1]
 	}
@@ -502,11 +510,78 @@ func expandReportFormat(template string, l Logging, credit string, extraLabels m
 	})
 }
 
+// validateReportPlaceholders verifies that every {field} in format is a known
+// database column label, an allowed date pattern, or (when allowCredit is
+// true) the organization credit.
+func validateReportPlaceholders(format string, labels map[string]string, allowCredit, allowID bool) error {
+	for _, name := range reportPlaceholders(format) {
+		trimmed := strings.TrimSpace(name)
+		if strings.EqualFold(trimmed, "credit") {
+			if allowCredit {
+				continue
+			}
+			return fmt.Errorf("unknown field {%s} in the format", name)
+		}
+		canonical, ok := canonicalReportField(trimmed, labels)
+		if ok {
+			if canonical == "id" && !allowID {
+				return fmt.Errorf("unknown field {%s} in the format", name)
+			}
+			continue
+		}
+		if _, ok := parseDateFormatPattern(trimmed); ok {
+			continue
+		}
+		return fmt.Errorf("unknown field {%s} in the format", name)
+	}
+	return nil
+}
+
+// renderReportRows formats selected loggings into report columns. A | starts
+// a new column; without one, the first placeholder forms column one and the
+// rest of the line forms column two.
+func renderReportRows(format string, selected []Logging, credit string, labels map[string]string) []ReportRow {
+	tabColumns := splitReportColumns(format)
+	useTabColumns := len(tabColumns) > 1
+
+	var firstField string
+	var restTemplate string
+	if !useTabColumns {
+		if loc := reportPlaceholderRE.FindStringSubmatchIndex(format); loc != nil {
+			firstField = strings.TrimSpace(format[loc[2]:loc[3]])
+			restTemplate = format[:loc[0]] + format[loc[1]:]
+		} else {
+			restTemplate = format
+		}
+	}
+
+	items := make([]ReportRow, 0, len(selected))
+	for _, l := range selected {
+		var columns []string
+		if useTabColumns {
+			columns = make([]string, len(tabColumns))
+			for i, segment := range tabColumns {
+				columns[i] = strings.TrimSpace(expandReportFormat(segment, l, credit, labels))
+			}
+		} else if firstField != "" {
+			first, _ := loggingReportValue(l, firstField, credit, labels)
+			columns = []string{
+				first,
+				strings.TrimSpace(expandReportFormat(restTemplate, l, credit, labels)),
+			}
+		} else {
+			columns = []string{strings.TrimSpace(expandReportFormat(restTemplate, l, credit, labels))}
+		}
+		items = append(items, ReportRow{Columns: columns})
+	}
+	return items
+}
+
 // GenerateReport renders the report for organization (1–6) using the format
 // selected for it. Only loggings whose matching report checkbox is ticked and
 // whose date_heard lies between fromDate and toDate (inclusive ISO dates,
 // either may be empty for unbounded) are included. Items are ordered by the
-// first {field} declared in the format. A \c in the format starts a new report
+// first {field} declared in the format. A | in the format starts a new report
 // column; without column markers the first field forms column one and the rest
 // of the format column two.
 func (a *App) GenerateReport(organization int, fromDate, toDate string) (*Report, error) {
@@ -542,20 +617,10 @@ func (a *App) GenerateReport(organization int, fromDate, toDate string) (*Report
 	}
 
 	extraLabels := extraFieldLabels(s)
-	placeholders := reportPlaceholders(format)
-	for _, name := range placeholders {
-		trimmed := strings.TrimSpace(name)
-		if strings.EqualFold(trimmed, "credit") {
-			continue
-		}
-		if _, ok := canonicalReportField(trimmed, extraLabels); ok {
-			continue
-		}
-		if _, ok := parseDateFormatPattern(trimmed); ok {
-			continue
-		}
-		return nil, fmt.Errorf("unknown field {%s} in the format", name)
+	if err := validateReportPlaceholders(format, extraLabels, true, true); err != nil {
+		return nil, err
 	}
+	placeholders := reportPlaceholders(format)
 
 	from, err := parseReportDate("start", fromDate)
 	if err != nil {
@@ -613,41 +678,7 @@ func (a *App) GenerateReport(organization int, fromDate, toDate string) (*Report
 		})
 	}
 
-	tabColumns := splitReportColumns(format)
-	useTabColumns := len(tabColumns) > 1
-
-	// Without tabs, the first placeholder gets its own column and the rest of
-	// the format becomes the second column.
-	var firstField string
-	var restTemplate string
-	if !useTabColumns {
-		if loc := reportPlaceholderRE.FindStringSubmatchIndex(format); loc != nil {
-			firstField = strings.TrimSpace(format[loc[2]:loc[3]])
-			restTemplate = format[:loc[0]] + format[loc[1]:]
-		} else {
-			restTemplate = format
-		}
-	}
-
-	items := make([]ReportRow, 0, len(selected))
-	for _, l := range selected {
-		var columns []string
-		if useTabColumns {
-			columns = make([]string, len(tabColumns))
-			for i, segment := range tabColumns {
-				columns[i] = strings.TrimSpace(expandReportFormat(segment, l, credit, extraLabels))
-			}
-		} else if firstField != "" {
-			first, _ := loggingReportValue(l, firstField, credit, extraLabels)
-			columns = []string{
-				first,
-				strings.TrimSpace(expandReportFormat(restTemplate, l, credit, extraLabels)),
-			}
-		} else {
-			columns = []string{strings.TrimSpace(expandReportFormat(restTemplate, l, credit, extraLabels))}
-		}
-		items = append(items, ReportRow{Columns: columns})
-	}
+	items := renderReportRows(format, selected, credit, extraLabels)
 
 	return &Report{
 		Organization: label,

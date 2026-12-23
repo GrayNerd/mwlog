@@ -57,6 +57,16 @@ export const FrequencyUpdate = "frequencyUpdate";
 export const LocationChanged = "locationChanged";
 
 /**
+ * Name of the custom event "logbookFormatsChanged".
+ */
+export const LogbookFormatsChanged = "logbookFormatsChanged";
+
+/**
+ * Name of the custom event "logbookModeChanged".
+ */
+export const LogbookModeChanged = "logbookModeChanged";
+
+/**
  * Name of the custom event "loggingListModeChanged".
  */
 export const LoggingListModeChanged = "loggingListModeChanged";

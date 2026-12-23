@@ -179,11 +179,25 @@ export function FindClosestMWFrequency() {
 }
 
 /**
+ * GenerateLogbookReport formats the selected logging IDs using the named
+ * Logbook format from Settings → Logbook. IDs are rendered in the supplied
+ * order (the Logbook table's current sort order); the format's field order
+ * does not affect row ordering. Dates and times are shown in the global
+ * Settings time zone, matching the Logbook table.
+ * @param {string} formatName
+ * @param {number[] | null} rowIDs
+ * @returns {$CancellablePromise<$models.Report | null>}
+ */
+export function GenerateLogbookReport(formatName, rowIDs) {
+    return $Call.ByID(2679781515, formatName, rowIDs);
+}
+
+/**
  * GenerateReport renders the report for organization (1–6) using the format
  * selected for it. Only loggings whose matching report checkbox is ticked and
  * whose date_heard lies between fromDate and toDate (inclusive ISO dates,
  * either may be empty for unbounded) are included. Items are ordered by the
- * first {field} declared in the format. A \c in the format starts a new report
+ * first {field} declared in the format. A | in the format starts a new report
  * column; without column markers the first field forms column one and the rest
  * of the format column two.
  * @param {number} organization
@@ -294,6 +308,15 @@ export function GetISEDImportTime() {
  */
 export function GetLastReportDate(organization) {
     return $Call.ByID(3908828557, organization);
+}
+
+/**
+ * GetLogbookLayout returns the persisted logbook column order and
+ * widths. It is empty until a Persistent layout has been saved.
+ * @returns {$CancellablePromise<$models.LogbookLayout>}
+ */
+export function GetLogbookLayout() {
+    return $Call.ByID(3185503492);
 }
 
 /**
@@ -485,6 +508,15 @@ export function PickQSLAttachment(loggingID) {
 }
 
 /**
+ * PrintLogbook sends the open Logbook window to the printer through the
+ * platform's print dialog.
+ * @returns {$CancellablePromise<void>}
+ */
+export function PrintLogbook() {
+    return $Call.ByID(2108607911);
+}
+
+/**
  * PrintReports sends the open Reports window to the printer through the
  * platform's print dialog.
  * @returns {$CancellablePromise<void>}
@@ -501,6 +533,16 @@ export function PrintReports() {
  */
 export function ReloadLoggingImportSelection(delimiter) {
     return $Call.ByID(301932698, delimiter);
+}
+
+/**
+ * SaveLogbookLayout records the logbook column order and widths so a
+ * Persistent layout (and any reordering) survives a restart.
+ * @param {$models.LogbookLayout} layout
+ * @returns {$CancellablePromise<void>}
+ */
+export function SaveLogbookLayout(layout) {
+    return $Call.ByID(1925574893, layout);
 }
 
 /**
@@ -621,6 +663,15 @@ export function ShowExportDialog() {
  */
 export function ShowFCCImportDialog() {
     return $Call.ByID(1881735437);
+}
+
+/**
+ * ShowLogbookWindow opens the Logbook window (or focuses it if already open).
+ * It is used by the app menu and shows all loggings in a filterable table.
+ * @returns {$CancellablePromise<void>}
+ */
+export function ShowLogbookWindow() {
+    return $Call.ByID(1561999779);
 }
 
 /**

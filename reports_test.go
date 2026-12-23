@@ -83,7 +83,7 @@ func TestGenerateReportRendersFieldsAndCredit(t *testing.T) {
 	}
 }
 
-// TestGenerateReportTabColumns checks that literal \c column markers in a
+// TestGenerateReportTabColumns checks that literal | column markers in a
 // format split the row into columns.
 func TestGenerateReportTabColumns(t *testing.T) {
 	app := newReportTestApp(t, Settings{
@@ -92,11 +92,11 @@ func TestGenerateReportTabColumns(t *testing.T) {
 		Formats: []ReportFormat{
 			{
 				Name:   "Tabbed",
-				Format: `{frequency}\c{call_sign}\c{date_heard} {city} ({credit})`,
+				Format: `{frequency}|{call_sign}|{date_heard} {city} ({credit})`,
 			},
 			{
 				Name:   "RealTab",
-				Format: `{frequency}\c{call_sign}`,
+				Format: `{frequency}|{call_sign}`,
 			},
 		},
 		Format1: "Tabbed",
@@ -135,7 +135,7 @@ func TestGenerateReportDatePatterns(t *testing.T) {
 		Formats: []ReportFormat{
 			{
 				Name:   "Dates",
-				Format: `{call_sign}\c{DD/MM/YYYY}\c{MMM DD}\c{YYYY-MM-DD}`,
+				Format: `{call_sign}|{DD/MM/YYYY}|{MMM DD}|{YYYY-MM-DD}`,
 			},
 			{
 				Name:   "First Date",
@@ -174,7 +174,7 @@ func TestGenerateReportConvertsUTCToTimeZone(t *testing.T) {
 		Report1:  "Club A",
 		TimeZone: TimeZoneCentral,
 		Formats: []ReportFormat{
-			{Name: "TZ", Format: `{date_heard}\c{time_heard}\c{DD/MM/YYYY}\c{MMM DD}`},
+			{Name: "TZ", Format: `{date_heard}|{time_heard}|{DD/MM/YYYY}|{MMM DD}`},
 		},
 		Format1: "TZ",
 	})
@@ -245,8 +245,8 @@ func TestGenerateReportImportFieldLabels(t *testing.T) {
 		Formats: []ReportFormat{
 			{
 				Name: "Labels",
-				Format: `{CallSign}\c{State}\c{QSLInfo}\c{QSLSent}\c{DateSent}\c` +
-					`{PaperQSL}\c{ElectronicQSL}\c{DateRcvd}\c{Date}\c{Time}`,
+				Format: `{CallSign}|{State}|{QSLInfo}|{QSLSent}|{DateSent}|` +
+					`{PaperQSL}|{ElectronicQSL}|{DateRcvd}|{Date}|{Time}`,
 			},
 		},
 		Format1: "Labels",
@@ -281,7 +281,7 @@ func TestGenerateReportExtraFieldLabels(t *testing.T) {
 		Extra1:  "blah",
 		Extra2:  "Club ID",
 		Formats: []ReportFormat{
-			{Name: "Extras", Format: `{call_sign}\c{blah}\c{club id}`},
+			{Name: "Extras", Format: `{call_sign}|{blah}|{club id}`},
 			{Name: "Case", Format: `{BLAH} {call_sign}`},
 		},
 		Format1: "Extras",

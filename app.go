@@ -274,6 +274,32 @@ func (a *App) ShowMapWindow() {
 	application.Get().Window.NewWithOptions(opts)
 }
 
+// ShowLogbookWindow opens the Logbook window (or focuses it if already open).
+// It is used by the app menu and shows all loggings in a filterable table.
+func (a *App) ShowLogbookWindow() {
+	if w, exists := application.Get().Window.GetByName("logbook"); exists {
+		w.Focus()
+		return
+	}
+
+	opts := application.WebviewWindowOptions{
+		Name:             "logbook",
+		Title:            "Logbook",
+		Width:            1200,
+		Height:           800,
+		MinWidth:         700,
+		MinHeight:        400,
+		InitialPosition:  application.WindowCentered,
+		URL:              "/#logbook",
+		BackgroundColour: themeBackground(a.currentSettings().Theme),
+		Linux: application.LinuxWindow{
+			Menu: application.NewMenu(),
+		},
+	}
+	applySavedWindowGeometry("logbook", &opts)
+	application.Get().Window.NewWithOptions(opts)
+}
+
 // ShowFCCImportDialog opens the import dialog (or focuses it if already
 // open). The dialog downloads FCC/ISED reference data and imports logging CSVs.
 func (a *App) ShowFCCImportDialog() {
@@ -1042,6 +1068,11 @@ func (a *App) setupMenu() *application.Menu {
 		SetAccelerator("CmdOrCtrl+m").
 		OnClick(func(ctx *application.Context) {
 			a.ShowMapWindow()
+		})
+	appMenu.Add("Logbook").
+		SetAccelerator("CmdOrCtrl+l").
+		OnClick(func(ctx *application.Context) {
+			a.ShowLogbookWindow()
 		})
 	appMenu.Add("Reports").
 		SetAccelerator("CmdOrCtrl+r").

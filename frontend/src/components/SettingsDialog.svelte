@@ -39,6 +39,11 @@
     REFERENCE_LIST_MODE_OPTIONS,
     normalizeReferenceListMode,
   } from "../referencelist.js";
+  import {
+    DEFAULT_LOGBOOK_MODE,
+    LOGBOOK_MODE_OPTIONS,
+    normalizeLogbookMode,
+  } from "../logbook.js";
 
   const DEFAULT_REMOTE_ADDRESS = "localhost:4532";
   const pollChoices = [250, 500, 1000, 2000, 5000];
@@ -77,6 +82,7 @@
     dateFormat: DEFAULT_DATE_FORMAT,
     loggingListMode: DEFAULT_LOGGING_LIST_MODE,
     referenceListMode: DEFAULT_REFERENCE_LIST_MODE,
+    logbookMode: DEFAULT_LOGBOOK_MODE,
     frequency10kHz: true,
     frequency9kHz: false,
     location: { description: "", latitude: "", longitude: "" },
@@ -101,6 +107,7 @@
     credit5: "",
     credit6: "",
     formats: [],
+    logbookFormats: [],
     format1: "",
     format2: "",
     format3: "",
@@ -195,14 +202,39 @@
     return names;
   });
 
-  function addFormat() {
-    settings.formats = [...(settings.formats || []), { name: "", format: "" }];
+  function normalizeFormatText(value) {
+    return String(value || "")
+      .replace(/\t/g, "|")
+      .split("\\c")
+      .join("|");
   }
 
-  function removeFormat(index) {
-    const removed = settings.formats?.[index];
+  function formatList(kind) {
+    return kind === "logbook" ? settings.logbookFormats : settings.formats;
+  }
+
+  function formatFieldId(kind, index) {
+    return kind === "logbook"
+      ? `logbook-format-text-${index}`
+      : `format-text-${index}`;
+  }
+
+  function addFormat(kind = "report") {
+    const next = [...(formatList(kind) || []), { name: "", format: "" }];
+    if (kind === "logbook") settings.logbookFormats = next;
+    else settings.formats = next;
+  }
+
+  function removeFormat(kind, index) {
+    const list = formatList(kind) || [];
+    const removed = list[index];
     const removedName = removed?.name || "";
-    settings.formats = (settings.formats || []).filter((_, i) => i !== index);
+    const next = list.filter((_, i) => i !== index);
+    if (kind === "logbook") {
+      settings.logbookFormats = next;
+      return;
+    }
+    settings.formats = next;
     // A removed format can no longer be selected for an organization.
     if (removedName) {
       for (const key of ["format1", "format2", "format3", "format4", "format5", "format6"]) {
@@ -214,8 +246,14 @@
   // In the Format field, Tab accepts the highlighted suggestion when the
   // field dropdown is open; otherwise it behaves normally (moves focus).
   // Arrow keys move the highlighted suggestion.
-  async function handleFormatKeydown(event, index) {
-    if (!fieldSuggest || fieldSuggest.index !== index) return;
+  async function handleFormatKeydown(event, kind, index) {
+    if (
+      !fieldSuggest ||
+      fieldSuggest.kind !== kind ||
+      fieldSuggest.index !== index
+    ) {
+      return;
+    }
     const count = fieldSuggest.fields.length;
     if (event.key === "ArrowDown" || event.key === "ArrowRight") {
       event.preventDefault();
@@ -243,25 +281,23 @@
     }
   }
 
-  function handleFormatInput(event, index) {
+  function handleFormatInput(event, kind, index) {
     const el = event.currentTarget;
     const raw = el.value;
     activeFormatIndex = index;
+    const list = formatList(kind);
     if (!raw.includes("\t")) {
-      settings.formats[index].format = raw;
-      updateFieldSuggest(index, raw, el.selectionStart ?? raw.length);
+      list[index].format = raw;
+      updateFieldSuggest(kind, index, raw, el.selectionStart ?? raw.length);
       return;
     }
-    // A pasted tab is shown as \c (column separator) too.
+    // A pasted tab is shown as | (column separator) too.
     const start = el.selectionStart ?? raw.length;
-    const tabsBefore = (raw.slice(0, start).match(/\t/g) || []).length;
-    const next = raw.replace(/\t/g, "\\c");
-    settings.formats[index].format = next;
-    const pos = start + tabsBefore;
-    tick().then(() => {
-      el.selectionStart = el.selectionEnd = pos;
-      updateFieldSuggest(index, next, pos);
-    });
+    const next = raw.replace(/\t/g, "|");
+    list[index].format = next;
+    el.value = next;
+    el.selectionStart = el.selectionEnd = start;
+    updateFieldSuggest(kind, index, next, start);
   }
 
   // The add-entry dialog opened by the "+" buttons beside the comboboxes.
@@ -409,13 +445,67 @@
     return fields;
   });
 
+  let availableLogbookFields = $derived.by(() => {
+    const fields = [
+      "Date",
+      "Time",
+      "Frequency",
+      "CallSign",
+      "City",
+      "State",
+      "Country",
+      "Power",
+      "Latitude",
+      "Longitude",
+      "Distance",
+      "Bearing",
+      "Sunrise",
+      "Sunset",
+      "QSLInfo",
+      "QSLSent",
+      "DateSent",
+      "PaperQSL",
+      "ElectronicQSL",
+      "DateRcvd",
+      "QSLAttach",
+      "AudioAttach",
+      "Location",
+      "Receiver",
+      "Antenna",
+      "Notes",
+    ];
+    const add = (value) => {
+      const name = String(value ?? "").trim();
+      if (name && !fields.includes(name)) fields.push(name);
+    };
+    for (const [key, fallback] of [
+      ["extra1", "Extra 1"],
+      ["extra2", "Extra 2"],
+      ["extra3", "Extra 3"],
+      ["extra4", "Extra 4"],
+    ]) {
+      add(String(settings[key] || "").trim() || fallback);
+    }
+    for (const [key, fallback] of [
+      ["report1", "Report 1"],
+      ["report2", "Report 2"],
+      ["report3", "Report 3"],
+      ["report4", "Report 4"],
+      ["report5", "Report 5"],
+      ["report6", "Report 6"],
+    ]) {
+      add(String(settings[key] || "").trim() || fallback);
+    }
+    return fields;
+  });
+
   function formatToken(field) {
     return `{${field}}`;
   }
 
   // updateFieldSuggest shows the available fields when the text before the
   // cursor has an unmatched "{", filtered by what has been typed after it.
-  function updateFieldSuggest(index, value, cursor) {
+  function updateFieldSuggest(kind, index, value, cursor) {
     const before = value.slice(0, cursor);
     const open = before.lastIndexOf("{");
     if (open === -1 || before.slice(open + 1).includes("}")) {
@@ -424,7 +514,9 @@
     }
     const prefix = before.slice(open + 1).trim().toLowerCase();
     const compactPrefix = prefix.replace(/\s+/g, "");
-    const fields = availableReportFields.filter((field) => {
+    const sourceFields =
+      kind === "logbook" ? availableLogbookFields : availableReportFields;
+    const fields = sourceFields.filter((field) => {
       const lower = field.toLowerCase();
       return (
         lower.startsWith(prefix) ||
@@ -435,19 +527,19 @@
       fieldSuggest = null;
       return;
     }
-    fieldSuggest = { index, start: open, end: cursor, fields, active: 0 };
+    fieldSuggest = { kind, index, start: open, end: cursor, fields, active: 0 };
   }
 
   async function chooseSuggestedField(field) {
     if (!fieldSuggest) return;
-    const { index, start, end } = fieldSuggest;
-    const value = settings.formats[index].format ?? "";
+    const { kind, index, start, end } = fieldSuggest;
+    const list = formatList(kind);
+    const value = list[index].format ?? "";
     const token = formatToken(field);
-    settings.formats[index].format =
-      value.slice(0, start) + token + value.slice(end);
+    list[index].format = value.slice(0, start) + token + value.slice(end);
     fieldSuggest = null;
     await tick();
-    const el = document.getElementById(`format-text-${index}`);
+    const el = document.getElementById(formatFieldId(kind, index));
     if (el) {
       el.focus();
       const pos = start + token.length;
@@ -659,7 +751,13 @@
       settings.formats = Array.isArray(settings.formats)
         ? settings.formats.map((fmt) => ({
             name: fmt?.name || "",
-            format: String(fmt?.format || "").replace(/\t/g, "\\c"),
+            format: normalizeFormatText(fmt?.format),
+          }))
+        : [];
+      settings.logbookFormats = Array.isArray(settings.logbookFormats)
+        ? settings.logbookFormats.map((fmt) => ({
+            name: fmt?.name || "",
+            format: normalizeFormatText(fmt?.format),
           }))
         : [];
       settings.format1 = settings.format1 || "";
@@ -680,6 +778,7 @@
       settings.referenceListMode = normalizeReferenceListMode(
         settings.referenceListMode
       );
+      settings.logbookMode = normalizeLogbookMode(settings.logbookMode);
       settings.qslAttachLocation = settings.qslAttachLocation || "";
       settings.audioLoadLocation = settings.audioLoadLocation || "";
       settings.importCsvLocation = settings.importCsvLocation || "";
@@ -912,6 +1011,12 @@
         onclick={() => changeTab("reporting")}
       >
         Reporting
+      </button>
+      <button
+        class="tab-button {activeTab === 'logbook' ? 'active' : ''}"
+        onclick={() => changeTab("logbook")}
+      >
+        Logbook
       </button>
     </div>
 
@@ -1273,6 +1378,22 @@
                       name="reference-list-mode"
                       value={option.value}
                       bind:group={settings.referenceListMode}
+                    />
+                    <span>{option.label}</span>
+                  </label>
+                {/each}
+              </div>
+            </div>
+            <div class="input-group">
+              <span class="input-label">Logbook:</span>
+              <div class="radio-row">
+                {#each LOGBOOK_MODE_OPTIONS as option (option.value)}
+                  <label>
+                    <input
+                      type="radio"
+                      name="logbook-mode"
+                      value={option.value}
+                      bind:group={settings.logbookMode}
                     />
                     <span>{option.label}</span>
                   </label>
@@ -1735,7 +1856,7 @@
                   <button
                     type="button"
                     class="format-remove-button"
-                    onclick={() => removeFormat(index)}
+                    onclick={() => removeFormat("report", index)}
                   >
                     Remove
                   </button>
@@ -1750,14 +1871,14 @@
                     rows="2"
                     value={fmt.format}
                     onfocus={() => (activeFormatIndex = index)}
-                    oninput={(event) => handleFormatInput(event, index)}
-                    onkeydown={(event) => handleFormatKeydown(event, index)}
+                    oninput={(event) => handleFormatInput(event, "report", index)}
+                    onkeydown={(event) => handleFormatKeydown(event, "report", index)}
                     onblur={() => (fieldSuggest = null)}
                     maxlength="200"
                     spellcheck="false"
-                    placeholder="&#123;call_sign&#125;&#92;c&#123;frequency&#125; kHz &#123;credit&#125;"
+                    placeholder="&#123;call_sign&#125;|&#123;frequency&#125; kHz &#123;credit&#125;"
                   ></textarea>
-                  {#if fieldSuggest && fieldSuggest.index === index}
+                  {#if fieldSuggest && fieldSuggest.kind === "report" && fieldSuggest.index === index}
                     <div
                       class="field-suggestions"
                       role="listbox"
@@ -1787,10 +1908,112 @@
               </div>
             {/each}
             <div class="format-actions">
-              <button type="button" class="format-add-button" onclick={addFormat}>
+              <button type="button" class="format-add-button" onclick={() => addFormat("report")}>
                 Add Format
               </button>
             </div>
+          </fieldset>
+        </div>
+      {/if}
+
+      {#if activeTab === "logbook"}
+        <div class="tab-content">
+          <fieldset class="settings-group">
+            <legend>Formats</legend>
+            {#if settings.logbookFormats.length === 0}
+              <p class="formats-empty">No formats defined yet.</p>
+            {/if}
+            {#each settings.logbookFormats as fmt, index (index)}
+              <div class="format-entry">
+                <div class="format-row">
+                  <div class="input-group format-name-group">
+                    <label
+                      for={`logbook-format-name-${index}`}
+                      class="input-label"
+                    >
+                      Name:
+                    </label>
+                    <input
+                      id={`logbook-format-name-${index}`}
+                      type="text"
+                      class="input-field"
+                      bind:value={fmt.name}
+                      maxlength="15"
+                      spellcheck="false"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    class="format-remove-button"
+                    onclick={() => removeFormat("logbook", index)}
+                  >
+                    Remove
+                  </button>
+                </div>
+                <div class="format-text-group">
+                  <label
+                    for={`logbook-format-text-${index}`}
+                    class="input-label"
+                  >
+                    Format:
+                  </label>
+                  <textarea
+                    id={`logbook-format-text-${index}`}
+                    class="input-field format-textarea"
+                    rows="2"
+                    value={fmt.format}
+                    onfocus={() => (activeFormatIndex = index)}
+                    oninput={(event) =>
+                      handleFormatInput(event, "logbook", index)}
+                    onkeydown={(event) =>
+                      handleFormatKeydown(event, "logbook", index)}
+                    onblur={() => (fieldSuggest = null)}
+                    maxlength="200"
+                    spellcheck="false"
+                    placeholder="&#123;Date&#125;|&#123;CallSign&#125;|&#123;Frequency&#125;"
+                  ></textarea>
+                  {#if fieldSuggest && fieldSuggest.kind === "logbook" && fieldSuggest.index === index}
+                    <div
+                      class="field-suggestions"
+                      role="listbox"
+                      aria-label="Available fields"
+                    >
+                      {#each fieldSuggest.fields as field, fieldIndex (field)}
+                        <button
+                          type="button"
+                          class="field-choice"
+                          class:active={fieldSuggest.active === fieldIndex}
+                          role="option"
+                          aria-selected={fieldSuggest.active === fieldIndex}
+                          onmouseenter={() =>
+                            (fieldSuggest = {
+                              ...fieldSuggest,
+                              active: fieldIndex,
+                            })}
+                          onmousedown={(event) => event.preventDefault()}
+                          onclick={() => chooseSuggestedField(field)}
+                        >
+                          {formatToken(field)}
+                        </button>
+                      {/each}
+                    </div>
+                  {/if}
+                </div>
+              </div>
+            {/each}
+            <div class="format-actions">
+              <button
+                type="button"
+                class="format-add-button"
+                onclick={() => addFormat("logbook")}
+              >
+                Add Format
+              </button>
+            </div>
+            <p class="hint formats-hint">
+              Use | to start a new column. Any database field except ID can be
+              used as a &#123;field&#125; placeholder.
+            </p>
           </fieldset>
         </div>
       {/if}
@@ -2404,6 +2627,10 @@
     margin: 0;
     font-size: 0.8rem;
     color: var(--fg-dim);
+  }
+
+  .formats-hint {
+    margin: 2px 0 0 0;
   }
 
 

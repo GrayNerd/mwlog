@@ -899,13 +899,18 @@
     padding-right: 8px !important;
   }
 
-  /* Compact actions for the 22px table rows; the shared button look supplies
-     the background, border, radius, weight and hover paint. */
+  /* Action buttons styling */
   :global(.edit-btn),
   :global(.delete-btn) {
-    padding: 4px 8px !important;
+    padding: 4px 7px !important;
     margin: 0 2px !important;
     font-size: 11px !important;
+    border-radius: 3px !important;
+    border: 1px solid var(--border-strong);
+    cursor: pointer;
+    font-family: revert;
+    font-weight: 600;
+    transition: all 0.2s;
     line-height: 1 !important;
     height: 22px !important;
   }

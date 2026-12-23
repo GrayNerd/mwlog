@@ -12,8 +12,10 @@ ISED databases, and keeps your log in a local SQLite database.
 - [6. Settings](#6-settings)
 - [7. Importing reference data and loggings](#7-importing-reference-data-and-loggings)
 - [8. Map window](#8-map-window)
-- [9. Keyboard shortcuts](#9-keyboard-shortcuts)
-- [10. Data storage](#10-data-storage)
+- [9. Reports window](#9-reports-window)
+- [10. Logbook window](#10-logbook-window)
+- [11. Keyboard shortcuts](#11-keyboard-shortcuts)
+- [12. Data storage](#12-data-storage)
 
 ---
 
@@ -102,7 +104,7 @@ and bearing.
 
 ## 6. Settings
 
-Open **Settings** from the app menu (or press `Ctrl+S`). There are three tabs.
+Open **Settings** from the app menu (or press `Ctrl+S`). The tabs are General, Radio, Custom, Reporting, and Logbook.
 
 ### General
 
@@ -112,13 +114,13 @@ Open **Settings** from the app menu (or press `Ctrl+S`). There are three tabs.
   **Receiver** and **Antenna** comboboxes. Use **+** to add entries.
 - **Miscellaneous** – frequency plans (10 kHz / 9 kHz), distance units,
   date format, and time zone.
-- **Appearance** – Light, Blue or Dark theme; **Logging List** and **Reference
-  List** modes (**Dynamic** fits the columns to the table width and locks them;
-  **Persistent** allows column reordering and resizing and remembers the layout
-  across restarts; switching back to Dynamic keeps the reordered fields but
-  resets widths to fit the table); **Save Window Size/Position on Exit** and
-  **Save Now** for saving the size and position of all open windows (restored
-  when windows open again).
+- **Appearance** – Light, Blue or Dark theme; **Logging List**, **Reference
+  List** and **Logbook** modes (**Dynamic** fits the columns to the table width
+  and locks them; **Persistent** allows column reordering and resizing and
+  remembers the layout across restarts; switching back to Dynamic keeps the
+  reordered fields but resets widths to fit the table); **Save Window
+  Size/Position on Exit** and **Save Now** for saving the size and position of
+  all open windows (restored when windows open again).
 
 ### Radio
 
@@ -160,9 +162,19 @@ app's own `rigctld` daemon.
   used as a placeholder for that extra field. Typing `{` shows matching
   available fields; clicking one or pressing Tab on the highlighted field
   inserts it with the closing `}`. Extra 1–4 appear under their custom labels
-  and report checkboxes are excluded from the suggestions. Use `\c` to start a
+  and report checkboxes are excluded from the suggestions. Use `|` to start a
   new report column (the last column wraps); Tab otherwise moves focus
   normally.
+
+### Logbook
+
+The **Logbook** tab contains a **Formats** box copied from the Reporting tab.
+These formats are available in the Logbook window's **Logbook Format**
+combobox when printing. Each format has a **Name** and **Format** string using
+`{field}` placeholders for any logging database field except ID, including
+QSL fields, QSL Attachment, Audio Attachment, Location, Receiver, Antenna,
+Extra 1–4, and Report 1–6, plus date patterns such as `{DD/MM/YYYY}`. Typing
+`{` shows matching fields. Use `|` to start a new printed column.
 
 ## 7. Importing reference data and loggings
 
@@ -232,7 +244,7 @@ organization's format, with each placeholder replaced by the logging's value.
 Stored UTC dates and times are shown in the selected time zone, matching the
 logging form's Date and Time fields, and the date filter compares the
 converted local date. The first field sits in its own column and the rest in a
-second; `\c` in the format starts additional columns and the last column wraps,
+second; `|` in the format starts additional columns and the last column wraps,
 with a blank line between loggings. **Copy** copies the report box's contents
 to the clipboard. **Save As** opens a file dialog and saves the same text to a
 text file, starting in the Settings **Reports** location (or your home
@@ -240,18 +252,42 @@ directory when blank). **Print** opens the print dialog and saves today as the
 organization's last report date; the report stays visible in the box. **OK**
 (or the window's close button) closes the window without saving anything.
 
-## 10. Keyboard shortcuts
+## 10. Logbook window
+
+Open it with `Ctrl+L` or choose **Logbook** from the menu. The window shows
+every logging in a Tabulator table. **Start Date** and **End Date** use the same
+date fields and calendar popup as the logging form and default to the earliest
+and latest logging dates; the table updates as you type with a short debounce.
+Each column header has its own filter field and can sort the table. The
+**Columns** combobox opens a checkbox list of every logging database field,
+including QSL fields, attachment indicators, location/receiver/antenna, and
+the extra/report fields whose labels are defined in Settings. Checked fields
+are shown and unchecked fields are hidden; only the original core fields start
+visible, while all newer fields start hidden. The list stays open while
+toggling boxes and closes on **Esc** or when tabbing to another field. Logbook
+table columns follow the **Logbook** Dynamic/Persistent setting in Settings →
+Appearance. Columns are resizable in either mode; in Persistent mode column
+order, widths and hidden columns are remembered across restarts.
+
+Beside the Filter box is a **Print** box. Choose a **Logbook Format** defined on
+the Settings → Logbook tab and press **Print**. The currently filtered rows
+are printed in the Tabulator's current sort order; the format's field order
+does not change the row order. Use `|` in the format to start a new printed
+column.
+
+## 11. Keyboard shortcuts
 
 | Shortcut | Action |
 | --- | --- |
 | `Ctrl+M` | Open the map window |
+| `Ctrl+L` | Open the Logbook window |
 | `Ctrl+R` | Open the Reports window |
 | `Ctrl+S` | Open Settings |
 | `Ctrl+I` | Open the Import dialog |
 | `Ctrl+E` | Open the Export dialog |
 | `Ctrl+Q` | Exit |
 
-## 11. Data storage
+## 12. Data storage
 
 Everything is stored per user:
 
@@ -267,6 +303,7 @@ Everything is stored per user:
 | `WindowGeometry.json` | Saved window sizes and positions |
 | `LoggingListLayout.json` | Saved logging-list column order and widths |
 | `ReferenceListLayout.json` | Saved reference-list column order and widths |
+| `LogbookLayout.json` | Saved Logbook column order, widths and visibility |
 
 On Linux these live in `~/.local/share/mwlog/` (production) or
 `~/.local/share/mwlog-dev/` (development builds). Back up

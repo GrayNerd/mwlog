@@ -50,6 +50,23 @@ import * as $models from "./models.js";
  */
 
 /**
+ * LogbookColumn is one column in the persisted logbook layout.
+ * @typedef {$models.LogbookColumn} LogbookColumn
+ */
+
+/**
+ * LogbookFormatsPayload is the payload of the logbookFormatsChanged event.
+ * @typedef {$models.LogbookFormatsPayload} LogbookFormatsPayload
+ */
+
+/**
+ * LogbookLayout is the saved order, widths and visibility of the logbook
+ * columns. Columns are ordered left to right; Width is in pixels and 0 means
+ * no width was saved for that field.
+ * @typedef {$models.LogbookLayout} LogbookLayout
+ */
+
+/**
  * @typedef {$models.Logging} Logging
  */
 
@@ -101,17 +118,17 @@ import * as $models from "./models.js";
  */
 
 /**
- * ReportFormat is one named report template defined on the Reporting tab's
- * Formats box. Format is a line template with {field} placeholders naming
- * loggings columns (or {credit}) that are replaced for each logging.
+ * ReportFormat is one named report or Logbook template defined in Settings.
+ * Format is a line template with {field} placeholders naming loggings
+ * columns; a | starts a new column.
  * @typedef {$models.ReportFormat} ReportFormat
  */
 
 /**
  * ReportRow is one logging in a generated report. Columns holds one cell per
- * report column: formats with \t separators produce one column per segment,
- * while a format without tabs gives the first field in column one and the
- * rest of the line in column two.
+ * report column: formats with | separators produce one column per segment,
+ * while a format without separators gives the first field in column one and
+ * the rest of the line in column two.
  * @typedef {$models.ReportRow} ReportRow
  */
 

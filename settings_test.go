@@ -175,3 +175,24 @@ func TestReferenceListModeDefaultAndNormalization(t *testing.T) {
 		}
 	}
 }
+
+// TestLogbookModeDefaultAndNormalization checks that Dynamic is the default
+// logbook mode and invalid values fall back to it.
+func TestLogbookModeDefaultAndNormalization(t *testing.T) {
+	if got := defaultSettings().LogbookMode; got != LogbookDynamic {
+		t.Errorf("default LogbookMode = %q, want %q", got, LogbookDynamic)
+	}
+	for _, tc := range []struct {
+		in   string
+		want string
+	}{
+		{"", LogbookDynamic},
+		{"bogus", LogbookDynamic},
+		{LogbookPersistent, LogbookPersistent},
+		{LogbookDynamic, LogbookDynamic},
+	} {
+		if got := (Settings{LogbookMode: tc.in}).normalized().LogbookMode; got != tc.want {
+			t.Errorf("normalized LogbookMode(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}

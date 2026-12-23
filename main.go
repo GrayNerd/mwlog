@@ -30,6 +30,8 @@ func init() {
 	application.RegisterEvent[string]("dateFormatChanged")
 	application.RegisterEvent[string]("loggingListModeChanged")
 	application.RegisterEvent[string]("referenceListModeChanged")
+	application.RegisterEvent[string]("logbookModeChanged")
+	application.RegisterEvent[LogbookFormatsPayload]("logbookFormatsChanged")
 	application.RegisterEvent[FrequencySteps]("frequencyStepsChanged")
 	application.RegisterEvent[CustomFields]("customFieldsChanged")
 	application.RegisterEvent[ShackChoices]("shackChoicesChanged")

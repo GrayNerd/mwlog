@@ -46,6 +46,11 @@ A step-by-step guide with screen captures is in
   is selected.
 - **Map view** — colour logged countries red and US states/Canadian provinces
   green, with markers and hover labels for logged stations.
+- **Logbook** — open a separate Logbook window (`Ctrl+L`) showing every logging
+  in a filterable, sortable table. Filter by start/end date or by any column,
+  choose which columns are visible, use Dynamic or Persistent column layout,
+  and print the currently filtered rows with a Logbook format defined in
+  Settings → Logbook.
 - **Location information** — automatic distance, bearing, sunrise and sunset
   for logged stations. Editing the latitude or longitude recalculates all four.
 - **Saved shack details** — manage locations (with coordinates), receivers, and
@@ -109,6 +114,7 @@ wails3 build DEV=true GOOS=windows  # Development cross-compile
    - **Custom** — show or hide the QSL block and labels for the four extra
      logging-form fields.
    - **Reporting** — organizations, credits, and report formats.
+   - **Logbook** — report-style formats for printing the Logbook window.
 3. **Connect the radio** (optional) — make sure `rigctld` is running and the
    settings match your radio.
 4. **Log a contact** — fill in the logging form:
@@ -137,6 +143,9 @@ wails3 build DEV=true GOOS=windows  # Development cross-compile
    and station markers. Hover a marker to see its callsign, frequency, and city.
 8. **Print a report** — choose **Reports** (`Ctrl+R`), pick an organization
    and the starting date, then **Print**.
+9. **Open the logbook** — choose **Logbook** (`Ctrl+L`) for a separate window
+   listing all loggings with date-range and per-column filtering, sorting, and
+   a column chooser.
 
 ## Settings
 
@@ -180,6 +189,9 @@ wails3 build DEV=true GOOS=windows  # Development cross-compile
   - **Reference List** — the same **Dynamic** (default) / **Persistent**
     choices for the station reference table, with its own saved order and
     column widths.
+  - **Logbook** — **Dynamic** (default) / **Persistent** choices for the
+    Logbook window table. Logbook columns are resizable in both modes;
+    Persistent also remembers column order, widths and hidden columns.
   - **Save Window Size/Position on Exit** — when ticked, the size and position
     of every open window are saved when the application exits. **Save Now**
     saves the currently open windows immediately. Closed windows keep their
@@ -230,12 +242,21 @@ when **Save Settings** is pressed.
   the date field; tokens are `YYYY`, `YY`, `MMMM`, `MMM`, `MM`, `M`, `DD`,
   `DDD`, `D`. A custom label defined for `Extra 1`–`Extra 4` on the Custom
   tab can be used as a placeholder for that extra field (for example `{blah}`
-  when Extra 1 is labelled `blah`). Use `\c` to start a new report column
-  (for example `{CallSign}\c{Frequency}`). Typing `{` in a Format field shows
+  when Extra 1 is labelled `blah`). Use `|` to start a new report column
+  (for example `{CallSign}|{Frequency}`). Typing `{` in a Format field shows
   a list of matching available fields; clicking one or pressing Tab on the
   highlighted field inserts the field and closing `}`; Extra 1–4 appear under
   their custom labels and the report checkboxes are not listed in the
   suggestions. Unknown placeholders are rejected when a report is generated.
+
+### Logbook tab
+
+The **Logbook** tab has the same **Formats** box as the Reporting tab, used for
+printing the Logbook window. Formats use `{field}` placeholders for any logging
+database field except `id` (including QSL fields, attachment indicators,
+location/receiver/antenna, Extra 1–4, and Report 1–6), plus date format
+patterns such as `{DD/MM/YYYY}`. Use `|` to start a new column. The available
+fields list in the editor lists every database field except ID.
 
 ### Radio
 
@@ -340,6 +361,31 @@ file:
   are doubled. The columns match the import mapping, so an export can be
   re-imported.
 
+## Logbook
+
+Choose **Logbook** (`Ctrl+L`) from the app menu to open the Logbook window. It
+shows every logging in a table whose columns can be sorted and filtered
+individually from their header fields. Above the table, **Start Date** and
+**End Date** use the logging form's date controls and default to the earliest
+and latest logging dates. Both date inputs debounce while typing.
+
+The **Columns** combobox opens a checkbox list of every logging database field,
+including QSL fields, attachments, shack fields, and the extra/report fields
+whose labels are defined in Settings; checked fields are visible and unchecked
+fields are hidden. Only the existing core fields start visible; all newer
+fields start hidden. The list stays open while boxes are toggled and closes on
+**Esc** or when tabbing to another field. The table uses the same
+Dynamic/Persistent layout behavior as the other lists; Logbook columns can be
+resized in either mode, and Persistent saves order, widths and hidden columns
+in `LogbookLayout.json`.
+
+Beside the Filter box is a **Print** box with a **Logbook Format** combobox
+listing the formats defined on Settings → Logbook and a **Print** button. The
+Print button opens the system print dialog and prints the currently filtered
+rows in the same order as the Tabulator table (the format's field order does
+not affect row sorting). Each `{field}` is replaced using the Logbook format,
+and `|` starts a new printed column.
+
 ## Reports
 
 Choose **Reports** (`Ctrl+R`) from the app menu to open the Reports window:
@@ -357,7 +403,7 @@ Choose **Reports** (`Ctrl+R`) from the app menu to open the Reports window:
   organization's format. Dates and times in the report follow the logging
   form's rules: `date_heard`/`time_heard` and date-format placeholders are
   converted from stored UTC to the selected time zone. That first field becomes
-  its own column and the rest forms a second. If the format contains `\c`
+  its own column and the rest forms a second. If the format contains `|`
   separators, each column-marker segment becomes its own column and the last
   column wraps. Each line is the format with every placeholder replaced by the
   logging's value (and `{credit}` by the organization's credit); a blank line
@@ -376,6 +422,7 @@ Choose **Reports** (`Ctrl+R`) from the app menu to open the Reports window:
 | Shortcut | Action              |
 | -------- | ------------------- |
 | `Ctrl+M` | Open the map window |
+| `Ctrl+L` | Open the Logbook window |
 | `Ctrl+R` | Open the Reports window |
 | `Ctrl+S` | Open Settings       |
 | `Ctrl+I` | Open the Import dialog |
@@ -406,6 +453,7 @@ versions are migrated into the active directory.
 | `WindowGeometry.json`   | Saved size and position for each window name  |
 | `LoggingListLayout.json` | Saved logging-list column order and widths   |
 | `ReferenceListLayout.json` | Saved reference-list column order and widths |
+| `LogbookLayout.json`    | Saved Logbook column order, widths and visibility |
 
 Example `settings.json`:
 
@@ -429,6 +477,7 @@ Example `settings.json`:
   "dateFormat": "YYYY-MM-DD",
   "loggingListMode": "dynamic",
   "referenceListMode": "dynamic",
+  "logbookMode": "dynamic",
   "frequency10kHz": true,
   "frequency9kHz": false,
   "location": {
@@ -460,6 +509,7 @@ Example `settings.json`:
   "credit5": "",
   "credit6": "",
   "formats": [],
+  "logbookFormats": [],
   "format1": "",
   "format2": "",
   "format3": "",
@@ -488,13 +538,15 @@ Settings (`UTC`, `Newfoundland`, `Atlantic`, `Eastern`, `Central`, `Mountain`,
 `Pacific`, `Alaska`, `Hawaii-Aleutian`, `Saskatchewan`, `Alberta`,
 `BritishColumbia`, `Yukon`, `Arizona`); conversions to and from stored UTC
 follow the zone's daylight saving rules (the last five are fixed no-DST zones). `dateFormat` is `YYYY-MM-DD`, `MM-DD-YYYY`, or
-`DD-MM-YYYY`; stored dates remain ISO. `loggingListMode` and
-`referenceListMode` are `dynamic` (default; columns fit the table width and are
-locked) or `persistent` (columns can be reordered and resized); their order and
-widths are saved in `LoggingListLayout.json` and `ReferenceListLayout.json`.
-`frequency10kHz` and `frequency9kHz`
-select the channel plans shown in the main frequency list; the default is the
-10 kHz plan, and at least one is always enabled. `extra1`–`extra4` hold the
+`DD-MM-YYYY`; stored dates remain ISO. `loggingListMode`, `referenceListMode`
+and `logbookMode` are `dynamic` (default; columns fit the table width and are
+locked) or `persistent` (columns can be reordered and resized). Their order and
+widths are saved in `LoggingListLayout.json`, `ReferenceListLayout.json` and
+`LogbookLayout.json`; the Logbook layout also records hidden columns.
+`formats` and `logbookFormats` are the named report and Logbook templates from
+the Reporting and Logbook tabs' Formats boxes. `frequency10kHz` and
+`frequency9kHz` select the channel plans shown in the main frequency list; the
+default is the 10 kHz plan, and at least one is always enabled. `extra1`–`extra4` hold the
 custom labels for the logging form's extra fields (empty hides the field);
 `report1`–`report6` hold the labels for the logging form's report checkboxes
 (empty hides that checkbox), listed in the Organization column. `credit1`–`credit6` are the Credit column values. `formats` is the list of named report
@@ -550,6 +602,7 @@ mwlog/
 ├── importLoggings.go     # Logging CSV selection/mapping/import and sun times
 ├── exportLoggings.go     # Logging CSV export (date range, separator, save dialog)
 ├── reports.go            # Report generation (formats, credits), last-run dates, printing
+├── logbooklayout.go      # Saved Logbook column order/widths/visibility (LogbookLayout.json)
 ├── attachments.go        # QSL and audio attachment storage/view/play helpers
 ├── filedialog.go         # Native/zenity file picker helper
 ├── process_alive_*.go    # Platform-specific process checks
@@ -566,6 +619,7 @@ mwlog/
 │   │   └── components/
 │   │       ├── LoggingForm.svelte
 │   │       ├── LoggingList.svelte
+│   │       ├── Logbook.svelte
 │   │       ├── LoggingImportMapping.svelte
 │   │       ├── ExportDialog.svelte
 │   │       ├── ReportsDialog.svelte

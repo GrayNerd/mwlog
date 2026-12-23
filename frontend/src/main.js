@@ -9,6 +9,7 @@ import FCCImportWindow from './components/FCCImportDialog.svelte'
 import LoggingImportWindow from './components/LoggingImportMapping.svelte'
 import ExportWindow from './components/ExportDialog.svelte'
 import ReportsWindow from './components/ReportsDialog.svelte'
+import LogbookWindow from './components/Logbook.svelte'
 import MapWindow from './Map.svelte'
 import { loadTheme } from './theme.js'
 import { loadPrefs } from './units.js'
@@ -16,6 +17,7 @@ import { loadTimeZone } from './timezone.js'
 import { loadDateFormat } from './dateformat.js'
 import { loadLoggingListMode } from './logginglist.js'
 import { loadReferenceListMode } from './referencelist.js'
+import { loadLogbookMode } from './logbook.js'
 
 // The Go backend opens the settings, map and import dialogs in separate
 // windows using URL fragments (see app.go). All windows load this same app
@@ -26,6 +28,7 @@ const isFCCImportWindow = window.location.hash === '#fccimport'
 const isLoggingImportWindow = window.location.hash === '#loggingimport'
 const isExportWindow = window.location.hash === '#export'
 const isReportsWindow = window.location.hash === '#reports'
+const isLogbookWindow = window.location.hash === '#logbook'
 const isAudioPlayerWindow = window.location.hash === '#audioplayer'
 
 const target = document.getElementById('app')
@@ -43,11 +46,13 @@ const Root = isSettingsWindow
         ? ExportWindow
         : isReportsWindow
           ? ReportsWindow
-          : isMapWindow
-            ? MapWindow
-            : isAudioPlayerWindow
-              ? AudioPlayerWindow
-              : App
+          : isLogbookWindow
+            ? LogbookWindow
+            : isMapWindow
+              ? MapWindow
+              : isAudioPlayerWindow
+                ? AudioPlayerWindow
+                : App
 
 const app = mount(Root, { target })
 
@@ -58,5 +63,6 @@ loadTimeZone()
 loadDateFormat()
 loadLoggingListMode()
 loadReferenceListMode()
+loadLogbookMode()
 
 export default app

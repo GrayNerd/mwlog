@@ -22,6 +22,8 @@ declare module "@wailsio/runtime" {
             "frequencyStepsChanged": main$0.FrequencySteps;
             "frequencyUpdate": number;
             "locationChanged": main$0.LocationConfig;
+            "logbookFormatsChanged": main$0.LogbookFormatsPayload;
+            "logbookModeChanged": string;
             "loggingListModeChanged": string;
             "modeUpdate": string;
             "qslAttachmentChanged": main$0.QSLAttachmentChange;

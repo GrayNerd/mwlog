@@ -72,6 +72,14 @@ const (
 	ReferenceListPersistent = "persistent"
 )
 
+// Logbook layout modes accepted by Settings.LogbookMode. They behave like the
+// other list modes: Dynamic fits the columns to the table width and locks them;
+// Persistent lets the user reorder and resize columns and remembers the layout.
+const (
+	LogbookDynamic    = "dynamic"
+	LogbookPersistent = "persistent"
+)
+
 // Time zones accepted by Settings.TimeZone. Logging times are always stored in
 // UTC and converted to the selected zone for entry and display; each key maps
 // to an IANA zone so daylight saving time is applied.
@@ -139,12 +147,17 @@ type FrequencySteps struct {
 	Frequency9kHz  bool `json:"frequency9kHz"`
 }
 
-// ReportFormat is one named report template defined on the Reporting tab's
-// Formats box. Format is a line template with {field} placeholders naming
-// loggings columns (or {credit}) that are replaced for each logging.
+// ReportFormat is one named report or Logbook template defined in Settings.
+// Format is a line template with {field} placeholders naming loggings
+// columns; a | starts a new column.
 type ReportFormat struct {
 	Name   string `json:"name"`
 	Format string `json:"format"`
+}
+
+// LogbookFormatsPayload is the payload of the logbookFormatsChanged event.
+type LogbookFormatsPayload struct {
+	Formats []ReportFormat `json:"formats"`
 }
 
 // Settings holds every persisted user preference. The Radio fields mirror the
@@ -212,6 +225,9 @@ type Settings struct {
 	// ReferenceListMode controls the reference list table the same way.
 	ReferenceListMode string `json:"referenceListMode"`
 
+	// LogbookMode controls the Logbook window table the same way.
+	LogbookMode string `json:"logbookMode"`
+
 	// Frequency10kHz and Frequency9kHz choose which MW channel spacings the
 	// main frequency list shows. The Americas 10 kHz plan is on by default;
 	// at least one spacing is always enabled.
@@ -258,12 +274,16 @@ type Settings struct {
 	// Formats box. Format1–Format6 select which of them each organization row
 	// uses when a report is generated.
 	Formats []ReportFormat `json:"formats"`
-	Format1 string         `json:"format1"`
-	Format2 string         `json:"format2"`
-	Format3 string         `json:"format3"`
-	Format4 string         `json:"format4"`
-	Format5 string         `json:"format5"`
-	Format6 string         `json:"format6"`
+
+	// LogbookFormats are the named templates defined in the Logbook tab's
+	// Formats box, selected in the Logbook window when printing.
+	LogbookFormats []ReportFormat `json:"logbookFormats"`
+	Format1        string         `json:"format1"`
+	Format2        string         `json:"format2"`
+	Format3        string         `json:"format3"`
+	Format4        string         `json:"format4"`
+	Format5        string         `json:"format5"`
+	Format6        string         `json:"format6"`
 
 	// TimeZone1–TimeZone6 select the time zone used for each organization's
 	// report item dates and times. Empty or invalid values fall back to the
@@ -341,6 +361,18 @@ func equalStrings(a, b []string) bool {
 	return true
 }
 
+func equalReportFormats(a, b []ReportFormat) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
 // equalLocationEntries reports whether two saved location lists are equal.
 func equalLocationEntries(a, b []LocationEntry) bool {
 	if len(a) != len(b) {
@@ -396,6 +428,7 @@ func defaultSettings() Settings {
 		DateFormat:        DateFormatISO,
 		LoggingListMode:   LoggingListDynamic,
 		ReferenceListMode: ReferenceListDynamic,
+		LogbookMode:       LogbookDynamic,
 		Frequency10kHz:    true,
 		Frequency9kHz:     false,
 		Location: LocationConfig{
@@ -405,11 +438,12 @@ func defaultSettings() Settings {
 			Latitude:    "",
 			Longitude:   "",
 		},
-		Equipment: EquipmentConfig{Receiver: "DefaultReceiver", Antenna: ""},
-		Locations: []LocationEntry{},
-		Receivers: []string{},
-		Antennas:  []string{},
-		Formats:   []ReportFormat{},
+		Equipment:      EquipmentConfig{Receiver: "DefaultReceiver", Antenna: ""},
+		Locations:      []LocationEntry{},
+		Receivers:      []string{},
+		Antennas:       []string{},
+		Formats:        []ReportFormat{},
+		LogbookFormats: []ReportFormat{},
 	}
 }
 
@@ -484,6 +518,9 @@ func (s Settings) normalized() Settings {
 	if s.ReferenceListMode != ReferenceListDynamic && s.ReferenceListMode != ReferenceListPersistent {
 		s.ReferenceListMode = ReferenceListDynamic
 	}
+	if s.LogbookMode != LogbookDynamic && s.LogbookMode != LogbookPersistent {
+		s.LogbookMode = LogbookDynamic
+	}
 	if !s.Frequency10kHz && !s.Frequency9kHz {
 		s.Frequency10kHz = true
 	}
@@ -502,6 +539,15 @@ func (s Settings) normalized() Settings {
 	}
 	if s.Formats == nil {
 		s.Formats = []ReportFormat{}
+	}
+	for i := range s.Formats {
+		s.Formats[i].Format = normalizeFormatSeparators(s.Formats[i].Format)
+	}
+	if s.LogbookFormats == nil {
+		s.LogbookFormats = []ReportFormat{}
+	}
+	for i := range s.LogbookFormats {
+		s.LogbookFormats[i].Format = normalizeFormatSeparators(s.LogbookFormats[i].Format)
 	}
 	s.QSLAttachLocation = strings.TrimSpace(s.QSLAttachLocation)
 	s.AudioLoadLocation = strings.TrimSpace(s.AudioLoadLocation)
@@ -901,6 +947,11 @@ func (a *App) SaveSettings(s Settings) error {
 		// dynamic and persistent column layouts immediately.
 		emitEvent("referenceListModeChanged", s.ReferenceListMode)
 	}
+	if previous.LogbookMode != s.LogbookMode {
+		// Tell the open Logbook window to switch between the dynamic and
+		// persistent column layouts immediately.
+		emitEvent("logbookModeChanged", s.LogbookMode)
+	}
 	if previous.Frequency10kHz != s.Frequency10kHz ||
 		previous.Frequency9kHz != s.Frequency9kHz {
 		// Tell the open main window which MW channel spacings to list.
@@ -952,6 +1003,9 @@ func (a *App) SaveSettings(s Settings) error {
 			Report6:     s.Report6,
 			ShowQSLInfo: s.ShowQSLInfo,
 		})
+	}
+	if !equalReportFormats(previous.LogbookFormats, s.LogbookFormats) {
+		emitEvent("logbookFormatsChanged", LogbookFormatsPayload{Formats: s.LogbookFormats})
 	}
 
 	return nil

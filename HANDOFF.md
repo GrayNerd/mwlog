@@ -55,26 +55,29 @@ screen captures) and the source.
 | `windowgeometry.go`      | Per-window saved size/position (`WindowGeometry.json`), Save Now / on-exit |
 | `logginglistlayout.go`   | Saved logging-list column order/widths (`LoggingListLayout.json`)     |
 | `referencelistlayout.go` | Saved reference-list column order/widths (`ReferenceListLayout.json`) |
+| `logbooklayout.go`       | Saved Logbook column order/widths/visibility (`LogbookLayout.json`)   |
+| `logbookreport.go`       | Logbook format lookup, row formatting in table order, and printing   |
 | `attachments.go`         | QSL/audio attachment pickers, blob storage/view/delete, audio player window |
 | `filedialog.go`          | File picker helper (zenity on Linux, Wails dialog fallback)            |
 | `process_alive_*.go`     | Platform-specific process liveness checks                             |
-| `*_test.go`              | Go unit tests (`app_test.go`, `appdata_test.go`, `importFCC_test.go`, `importISED_test.go`, `logginglistlayout_test.go`, `referencelistlayout_test.go`) |
+| `*_test.go`              | Go unit tests (`app_test.go`, `appdata_test.go`, `importFCC_test.go`, `importISED_test.go`, `logginglistlayout_test.go`, `referencelistlayout_test.go`, `logbooklayout_test.go`) |
 | `build/docker/Dockerfile.cross` | Zig-based cross-compile image (`wails-cross`) for Windows CGO builds |
 
 ### Frontend (`frontend/src`)
 
 | File                              | Responsibility                                                   |
 | --------------------------------- | ---------------------------------------------------------------- |
-| `main.js`                         | Entry point; `mount()`s the root for `#settings`, `#map`, `#fccimport`, `#loggingimport`, `#export`, `#reports`, `#audioplayer` or the main window |
+| `main.js`                         | Entry point; `mount()`s the root for `#settings`, `#map`, `#fccimport`, `#loggingimport`, `#export`, `#reports`, `#logbook`, `#audioplayer` or the main window |
 | `App.svelte`                      | Main window: form wiring, log CRUD, sun times, power, events      |
 | `Map.svelte`                      | Map window (OpenLayers) with logged country/state shapes and station markers |
-| `components/*.svelte`             | Logging form/list, reference list, frequency list, settings, import and mapping dialogs |
+| `components/*.svelte`             | Logging form/list, reference list, Logbook, frequency list, settings, import and mapping dialogs |
 | `theme.js` / `theme.css`           | Themes, shared base button styling, apply helpers                  |
 | `units.js`                        | Distance unit store, distance/coordinate/bearing formatting       |
 | `timezone.js`                     | Time-zone list/store and UTC ↔ zone conversions                    |
 | `dateformat.js`                   | Date-format store, formatting, and typed-date parsing              |
 | `logginglist.js`                  | Logging-list mode store/options and Dynamic/Persistent helpers      |
 | `referencelist.js`                | Reference-list mode store/options and Dynamic/Persistent helpers    |
+| `logbook.js`                      | Logbook mode store/options and Dynamic/Persistent helpers           |
 | `city.js`                         | FCC-compatible city title-casing for manual entry                 |
 | `countries.js`                    | Country reference list and matching                           |
 | `frontend/bindings/`              | **Generated** Wails bindings — do not hand-edit                   |
@@ -109,6 +112,7 @@ executable are migrated into the active directory on first run.
   "dateFormat": "YYYY-MM-DD",
   "loggingListMode": "dynamic",
   "referenceListMode": "dynamic",
+  "logbookMode": "dynamic",
   "frequency10kHz": true,
   "frequency9kHz": false,
   "location": { "description": "", "latitude": "", "longitude": "" },
@@ -154,6 +158,16 @@ executable are migrated into the active directory on first run.
   reference list, saved in `ReferenceListLayout.json`. Save emits
   `referenceListModeChanged`; switching Persistent → Dynamic keeps the field
   order but recalculates widths for the current table width.
+- `logbookMode`: same `dynamic` (default) / `persistent` behavior for the
+  Logbook window table, saved with hidden-column state in `LogbookLayout.json`.
+  Save emits `logbookModeChanged`; switching Persistent → Dynamic keeps the
+  field order and hidden columns but recalculates widths for the current table.
+- `formats` / `logbookFormats`: arrays of `{ name, format }` templates for the
+  Reporting and Logbook tabs. Formats use `{field}` placeholders (Logbook
+  accepts every logging column except ID; Reports also accepts `{credit}`),
+  date patterns, and `|` column separators. Legacy `\c` and tabs are migrated
+  to `|`. `logbookFormatsChanged` carries `{ formats }` to the open Logbook
+  window.
 - `frequency10kHz` / `frequency9kHz`: channel plans shown in the main list
   (at least one always enabled).
 - `locations` is an array of `{ name, latitude, longitude }` for the Location
@@ -264,11 +278,11 @@ Notes:
 
 ## Events
 
-Registered in `main.go` (18 total): `frequencyUpdate`, `modeUpdate`,
+Registered in `main.go` (20 total): `frequencyUpdate`, `modeUpdate`,
 `connectionStatus`, `radioRestarted`, `themeChanged`, `distanceUnitChanged`,
 `timeZoneChanged`, `locationChanged`, `dateFormatChanged`,
-`loggingListModeChanged`, `referenceListModeChanged`, `frequencyStepsChanged`,
-`customFieldsChanged`
+`loggingListModeChanged`, `referenceListModeChanged`, `logbookModeChanged`,
+`logbookFormatsChanged`, `frequencyStepsChanged`, `customFieldsChanged`
 (`CustomFields`),
 `shackChoicesChanged` (`ShackChoices`), `audioAttachmentChanged`
 (`AudioAttachmentChange`), `qslAttachmentChanged` (`QSLAttachmentChange`),
@@ -368,6 +382,10 @@ objects fail to link with undefined `__ubsan_handle_*` symbols). Without
 ## Quick manual checklist
 
 - [ ] Change theme in Settings → all windows update (buttons share one style).
+- [ ] Open Logbook (`Ctrl+L`): start/end dates default to earliest/latest,
+      date and header filters update live, sorting works, the Columns list stays
+      open across checkbox clicks and closes on Esc/Tab, and Dynamic/Persistent
+      switching preserves order/hidden columns while resetting widths in Dynamic.
 - [ ] Switch Logging List and Reference List between Dynamic and Persistent;
       reorder/resize in Persistent, restart, then switch back to Dynamic.
 - [ ] Switch distance km/mi → form and tables update, whole numbers.

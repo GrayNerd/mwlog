@@ -85,6 +85,28 @@
  */
 
 /**
+ * LogbookColumn is one column in the persisted logbook layout.
+ * @typedef {Object} LogbookColumn
+ * @property {string} field
+ * @property {number} width
+ * @property {boolean} hidden
+ */
+
+/**
+ * LogbookFormatsPayload is the payload of the logbookFormatsChanged event.
+ * @typedef {Object} LogbookFormatsPayload
+ * @property {ReportFormat[] | null} formats
+ */
+
+/**
+ * LogbookLayout is the saved order, widths and visibility of the logbook
+ * columns. Columns are ordered left to right; Width is in pixels and 0 means
+ * no width was saved for that field.
+ * @typedef {Object} LogbookLayout
+ * @property {LogbookColumn[] | null} columns
+ */
+
+/**
  * @typedef {Object} Logging
  * @property {number} id
  * @property {string} callSign
@@ -227,9 +249,9 @@
  */
 
 /**
- * ReportFormat is one named report template defined on the Reporting tab's
- * Formats box. Format is a line template with {field} placeholders naming
- * loggings columns (or {credit}) that are replaced for each logging.
+ * ReportFormat is one named report or Logbook template defined in Settings.
+ * Format is a line template with {field} placeholders naming loggings
+ * columns; a | starts a new column.
  * @typedef {Object} ReportFormat
  * @property {string} name
  * @property {string} format
@@ -237,9 +259,9 @@
 
 /**
  * ReportRow is one logging in a generated report. Columns holds one cell per
- * report column: formats with \t separators produce one column per segment,
- * while a format without tabs gives the first field in column one and the
- * rest of the line in column two.
+ * report column: formats with | separators produce one column per segment,
+ * while a format without separators gives the first field in column one and
+ * the rest of the line in column two.
  * @typedef {Object} ReportRow
  * @property {string[] | null} columns
  */
@@ -288,6 +310,7 @@
  * @property {string} dateFormat - DateFormat controls how dates are shown and accepted in the logging form and list. Dates are stored in ISO form regardless of this value.
  * @property {string} loggingListMode - LoggingListMode controls the logging list table: "dynamic" fits the columns to the table width and locks them (the default); "persistent" lets the user reorder and resize columns and keeps that layout.
  * @property {string} referenceListMode - ReferenceListMode controls the reference list table the same way.
+ * @property {string} logbookMode - LogbookMode controls the Logbook window table the same way.
  * @property {boolean} frequency10kHz - Frequency10kHz and Frequency9kHz choose which MW channel spacings the main frequency list shows. The Americas 10 kHz plan is on by default; at least one spacing is always enabled.
  * @property {boolean} frequency9kHz
  * @property {LocationConfig} location - MW Log's own settings sections.
@@ -312,6 +335,7 @@
  * @property {string} credit5
  * @property {string} credit6
  * @property {ReportFormat[] | null} formats - Formats are the named report templates defined in the Reporting tab's Formats box. Format1–Format6 select which of them each organization row uses when a report is generated.
+ * @property {ReportFormat[] | null} logbookFormats - LogbookFormats are the named templates defined in the Logbook tab's Formats box, selected in the Logbook window when printing.
  * @property {string} format1
  * @property {string} format2
  * @property {string} format3

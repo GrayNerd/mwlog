@@ -29,6 +29,7 @@ func init() {
 	application.RegisterEvent[LocationConfig]("locationChanged")
 	application.RegisterEvent[string]("dateFormatChanged")
 	application.RegisterEvent[string]("loggingListModeChanged")
+	application.RegisterEvent[string]("referenceListModeChanged")
 	application.RegisterEvent[FrequencySteps]("frequencyStepsChanged")
 	application.RegisterEvent[CustomFields]("customFieldsChanged")
 	application.RegisterEvent[ShackChoices]("shackChoicesChanged")

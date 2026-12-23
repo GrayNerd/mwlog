@@ -77,6 +77,11 @@ export const QslAttachmentChanged = "qslAttachmentChanged";
 export const RadioRestarted = "radioRestarted";
 
 /**
+ * Name of the custom event "referenceListModeChanged".
+ */
+export const ReferenceListModeChanged = "referenceListModeChanged";
+
+/**
  * Name of the custom event "shackChoicesChanged".
  */
 export const ShackChoicesChanged = "shackChoicesChanged";

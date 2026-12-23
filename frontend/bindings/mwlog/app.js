@@ -264,15 +264,6 @@ export function GetFCCImportTime() {
 }
 
 /**
- * GetFCCListSource returns the last selected FCC list source, defaulting to
- * the FCC list.
- * @returns {$CancellablePromise<string>}
- */
-export function GetFCCListSource() {
-    return $Call.ByID(4100020144);
-}
-
-/**
  * @returns {$CancellablePromise<string>}
  */
 export function GetFormattedDate() {
@@ -346,6 +337,24 @@ export function GetMode() {
  */
 export function GetRadioStatus() {
     return $Call.ByID(4198984836);
+}
+
+/**
+ * GetReferenceListLayout returns the persisted reference list column order and
+ * widths. It is empty until a Persistent layout has been saved.
+ * @returns {$CancellablePromise<$models.ReferenceListLayout>}
+ */
+export function GetReferenceListLayout() {
+    return $Call.ByID(2996972042);
+}
+
+/**
+ * GetReferenceListSource returns the last selected reference list source,
+ * defaulting to the FCC list.
+ * @returns {$CancellablePromise<string>}
+ */
+export function GetReferenceListSource() {
+    return $Call.ByID(3068534625);
 }
 
 /**
@@ -424,21 +433,21 @@ export function ImportLoggingCSV(mapping) {
 }
 
 /**
- * LoadFCCList loads FCC data from a JSON file in the per-user data
- * directory.
- * @returns {$CancellablePromise<$models.FCCStation[] | null>}
- */
-export function LoadFCCList() {
-    return $Call.ByID(1748955931);
-}
-
-/**
  * LoadISEDList loads the ISED station data from ISEDData.json in the per-user
  * data directory.
  * @returns {$CancellablePromise<$models.FCCStation[] | null>}
  */
 export function LoadISEDList() {
     return $Call.ByID(1272201696);
+}
+
+/**
+ * LoadReferenceList loads FCC data from a JSON file in the per-user data
+ * directory.
+ * @returns {$CancellablePromise<$models.FCCStation[] | null>}
+ */
+export function LoadReferenceList() {
+    return $Call.ByID(267893786);
 }
 
 /**
@@ -495,15 +504,6 @@ export function ReloadLoggingImportSelection(delimiter) {
 }
 
 /**
- * SaveFCCList saves FCC data to a JSON file in the per-user data directory.
- * @param {$models.FCCStation[] | null} stations
- * @returns {$CancellablePromise<void>}
- */
-export function SaveFCCList(stations) {
-    return $Call.ByID(429234808, stations);
-}
-
-/**
  * SaveLoggingListLayout records the logging list column order and widths so a
  * Persistent layout (and any reordering) survives a restart.
  * @param {$models.LoggingListLayout} layout
@@ -511,6 +511,25 @@ export function SaveFCCList(stations) {
  */
 export function SaveLoggingListLayout(layout) {
     return $Call.ByID(2227960335, layout);
+}
+
+/**
+ * SaveReferenceList saves FCC data to a JSON file in the per-user data directory.
+ * @param {$models.FCCStation[] | null} stations
+ * @returns {$CancellablePromise<void>}
+ */
+export function SaveReferenceList(stations) {
+    return $Call.ByID(2043136777, stations);
+}
+
+/**
+ * SaveReferenceListLayout records the reference list column order and widths so a
+ * Persistent layout (and any reordering) survives a restart.
+ * @param {$models.ReferenceListLayout} layout
+ * @returns {$CancellablePromise<void>}
+ */
+export function SaveReferenceListLayout(layout) {
+    return $Call.ByID(614708531, layout);
 }
 
 /**
@@ -557,21 +576,21 @@ export function SendCustomCommand(command) {
 }
 
 /**
- * SetFCCListSource records the selected FCC list source.
- * @param {string} source
- * @returns {$CancellablePromise<void>}
- */
-export function SetFCCListSource(source) {
-    return $Call.ByID(355986436, source);
-}
-
-/**
  * SetFrequency tunes the radio to the given frequency in kHz.
  * @param {number} frequencykHz
  * @returns {$CancellablePromise<void>}
  */
 export function SetFrequency(frequencykHz) {
     return $Call.ByID(3370969459, frequencykHz);
+}
+
+/**
+ * SetReferenceListSource records the selected reference list source.
+ * @param {string} source
+ * @returns {$CancellablePromise<void>}
+ */
+export function SetReferenceListSource(source) {
+    return $Call.ByID(3756764413, source);
 }
 
 /**

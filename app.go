@@ -429,8 +429,10 @@ func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOpt
 	migrateLogDatabaseName()
 	migrateLegacyData()
 
-	// A fresh installation starts on the FCC list.
-	ensureFCCListSource()
+	// A fresh installation starts on the FCC list. Migrate the old source
+	// filename first so an existing choice survives the rename.
+	migrateReferenceListSource()
+	ensureReferenceListSource()
 
 	// Load persisted settings before any window exists: the radio address
 	// configures the rigctld connection and the poll interval drives the
@@ -840,9 +842,9 @@ func (a *App) ServiceShutdown() error {
 	return nil
 }
 
-// LoadFCCList loads FCC data from a JSON file in the per-user data
+// LoadReferenceList loads FCC data from a JSON file in the per-user data
 // directory.
-func (a *App) LoadFCCList() ([]FCCStation, error) {
+func (a *App) LoadReferenceList() ([]FCCStation, error) {
 	fccDataPath, err := appDataPath("FCCData.json")
 	if err != nil {
 		return nil, fmt.Errorf("failed to resolve FCC data path: %v", err)
@@ -898,8 +900,8 @@ func (a *App) LoadISEDList() ([]FCCStation, error) {
 	return stations, nil
 }
 
-// SaveFCCList saves FCC data to a JSON file in the per-user data directory.
-func (a *App) SaveFCCList(stations []FCCStation) error {
+// SaveReferenceList saves FCC data to a JSON file in the per-user data directory.
+func (a *App) SaveReferenceList(stations []FCCStation) error {
 	fccDataPath, err := appDataPath("FCCData.json")
 	if err != nil {
 		return fmt.Errorf("failed to resolve FCC data path: %v", err)
@@ -927,25 +929,57 @@ func (a *App) GetFCCDataPath() (string, error) {
 	return appDataPath("FCCData.json")
 }
 
-// fccListSourceFile stores which station list (FCC, ISED or hybrid) the table
-// was last showing, so the choice survives a restart.
-const fccListSourceFile = "FCCListSource.txt"
+// referenceListSourceFile stores which station list (FCC, ISED or hybrid) the
+// reference list was last showing, so the choice survives a restart.
+const referenceListSourceFile = "ReferenceListSource.txt"
 
-// defaultFCCListSource is the list shown on first run, before the user has
-// chosen one.
-const defaultFCCListSource = "fcc"
+// legacyReferenceListSourceFile is the previous name of the source file; it
+// is migrated to referenceListSourceFile on startup.
+const legacyReferenceListSourceFile = "FCCListSource.txt"
 
-// validFCCListSources are the list choices accepted from the frontend.
-var validFCCListSources = map[string]bool{
+// defaultReferenceListSource is the list shown on first run, before the user
+// has chosen one.
+const defaultReferenceListSource = "fcc"
+
+// validReferenceListSources are the list choices accepted from the frontend.
+var validReferenceListSources = map[string]bool{
 	"fcc":    true,
 	"ised":   true,
 	"hybrid": true,
 }
 
-// ensureFCCListSource writes the first-run default so a fresh installation
-// always starts on the FCC list.
-func ensureFCCListSource() {
-	path, err := appDataPath(fccListSourceFile)
+// migrateReferenceListSource copies the old source-file name to the new one,
+// keeping an existing new file and removing the old file after a successful
+// copy.
+func migrateReferenceListSource() {
+	oldPath, err := appDataPath(legacyReferenceListSourceFile)
+	if err != nil {
+		return
+	}
+	newPath, err := appDataPath(referenceListSourceFile)
+	if err != nil {
+		return
+	}
+	if _, err := os.Stat(newPath); err == nil {
+		return
+	}
+	data, err := os.ReadFile(oldPath)
+	if err != nil {
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(newPath), 0o755); err != nil {
+		return
+	}
+	if err := os.WriteFile(newPath, data, 0o644); err != nil {
+		return
+	}
+	_ = os.Remove(oldPath)
+}
+
+// ensureReferenceListSource writes the first-run default so a fresh
+// installation always starts on the FCC list.
+func ensureReferenceListSource() {
+	path, err := appDataPath(referenceListSourceFile)
 	if err != nil {
 		return
 	}
@@ -955,40 +989,40 @@ func ensureFCCListSource() {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return
 	}
-	_ = os.WriteFile(path, []byte(defaultFCCListSource+"\n"), 0o644)
+	_ = os.WriteFile(path, []byte(defaultReferenceListSource+"\n"), 0o644)
 }
 
-// GetFCCListSource returns the last selected FCC list source, defaulting to
-// the FCC list.
-func (a *App) GetFCCListSource() (string, error) {
-	path, err := appDataPath(fccListSourceFile)
+// GetReferenceListSource returns the last selected reference list source,
+// defaulting to the FCC list.
+func (a *App) GetReferenceListSource() (string, error) {
+	path, err := appDataPath(referenceListSourceFile)
 	if err != nil {
-		return defaultFCCListSource, err
+		return defaultReferenceListSource, err
 	}
 
 	content, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
-		return defaultFCCListSource, nil
+		return defaultReferenceListSource, nil
 	}
 	if err != nil {
-		return defaultFCCListSource, err
+		return defaultReferenceListSource, err
 	}
 
 	source := strings.TrimSpace(string(content))
-	if !validFCCListSources[source] {
-		return defaultFCCListSource, nil
+	if !validReferenceListSources[source] {
+		return defaultReferenceListSource, nil
 	}
 	return source, nil
 }
 
-// SetFCCListSource records the selected FCC list source.
-func (a *App) SetFCCListSource(source string) error {
+// SetReferenceListSource records the selected reference list source.
+func (a *App) SetReferenceListSource(source string) error {
 	source = strings.ToLower(strings.TrimSpace(source))
-	if !validFCCListSources[source] {
-		return fmt.Errorf("invalid FCC list source: %q", source)
+	if !validReferenceListSources[source] {
+		return fmt.Errorf("invalid reference list source: %q", source)
 	}
 
-	path, err := appDataPath(fccListSourceFile)
+	path, err := appDataPath(referenceListSourceFile)
 	if err != nil {
 		return err
 	}

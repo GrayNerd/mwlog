@@ -2,7 +2,10 @@
 // logging form's callsign lookup. The source is one of fcc, ised, or hybrid;
 // hybrid uses ISED for Canadian stations and FCC for everything else.
 import { writable } from "svelte/store";
-import { GetFCCListSource, SetFCCListSource } from "../bindings/mwlog/app.js";
+import {
+  GetReferenceListSource,
+  SetReferenceListSource,
+} from "../bindings/mwlog/app.js";
 
 export const STATION_SOURCE_FCC = "fcc";
 export const STATION_SOURCE_ISED = "ised";
@@ -24,8 +27,8 @@ export function isCanadianStation(station) {
 }
 
 // stationsForSource returns the station list selected by the source radio
-// buttons, preserving the order used by the station table.
-export function stationsForSource(source, fccList = [], isedList = []) {
+// buttons, preserving the order used by the reference list.
+export function stationsForSource(source, referenceList = [], isedList = []) {
   const normalized = normalizeStationSource(source);
   if (normalized === STATION_SOURCE_ISED) {
     return isedList;
@@ -33,10 +36,10 @@ export function stationsForSource(source, fccList = [], isedList = []) {
   if (normalized === STATION_SOURCE_HYBRID) {
     return [
       ...isedList.filter(isCanadianStation),
-      ...fccList.filter((station) => !isCanadianStation(station)),
+      ...referenceList.filter((station) => !isCanadianStation(station)),
     ];
   }
-  return fccList;
+  return referenceList;
 }
 
 // stationSource holds the current choices so both views react when the radio
@@ -51,12 +54,12 @@ export function setStationSource(source) {
 // first-run default.
 export async function loadStationSource() {
   try {
-    setStationSource(await GetFCCListSource());
+    setStationSource(await GetReferenceListSource());
   } catch (err) {
     setStationSource(DEFAULT_STATION_SOURCE);
   }
 }
 
 export function saveStationSource(source) {
-  return SetFCCListSource(normalizeStationSource(source));
+  return SetReferenceListSource(normalizeStationSource(source));
 }

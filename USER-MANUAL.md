@@ -8,7 +8,7 @@ ISED databases, and keeps your log in a local SQLite database.
 - [2. The main window](#2-the-main-window)
 - [3. Logging a contact](#3-logging-a-contact)
 - [4. Editing and deleting loggings](#4-editing-and-deleting-loggings)
-- [5. Station lists (FCC / ISED)](#5-station-lists-fcc--ised)
+- [5. Reference list (FCC / ISED)](#5-reference-list-fcc--ised)
 - [6. Settings](#6-settings)
 - [7. Importing reference data and loggings](#7-importing-reference-data-and-loggings)
 - [8. Map window](#8-map-window)
@@ -43,8 +43,10 @@ The main window has three areas:
    to reorder columns by dragging their headers and resize them by dragging the
    column edges. That order and the widths are remembered across restarts.
 3. **Logging form** (middle right) – where you enter a contact.
-4. **Station list** (bottom right) – FCC/ISED stations for the selected
-   frequency. Double-click a row to pre-fill the form.
+4. **Reference list** (bottom right) – FCC/ISED stations for the selected
+   frequency. Double-click a row to pre-fill the form. By default its columns
+   fit the table width; choose **Persistent** in Settings → Appearance to
+   reorder and resize them, with the layout remembered across restarts.
 
 ## 3. Logging a contact
 
@@ -82,9 +84,9 @@ In the logging list, each row has **Edit** and **Delete** actions:
   **Update Logging** (or **Clear** to cancel the edit).
 - **Delete** asks for confirmation, then removes the entry.
 
-## 5. Station lists (FCC / ISED)
+## 5. Reference list (FCC / ISED)
 
-![Station list source options](docs/manual/main-window.png)
+![Reference list source options](docs/manual/main-window.png)
 
 After selecting a frequency, matching stations are listed. Choose the data
 source in the header:
@@ -110,12 +112,13 @@ Open **Settings** from the app menu (or press `Ctrl+S`). There are three tabs.
   **Receiver** and **Antenna** comboboxes. Use **+** to add entries.
 - **Miscellaneous** – frequency plans (10 kHz / 9 kHz), distance units,
   date format, and time zone.
-- **Appearance** – Light, Blue or Dark theme; **Logging List** mode (**Dynamic**
-  fits the columns to the table width and locks them; **Persistent** allows
-  column reordering and resizing and remembers the layout across restarts;
-  switching back to Dynamic keeps the reordered fields but resets widths to fit
-  the table); **Save Window Size/Position on Exit** and **Save Now** for saving
-  the size and position of all open windows (restored when windows open again).
+- **Appearance** – Light, Blue or Dark theme; **Logging List** and **Reference
+  List** modes (**Dynamic** fits the columns to the table width and locks them;
+  **Persistent** allows column reordering and resizing and remembers the layout
+  across restarts; switching back to Dynamic keeps the reordered fields but
+  resets widths to fit the table); **Save Window Size/Position on Exit** and
+  **Save Now** for saving the size and position of all open windows (restored
+  when windows open again).
 
 ### Radio
 
@@ -259,10 +262,11 @@ Everything is stored per user:
 | `FCCData.json` / `ISEDData.json` | Cached station lists |
 | `ISEDCities.json` | Cached city coordinates used by imports |
 | `FCCImportTime.txt` / `ISEDImportTime.txt` / `LoggingImportTime.txt` | Last import timestamps |
-| `FCCListSource.txt` | Last station-list source |
+| `ReferenceListSource.txt` | Last reference-list source |
 | `ReportDates.json` | Last report date per organization |
 | `WindowGeometry.json` | Saved window sizes and positions |
 | `LoggingListLayout.json` | Saved logging-list column order and widths |
+| `ReferenceListLayout.json` | Saved reference-list column order and widths |
 
 On Linux these live in `~/.local/share/mwlog/` (production) or
 `~/.local/share/mwlog-dev/` (development builds). Back up

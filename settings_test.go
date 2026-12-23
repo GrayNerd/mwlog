@@ -154,3 +154,24 @@ func TestLoggingListModeDefaultAndNormalization(t *testing.T) {
 		}
 	}
 }
+
+// TestReferenceListModeDefaultAndNormalization checks that Dynamic is the
+// default reference list mode and invalid values fall back to it.
+func TestReferenceListModeDefaultAndNormalization(t *testing.T) {
+	if got := defaultSettings().ReferenceListMode; got != ReferenceListDynamic {
+		t.Errorf("default ReferenceListMode = %q, want %q", got, ReferenceListDynamic)
+	}
+	for _, tc := range []struct {
+		in   string
+		want string
+	}{
+		{"", ReferenceListDynamic},
+		{"bogus", ReferenceListDynamic},
+		{ReferenceListPersistent, ReferenceListPersistent},
+		{ReferenceListDynamic, ReferenceListDynamic},
+	} {
+		if got := (Settings{ReferenceListMode: tc.in}).normalized().ReferenceListMode; got != tc.want {
+			t.Errorf("normalized ReferenceListMode(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}

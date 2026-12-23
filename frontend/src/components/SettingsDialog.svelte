@@ -34,6 +34,11 @@
     LOGGING_LIST_MODE_OPTIONS,
     normalizeLoggingListMode,
   } from "../logginglist.js";
+  import {
+    DEFAULT_REFERENCE_LIST_MODE,
+    REFERENCE_LIST_MODE_OPTIONS,
+    normalizeReferenceListMode,
+  } from "../referencelist.js";
 
   const DEFAULT_REMOTE_ADDRESS = "localhost:4532";
   const pollChoices = [250, 500, 1000, 2000, 5000];
@@ -71,6 +76,7 @@
     timeZone: DEFAULT_TIMEZONE,
     dateFormat: DEFAULT_DATE_FORMAT,
     loggingListMode: DEFAULT_LOGGING_LIST_MODE,
+    referenceListMode: DEFAULT_REFERENCE_LIST_MODE,
     frequency10kHz: true,
     frequency9kHz: false,
     location: { description: "", latitude: "", longitude: "" },
@@ -671,6 +677,9 @@
       settings.loggingListMode = normalizeLoggingListMode(
         settings.loggingListMode
       );
+      settings.referenceListMode = normalizeReferenceListMode(
+        settings.referenceListMode
+      );
       settings.qslAttachLocation = settings.qslAttachLocation || "";
       settings.audioLoadLocation = settings.audioLoadLocation || "";
       settings.importCsvLocation = settings.importCsvLocation || "";
@@ -1225,7 +1234,7 @@
             </div>
           </fieldset>
 
-          <fieldset class="settings-group">
+          <fieldset class="settings-group appearance-group">
             <legend>Appearance</legend>
             <div class="input-group">
               <label for="theme" class="input-label">Theme:</label>
@@ -1248,6 +1257,22 @@
                       name="logging-list-mode"
                       value={option.value}
                       bind:group={settings.loggingListMode}
+                    />
+                    <span>{option.label}</span>
+                  </label>
+                {/each}
+              </div>
+            </div>
+            <div class="input-group">
+              <span class="input-label">Reference List:</span>
+              <div class="radio-row">
+                {#each REFERENCE_LIST_MODE_OPTIONS as option (option.value)}
+                  <label>
+                    <input
+                      type="radio"
+                      name="reference-list-mode"
+                      value={option.value}
+                      bind:group={settings.referenceListMode}
                     />
                     <span>{option.label}</span>
                   </label>
@@ -2103,9 +2128,11 @@
     align-self: flex-start;
   }
 
-  /* Give Misc rows the same control-height spacing as the Shack Details
-   * fields, so their labels are separated by a matching vertical distance. */
-  .misc-group .input-group {
+  /* Give Misc and Appearance rows the same control-height spacing as the
+   * Shack Details fields, so their labels are separated by a matching vertical
+   * distance. */
+  .misc-group .input-group,
+  .appearance-group .input-group {
     min-height: 1.4rem;
   }
 
@@ -2343,7 +2370,6 @@
   }
 
   .geometry-row {
-    margin-top: 4px;
     gap: 12px;
     flex-wrap: wrap;
   }

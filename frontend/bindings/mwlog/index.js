@@ -83,6 +83,18 @@ import * as $models from "./models.js";
  */
 
 /**
+ * ReferenceListColumn is one column in the persisted reference list layout.
+ * @typedef {$models.ReferenceListColumn} ReferenceListColumn
+ */
+
+/**
+ * ReferenceListLayout is the saved order and widths of the reference list
+ * columns. Columns are ordered left to right; Width is in pixels and 0 means
+ * no width was saved for that field.
+ * @typedef {$models.ReferenceListLayout} ReferenceListLayout
+ */
+
+/**
  * Report is the generated output for one organization: the rendered rows and
  * the template they came from.
  * @typedef {$models.Report} Report

@@ -26,6 +26,7 @@ declare module "@wailsio/runtime" {
             "modeUpdate": string;
             "qslAttachmentChanged": main$0.QSLAttachmentChange;
             "radioRestarted": boolean;
+            "referenceListModeChanged": string;
             "shackChoicesChanged": main$0.ShackChoices;
             "themeChanged": string;
             "timeZoneChanged": string;

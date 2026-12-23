@@ -776,7 +776,7 @@
     overflow: hidden;
     box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
     border: 2px solid var(--accent);
-    /* Shares the window's spare height equally with the FCC list. */
+    /* Shares the window's spare height equally with the reference list. */
     flex: 1 1 0;
     min-height: 120px;
     display: flex;

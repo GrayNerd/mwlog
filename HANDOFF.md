@@ -54,10 +54,11 @@ screen captures) and the source.
 | `reports.go`             | Report generation (formats, credits, ordering), last-run dates, printing |
 | `windowgeometry.go`      | Per-window saved size/position (`WindowGeometry.json`), Save Now / on-exit |
 | `logginglistlayout.go`   | Saved logging-list column order/widths (`LoggingListLayout.json`)     |
+| `referencelistlayout.go` | Saved reference-list column order/widths (`ReferenceListLayout.json`) |
 | `attachments.go`         | QSL/audio attachment pickers, blob storage/view/delete, audio player window |
 | `filedialog.go`          | File picker helper (zenity on Linux, Wails dialog fallback)            |
 | `process_alive_*.go`     | Platform-specific process liveness checks                             |
-| `*_test.go`              | Go unit tests (`app_test.go`, `appdata_test.go`, `importFCC_test.go`, `importISED_test.go`, `logginglistlayout_test.go`) |
+| `*_test.go`              | Go unit tests (`app_test.go`, `appdata_test.go`, `importFCC_test.go`, `importISED_test.go`, `logginglistlayout_test.go`, `referencelistlayout_test.go`) |
 | `build/docker/Dockerfile.cross` | Zig-based cross-compile image (`wails-cross`) for Windows CGO builds |
 
 ### Frontend (`frontend/src`)
@@ -67,12 +68,13 @@ screen captures) and the source.
 | `main.js`                         | Entry point; `mount()`s the root for `#settings`, `#map`, `#fccimport`, `#loggingimport`, `#export`, `#reports`, `#audioplayer` or the main window |
 | `App.svelte`                      | Main window: form wiring, log CRUD, sun times, power, events      |
 | `Map.svelte`                      | Map window (OpenLayers) with logged country/state shapes and station markers |
-| `components/*.svelte`             | Logging form/list, FCC list, frequency list, settings, import and mapping dialogs |
+| `components/*.svelte`             | Logging form/list, reference list, frequency list, settings, import and mapping dialogs |
 | `theme.js` / `theme.css`           | Themes, shared base button styling, apply helpers                  |
 | `units.js`                        | Distance unit store, distance/coordinate/bearing formatting       |
 | `timezone.js`                     | Time-zone list/store and UTC ↔ zone conversions                    |
 | `dateformat.js`                   | Date-format store, formatting, and typed-date parsing              |
 | `logginglist.js`                  | Logging-list mode store/options and Dynamic/Persistent helpers      |
+| `referencelist.js`                | Reference-list mode store/options and Dynamic/Persistent helpers    |
 | `city.js`                         | FCC-compatible city title-casing for manual entry                 |
 | `countries.js`                    | Country reference list and matching                           |
 | `frontend/bindings/`              | **Generated** Wails bindings — do not hand-edit                   |
@@ -106,6 +108,7 @@ executable are migrated into the active directory on first run.
   "timeZone": "UTC",
   "dateFormat": "YYYY-MM-DD",
   "loggingListMode": "dynamic",
+  "referenceListMode": "dynamic",
   "frequency10kHz": true,
   "frequency9kHz": false,
   "location": { "description": "", "latitude": "", "longitude": "" },
@@ -146,6 +149,10 @@ executable are migrated into the active directory on first run.
   order and widths live in `LoggingListLayout.json`; the order is used in both
   modes, while the saved widths are used only in Persistent mode. Save emits
   `loggingListModeChanged`; switching Persistent → Dynamic keeps the field
+  order but recalculates widths for the current table width.
+- `referenceListMode`: same `dynamic` (default) / `persistent` behavior for the
+  reference list, saved in `ReferenceListLayout.json`. Save emits
+  `referenceListModeChanged`; switching Persistent → Dynamic keeps the field
   order but recalculates widths for the current table width.
 - `frequency10kHz` / `frequency9kHz`: channel plans shown in the main list
   (at least one always enabled).
@@ -257,10 +264,11 @@ Notes:
 
 ## Events
 
-Registered in `main.go` (17 total): `frequencyUpdate`, `modeUpdate`,
+Registered in `main.go` (18 total): `frequencyUpdate`, `modeUpdate`,
 `connectionStatus`, `radioRestarted`, `themeChanged`, `distanceUnitChanged`,
 `timeZoneChanged`, `locationChanged`, `dateFormatChanged`,
-`loggingListModeChanged`, `frequencyStepsChanged`, `customFieldsChanged`
+`loggingListModeChanged`, `referenceListModeChanged`, `frequencyStepsChanged`,
+`customFieldsChanged`
 (`CustomFields`),
 `shackChoicesChanged` (`ShackChoices`), `audioAttachmentChanged`
 (`AudioAttachmentChange`), `qslAttachmentChanged` (`QSLAttachmentChange`),
@@ -360,6 +368,8 @@ objects fail to link with undefined `__ubsan_handle_*` symbols). Without
 ## Quick manual checklist
 
 - [ ] Change theme in Settings → all windows update (buttons share one style).
+- [ ] Switch Logging List and Reference List between Dynamic and Persistent;
+      reorder/resize in Persistent, restart, then switch back to Dynamic.
 - [ ] Switch distance km/mi → form and tables update, whole numbers.
 - [ ] Change Time Zone → form time shifts; log table times shift; sunrise/sunset
       shift for a selected station.

@@ -201,6 +201,21 @@
  */
 
 /**
+ * ReferenceListColumn is one column in the persisted reference list layout.
+ * @typedef {Object} ReferenceListColumn
+ * @property {string} field
+ * @property {number} width
+ */
+
+/**
+ * ReferenceListLayout is the saved order and widths of the reference list
+ * columns. Columns are ordered left to right; Width is in pixels and 0 means
+ * no width was saved for that field.
+ * @typedef {Object} ReferenceListLayout
+ * @property {ReferenceListColumn[] | null} columns
+ */
+
+/**
  * Report is the generated output for one organization: the rendered rows and
  * the template they came from.
  * @typedef {Object} Report
@@ -272,6 +287,7 @@
  * @property {string} timeZone - TimeZone is the zone used to enter and display logging times. Times are always stored in UTC; this only affects entry and display.
  * @property {string} dateFormat - DateFormat controls how dates are shown and accepted in the logging form and list. Dates are stored in ISO form regardless of this value.
  * @property {string} loggingListMode - LoggingListMode controls the logging list table: "dynamic" fits the columns to the table width and locks them (the default); "persistent" lets the user reorder and resize columns and keeps that layout.
+ * @property {string} referenceListMode - ReferenceListMode controls the reference list table the same way.
  * @property {boolean} frequency10kHz - Frequency10kHz and Frequency9kHz choose which MW channel spacings the main frequency list shows. The Americas 10 kHz plan is on by default; at least one spacing is always enabled.
  * @property {boolean} frequency9kHz
  * @property {LocationConfig} location - MW Log's own settings sections.

@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"os"
+	"path/filepath"
 	"testing"
 
 	_ "github.com/mattn/go-sqlite3"
@@ -96,37 +97,39 @@ func TestLoggingReportRoundTrip(t *testing.T) {
 	}
 }
 
-// TestFCCListSourceRoundTrip checks that the selected station list survives
+// TestReferenceListSourceRoundTrip checks that the selected station list survives
 // being written and read back, and that the default is the FCC list.
-func TestFCCListSourceRoundTrip(t *testing.T) {
+func TestReferenceListSourceRoundTrip(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	app := &App{}
 
-	if err := app.SetFCCListSource("hybrid"); err != nil {
-		t.Fatalf("SetFCCListSource returned an error: %v", err)
+	if err := app.SetReferenceListSource("hybrid"); err != nil {
+		t.Fatalf("SetReferenceListSource returned an error: %v", err)
 	}
 
-	got, err := app.GetFCCListSource()
+	got, err := app.GetReferenceListSource()
 	if err != nil {
-		t.Fatalf("GetFCCListSource returned an error: %v", err)
+		t.Fatalf("GetReferenceListSource returned an error: %v", err)
 	}
 	if got != "hybrid" {
 		t.Errorf("expected hybrid, got %q", got)
 	}
 
-	if err := app.SetFCCListSource("nonsense"); err == nil {
+	if err := app.SetReferenceListSource("nonsense"); err == nil {
 		t.Errorf("expected an invalid source to be rejected")
 	}
 
 	// Leave the shared development data directory on the default selection.
-	if err := app.SetFCCListSource("fcc"); err != nil {
-		t.Fatalf("could not reset the FCC list source: %v", err)
+	if err := app.SetReferenceListSource("fcc"); err != nil {
+		t.Fatalf("could not reset the reference list source: %v", err)
 	}
 }
 
-// TestFCCListSourceFirstRun checks that a fresh installation (no saved source
+// TestReferenceListSourceFirstRun checks that a fresh installation (no saved source
 // file) starts on the FCC list and that startup recreates the default file.
-func TestFCCListSourceFirstRun(t *testing.T) {
-	path, err := appDataPath(fccListSourceFile)
+func TestReferenceListSourceFirstRun(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	path, err := appDataPath(referenceListSourceFile)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,24 +138,61 @@ func TestFCCListSourceFirstRun(t *testing.T) {
 	}
 
 	app := &App{}
-	got, err := app.GetFCCListSource()
+	got, err := app.GetReferenceListSource()
 	if err != nil {
-		t.Fatalf("GetFCCListSource returned an error: %v", err)
+		t.Fatalf("GetReferenceListSource returned an error: %v", err)
 	}
-	if got != defaultFCCListSource {
-		t.Errorf("expected %q on first run, got %q", defaultFCCListSource, got)
+	if got != defaultReferenceListSource {
+		t.Errorf("expected %q on first run, got %q", defaultReferenceListSource, got)
 	}
 
-	ensureFCCListSource()
+	ensureReferenceListSource()
 	if _, err := os.Stat(path); err != nil {
-		t.Errorf("ensureFCCListSource did not create the default file: %v", err)
+		t.Errorf("ensureReferenceListSource did not create the default file: %v", err)
 	}
 
-	got, err = app.GetFCCListSource()
+	got, err = app.GetReferenceListSource()
 	if err != nil {
-		t.Fatalf("GetFCCListSource returned an error after ensure: %v", err)
+		t.Fatalf("GetReferenceListSource returned an error after ensure: %v", err)
 	}
-	if got != defaultFCCListSource {
-		t.Errorf("expected %q after ensure, got %q", defaultFCCListSource, got)
+	if got != defaultReferenceListSource {
+		t.Errorf("expected %q after ensure, got %q", defaultReferenceListSource, got)
+	}
+}
+
+// TestReferenceListSourceMigration checks that a saved selection under the old
+// FCCListSource.txt filename is moved to ReferenceListSource.txt on startup.
+func TestReferenceListSourceMigration(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	newPath, err := appDataPath(referenceListSourceFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldPath, err := appDataPath(legacyReferenceListSourceFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(oldPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(oldPath, []byte("hybrid\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	migrateReferenceListSource()
+
+	data, err := os.ReadFile(newPath)
+	if err != nil {
+		t.Fatalf("migrated source file is missing: %v", err)
+	}
+	if string(data) != "hybrid\n" {
+		t.Errorf("migrated source = %q, want %q", data, "hybrid\n")
+	}
+	if _, err := os.Stat(oldPath); !os.IsNotExist(err) {
+		t.Errorf("old source file still exists after migration: %v", err)
+	}
+	got, err := (&App{}).GetReferenceListSource()
+	if err != nil || got != "hybrid" {
+		t.Errorf("GetReferenceListSource = %q, %v; want hybrid", got, err)
 	}
 }

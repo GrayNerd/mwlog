@@ -177,6 +177,9 @@ wails3 build DEV=true GOOS=windows  # Development cross-compile
     into a new order and resize them; that layout is saved and restored across
     restarts. Switching from Persistent back to Dynamic keeps the reordered
     fields but recalculates their widths for the current table width.
+  - **Reference List** — the same **Dynamic** (default) / **Persistent**
+    choices for the station reference table, with its own saved order and
+    column widths.
   - **Save Window Size/Position on Exit** — when ticked, the size and position
     of every open window are saved when the application exits. **Save Now**
     saves the currently open windows immediately. Closed windows keep their
@@ -274,10 +277,10 @@ Both live in the per-user data directory.
 Choose **Import** (`Ctrl+I`) from the app menu, then press **Import FCC** or
 **Import ISED** in the dialog. Each import replaces only its own
 stored list and records the import date shown beside the button. On first run,
-when no FCC list exists yet, the dialog opens automatically.
+when no FCC station data exists yet, the dialog opens automatically.
 
-The FCC list header’s **FCC Data**, **ISED Data** and **Hybrid List** buttons
-choose which stored list the table shows. **Hybrid List** uses ISED data for
+The reference list header’s **FCC Data**, **ISED Data** and **Hybrid List**
+buttons choose which stored list the table shows. **Hybrid List** uses ISED data for
 Canadian stations and FCC data for all other countries. The logging form’s
 call-sign lookup uses the same selected source: FCC only, ISED only, or the
 hybrid combination.
@@ -398,10 +401,11 @@ versions are migrated into the active directory.
 | `FCCImportTime.txt`     | Last FCC import timestamp                     |
 | `ISEDImportTime.txt`    | Last ISED import timestamp                    |
 | `LoggingImportTime.txt` | Last CSV logging import timestamp             |
-| `FCCListSource.txt`     | Last selected station-list source             |
+| `ReferenceListSource.txt` | Last selected reference-list source         |
 | `ReportDates.json`      | Last date a report was run for each organization |
 | `WindowGeometry.json`   | Saved size and position for each window name  |
 | `LoggingListLayout.json` | Saved logging-list column order and widths   |
+| `ReferenceListLayout.json` | Saved reference-list column order and widths |
 
 Example `settings.json`:
 
@@ -424,6 +428,7 @@ Example `settings.json`:
   "timeZone": "UTC",
   "dateFormat": "YYYY-MM-DD",
   "loggingListMode": "dynamic",
+  "referenceListMode": "dynamic",
   "frequency10kHz": true,
   "frequency9kHz": false,
   "location": {
@@ -483,9 +488,10 @@ Settings (`UTC`, `Newfoundland`, `Atlantic`, `Eastern`, `Central`, `Mountain`,
 `Pacific`, `Alaska`, `Hawaii-Aleutian`, `Saskatchewan`, `Alberta`,
 `BritishColumbia`, `Yukon`, `Arizona`); conversions to and from stored UTC
 follow the zone's daylight saving rules (the last five are fixed no-DST zones). `dateFormat` is `YYYY-MM-DD`, `MM-DD-YYYY`, or
-`DD-MM-YYYY`; stored dates remain ISO. `loggingListMode` is `dynamic` (default;
-columns fit the table width and are locked) or `persistent` (columns can be
-reordered and resized, with order and widths saved in `LoggingListLayout.json`).
+`DD-MM-YYYY`; stored dates remain ISO. `loggingListMode` and
+`referenceListMode` are `dynamic` (default; columns fit the table width and are
+locked) or `persistent` (columns can be reordered and resized); their order and
+widths are saved in `LoggingListLayout.json` and `ReferenceListLayout.json`.
 `frequency10kHz` and `frequency9kHz`
 select the channel plans shown in the main frequency list; the default is the
 10 kHz plan, and at least one is always enabled. `extra1`–`extra4` hold the
@@ -564,7 +570,7 @@ mwlog/
 │   │       ├── ExportDialog.svelte
 │   │       ├── ReportsDialog.svelte
 │   │       ├── FCCImportDialog.svelte
-│   │       ├── FCCList.svelte
+│   │       ├── ReferenceList.svelte
 │   │       ├── FreqList.svelte
 │   │       └── SettingsDialog.svelte
 │   ├── bindings/                 # Generated Wails v3 JS bindings

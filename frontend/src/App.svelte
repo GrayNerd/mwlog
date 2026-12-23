@@ -8,7 +8,7 @@
     DeleteLogging,
     GetCurrentDateTime,
     GetSettings,
-    LoadFCCList,
+    LoadReferenceList,
     LoadISEDList,
     ShowFCCImportDialog,
     CalculateSunTimes,
@@ -19,6 +19,7 @@
   import { setDistanceUnit } from "./units.js";
   import { loadDateFormat, setDateFormat } from "./dateformat.js";
   import { setLoggingListMode } from "./logginglist.js";
+  import { setReferenceListMode } from "./referencelist.js";
   import { formatCityName } from "./city.js";
   import { canonicalCountry } from "./countries.js";
   import {
@@ -26,7 +27,7 @@
     stationsForSource,
   } from "./stationSource.js";
   import { timeZone, toUtc, toZone, nowInZone, setTimeZone, msToZone } from "./timezone.js";
-  import FCCList from "./components/FCCList.svelte";
+  import ReferenceList from "./components/ReferenceList.svelte";
   import FreqList from "./components/FreqList.svelte";
   import LoggingList from "./components/LoggingList.svelte";
   import LoggingForm from "./components/LoggingForm.svelte";
@@ -42,10 +43,10 @@
   let autoUpdateStoppedByUser = false;
   let savedDateTime = null;
   let updateInterval;
-  let fccTable;
-  let fccList = $state([]);
+  let referenceTable;
+  let referenceList = $state([]);
   let isedList = $state([]);
-  let fccTableInitialized = false;
+  let referenceTableInitialized = false;
   let selectedFrequency = $state(null);
   let loggingListRef = $state.raw(null);
   let unsubscribeTheme = null;
@@ -54,6 +55,7 @@
   let unsubscribeLocation = null;
   let unsubscribeDateFormat = null;
   let unsubscribeLoggingListMode = null;
+  let unsubscribeReferenceListMode = null;
   let unsubscribeFCCImported = null;
   let unsubscribeISEDImported = null;
   let unsubscribeLoggingsImported = null;
@@ -317,7 +319,7 @@
 
   // clearStationData drops the details copied from an FCC lookup but keeps the
   // callsign (and any notes the user has typed). Used when a callsign is not
-  // found in the FCC list: the operator may still be logging that station.
+  // found in the reference list: the operator may still be logging that station.
   function clearStationData() {
     formData.city = "";
     formData.state = "";
@@ -564,11 +566,18 @@
       }
     );
 
+    unsubscribeReferenceListMode = Events.On(
+      "referenceListModeChanged",
+      (event) => {
+        setReferenceListMode(event.data);
+      }
+    );
+
     // The FCC import dialog tells the main window when it replaced the stored
     // FCC data, so the station list refreshes without a restart.
     unsubscribeFCCImported = Events.On("fccDataImported", async () => {
       try {
-        fccList = await LoadFCCList();
+        referenceList = await LoadReferenceList();
       } catch (err) {
         console.error("Could not reload FCC data after import:", err);
       }
@@ -661,10 +670,10 @@
     console.log("🚀 Starting application initialization...");
 
     try {
-      fccList = await LoadFCCList();
-      console.log(`✅ Loaded ${fccList.length} FCC stations`);
+      referenceList = await LoadReferenceList();
+      console.log(`✅ Loaded ${referenceList.length} FCC stations`);
 
-      if (fccList.length === 0) {
+      if (referenceList.length === 0) {
         console.log(
           "⚠️ No FCC stations found, opening the FCC import dialog..."
         );
@@ -718,6 +727,10 @@
     if (unsubscribeLoggingListMode) {
       unsubscribeLoggingListMode();
       unsubscribeLoggingListMode = null;
+    }
+    if (unsubscribeReferenceListMode) {
+      unsubscribeReferenceListMode();
+      unsubscribeReferenceListMode = null;
     }
     if (unsubscribeFCCImported) {
       unsubscribeFCCImported();
@@ -1279,8 +1292,8 @@
 
     updateSunTimes();
 
-    if (fccTable && fccTableInitialized) {
-      console.log("Updating FCC table with frequency:", selectedFrequency);
+    if (referenceTable && referenceTableInitialized) {
+      console.log("Updating reference table with frequency:", selectedFrequency);
       updateFrequencyDisplay();
     }
 
@@ -1538,7 +1551,7 @@
   });
 
   // stationDataCallSign returns the callsign a set of station details belongs
-  // to. FCC list entries call it "station"; saved loggings call it "callSign".
+  // to. Reference list entries call it "station"; saved loggings call it "callSign".
   function stationDataCallSign(data) {
     return String(data?.station || data?.callSign || "")
       .trim()
@@ -1553,7 +1566,7 @@
 
     const callsignInput = formData.callSign.trim();
     const callsignUpper = callsignInput.toUpperCase();
-    const stations = stationsForSource($stationSource, fccList, isedList);
+    const stations = stationsForSource($stationSource, referenceList, isedList);
     console.log(
       `${$stationSource} station list length is ${stations.length}`
     );
@@ -1593,7 +1606,7 @@
         `Found station (${$stationSource}): ${match.station} on ${match.khz} kHz`
       );
     } else {
-      // Not in the FCC list: keep the callsign the operator entered. Only
+      // Not in the reference list: keep the callsign the operator entered. Only
       // drop the station fields when they belong to a different callsign
       // (for example after changing a matched call to an unlisted one).
       if (
@@ -1659,7 +1672,7 @@
       selectedFrequency = nextSelectedFrequency;
       updateFrequencyDisplay();
 
-      // A new frequency invalidates station data pulled from the FCC list,
+      // A new frequency invalidates station data pulled from the reference list,
       // but leave an open record's other fields alone.
       if (formData.callSign && formData.id == null) {
         clearCallsignData();
@@ -1805,10 +1818,10 @@
         antennaOptions={shackChoices.antennas}
       />
 
-      <!-- FCC LIST CONTAINER - Below the form -->
-      <FCCList
+      <!-- REFERENCE LIST CONTAINER - Below the form -->
+      <ReferenceList
         {selectedFrequency}
-        {fccList}
+        {referenceList}
         {isedList}
         onLogStation={handleLogStation}
       />
@@ -1869,13 +1882,13 @@
     border-radius: 6px;
   }
 
-  :global(#fcc-table) {
+  :global(#reference-table) {
     background: transparent;
     border: none;
     border-radius: 6px;
   }
 
-  :global(#fcc-table .tabulator) {
+  :global(#reference-table .tabulator) {
     background: transparent;
     border: none;
     font-size: 0.8rem;

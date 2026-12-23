@@ -27,8 +27,8 @@ var timeZoneLocations = map[string]string{
 // their fixed standard offset in minutes east of UTC.
 var timeZoneFixedOffsets = map[string]int{
 	TimeZoneSaskatchewan:    -360, // CST year-round
-	TimeZoneAlberta:         -420, // MST year-round
-	TimeZoneBritishColumbia: -480, // PST year-round
+	TimeZoneAlberta:         -360, // Alberta Time (permanent DST) year-round
+	TimeZoneBritishColumbia: -420, // Pacific Time (permanent DST) year-round
 	TimeZoneYukon:           -420, // MST year-round
 	TimeZoneArizona:         -420, // MST year-round
 }

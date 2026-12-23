@@ -90,9 +90,10 @@ source in the header:
 - **ISED Data** – Canadian ISED database.
 - **Hybrid List** – ISED for Canadian stations, FCC for everything else.
 
-The choice is remembered between runs. Double-click any station row to fill
-the logging form with its call sign, frequency, city, state, country,
-coordinates, distance and bearing.
+The choice is remembered between runs, and the logging form’s call-sign lookup
+uses the same selected source. Double-click any station row to fill the logging
+form with its call sign, frequency, city, state, country, coordinates, distance
+and bearing.
 
 ## 6. Settings
 
@@ -134,19 +135,25 @@ app's own `rigctld` daemon.
 
 ### Reporting
 
-- **Reporting** – three columns: **Organization** labels for **Report 1–6**
+- **Reporting** – four columns: **Organization** labels for **Report 1–6**
   (shown as checkboxes in the **Reports** box on the logging form), **Credit**
-  values, and a **Format** combobox per organization selecting one of the
-  named formats below.
+  values, a **Format** combobox per organization selecting one of the named
+  formats below, and a **TimeZone** combobox per organization selecting the
+  time zone used to convert its report items' dates and times.
 - **Formats** – press **Add Format** to define a report line template with a
   **Name** (up to 15 characters) and a **Format** string (up to 200
-  characters). Use `{field}` placeholders naming database fields (for example
-  `{call_sign}`, `{frequency}`, `{date_heard}`) and `{credit}` for the
-  organization's credit. A date pattern such as `{DD/MM/YYYY}` or
-  `{MMM DD}` can replace `date_heard` to format the date. A custom label for
-  Extra 1–4 (Settings → Custom) can be used as a placeholder for that extra
-  field. Pressing Tab inserts `\t`; each `\t` starts a new report column (the
-  last column wraps).
+  characters). Use `{field}` placeholders named like the CSV import mapping
+  labels (for example `{CallSign}`, `{Date}`, `{Time}`, `{QSLInfo}`,
+  `{DateSent}`, `{State}`, `{Notes}`) and `{credit}` for the organization's
+  credit; database column names such as `{call_sign}` are still accepted. A
+  date pattern such as `{DD/MM/YYYY}` or `{MMM DD}` can replace the date field
+  to format the date. A custom label for Extra 1–4 (Settings → Custom) can be
+  used as a placeholder for that extra field. Typing `{` shows matching
+  available fields; clicking one or pressing Tab on the highlighted field
+  inserts it with the closing `}`. Extra 1–4 appear under their custom labels
+  and report checkboxes are excluded from the suggestions. Use `\c` to start a
+  new report column (the last column wraps); Tab otherwise moves focus
+  normally.
 
 ## 7. Importing reference data and loggings
 
@@ -169,8 +176,8 @@ Press `Ctrl+I` (or choose **Import** from the menu).
    press **Reload** if the file uses a different separator.
 2. Choose **Append** to keep existing loggings or **Over Write** to replace
    them.
-3. Map each logging field to a CSV column. **Notes** can combine up to four
-   columns.
+3. Map each logging field to a CSV column. **Notes** maps to one column, like
+   the other fields.
 4. Press **Import**. A dialog reports how many records were imported; **OK**
    closes the mapping and import windows.
 
@@ -216,7 +223,7 @@ organization's format, with each placeholder replaced by the logging's value.
 Stored UTC dates and times are shown in the selected time zone, matching the
 logging form's Date and Time fields, and the date filter compares the
 converted local date. The first field sits in its own column and the rest in a
-second; `\t` in the format starts additional columns and the last column wraps,
+second; `\c` in the format starts additional columns and the last column wraps,
 with a blank line between loggings. **Print** opens the print dialog and saves
 today as the organization's last report date; **OK** (or the window's close
 button) closes the window without saving anything.

@@ -40,6 +40,49 @@ var reportFields = map[string]bool{
 	"credit": true,
 }
 
+// reportFieldLabels maps the CSV import mapping labels (LoggingImportMapping)
+// to loggings columns, so report formats can use the same field names, e.g.
+// {CallSign}, {QSLInfo}, {DateSent}, {Date}, {Time}. Keys are lower-cased for
+// case-insensitive matching.
+var reportFieldLabels = map[string]string{
+	"date": "date_heard", "time": "time_heard", "frequency": "frequency",
+	"callsign": "call_sign", "city": "city", "state": "state",
+	"country": "country", "power": "power", "latitude": "latitude",
+	"longitude": "longitude", "distance": "distance", "bearing": "bearing",
+	"sunrise": "sunrise", "sunset": "sunset", "qslinfo": "qsl_info",
+	"qslsent": "qsl_sent", "datesent": "qsl_sent_date",
+	"paperqsl": "qsl_paper", "electronicqsl": "qsl_email",
+	"datercvd": "date_rcvd",
+	"extra 1":  "extra1", "extra 2": "extra2",
+	"extra 3": "extra3", "extra 4": "extra4",
+	"report 1": "report1", "report 2": "report2", "report 3": "report3",
+	"report 4": "report4", "report 5": "report5", "report 6": "report6",
+	"location": "location", "receiver": "receiver", "antenna": "antenna",
+	"notes": "notes",
+}
+
+// canonicalReportField resolves a report placeholder name to a loggings
+// column: database column names, the import mapping labels (case-insensitive),
+// and the custom labels defined for extra1–extra4 are accepted. "credit" is
+// handled separately by the caller.
+func canonicalReportField(name string, extraLabels map[string]string) (string, bool) {
+	trimmed := strings.TrimSpace(name)
+	if reportFields[trimmed] {
+		return trimmed, true
+	}
+	lower := strings.ToLower(trimmed)
+	if reportFields[lower] {
+		return lower, true
+	}
+	if column, ok := reportFieldLabels[lower]; ok {
+		return column, true
+	}
+	if column, ok := extraLabels[lower]; ok {
+		return column, true
+	}
+	return "", false
+}
+
 // reportDateTokens are the date format tokens accepted inside a {pattern}
 // placeholder in place of a database field name, for formatting date_heard.
 // Longest tokens come first so scanning is greedy (YYYY before YY, etc.).
@@ -231,6 +274,35 @@ func reportOrganizationFormat(s Settings, organization int) string {
 	return ""
 }
 
+// reportOrganizationTimeZone returns the time zone configured for the
+// organization row (1–6), falling back to the global Settings time zone (then
+// UTC) when empty or invalid.
+func reportOrganizationTimeZone(s Settings, organization int) string {
+	var zone string
+	switch organization {
+	case 1:
+		zone = s.TimeZone1
+	case 2:
+		zone = s.TimeZone2
+	case 3:
+		zone = s.TimeZone3
+	case 4:
+		zone = s.TimeZone4
+	case 5:
+		zone = s.TimeZone5
+	case 6:
+		zone = s.TimeZone6
+	}
+	zone = strings.TrimSpace(zone)
+	if containsString(timeZoneChoices, zone) {
+		return zone
+	}
+	if containsString(timeZoneChoices, s.TimeZone) {
+		return s.TimeZone
+	}
+	return TimeZoneUTC
+}
+
 // loggingReportFlag returns the report checkbox value for organization (1–6).
 func loggingReportFlag(l Logging, organization int) int {
 	switch organization {
@@ -275,9 +347,22 @@ func extraFieldLabels(s Settings) map[string]string {
 
 // loggingReportValue resolves one report field for a logging. The second
 // result is false when field is not a loggings column, "credit", a configured
-// extra-field label, or a date format pattern.
+// extra-field label, an import mapping label, or a date format pattern.
 func loggingReportValue(l Logging, field, credit string, extraLabels map[string]string) (string, bool) {
-	switch field {
+	trimmed := strings.TrimSpace(field)
+	if strings.EqualFold(trimmed, "credit") {
+		return credit, true
+	}
+	canonical, ok := canonicalReportField(trimmed, extraLabels)
+	if !ok {
+		// Any valid date format pattern may be used in place of date_heard,
+		// for example {DD/MM/YYYY} or {MMM DD}.
+		if _, isDate := parseDateFormatPattern(trimmed); isDate {
+			return formatReportDate(l.DateHeard, trimmed), true
+		}
+		return "", false
+	}
+	switch canonical {
 	case "id":
 		return strconv.Itoa(l.ID), true
 	case "call_sign":
@@ -358,27 +443,6 @@ func loggingReportValue(l Logging, field, credit string, extraLabels map[string]
 		return l.Receiver, true
 	case "antenna":
 		return l.Antenna, true
-	case "credit":
-		return credit, true
-	}
-	// A custom label defined in Settings → Custom for extra1–extra4 resolves
-	// to that extra field.
-	if column, ok := extraLabels[strings.ToLower(strings.TrimSpace(field))]; ok {
-		switch column {
-		case "extra1":
-			return l.Extra1, true
-		case "extra2":
-			return l.Extra2, true
-		case "extra3":
-			return l.Extra3, true
-		case "extra4":
-			return l.Extra4, true
-		}
-	}
-	// Any valid date format pattern may be used in place of date_heard, for
-	// example {DD/MM/YYYY} or {MMM DD}.
-	if _, ok := parseDateFormatPattern(field); ok {
-		return formatReportDate(l.DateHeard, field), true
 	}
 	return "", false
 }
@@ -412,12 +476,13 @@ func compareReportValues(a, b string) int {
 	return strings.Compare(a, b)
 }
 
-// splitReportColumns splits a format on its column separators. Both the
-// literal two-character sequence \t (inserted by the Settings editor) and a
-// real tab character count as separators. A trailing separator is ignored.
+// splitReportColumns splits a format on its column separators. The canonical
+// separator is the two-character sequence \c; a legacy \t marker and a real
+// tab character are also accepted. A trailing separator is ignored.
 func splitReportColumns(format string) []string {
 	normalized := strings.ReplaceAll(format, "\t", `\t`)
-	parts := strings.Split(normalized, `\t`)
+	normalized = strings.ReplaceAll(normalized, `\t`, `\c`)
+	parts := strings.Split(normalized, `\c`)
 	for len(parts) > 1 && strings.TrimSpace(parts[len(parts)-1]) == "" {
 		parts = parts[:len(parts)-1]
 	}
@@ -441,9 +506,9 @@ func expandReportFormat(template string, l Logging, credit string, extraLabels m
 // selected for it. Only loggings whose matching report checkbox is ticked and
 // whose date_heard lies between fromDate and toDate (inclusive ISO dates,
 // either may be empty for unbounded) are included. Items are ordered by the
-// first {field} declared in the format. A \t in the format starts a new report
-// column; without tabs the first field forms column one and the rest of the
-// format column two.
+// first {field} declared in the format. A \c in the format starts a new report
+// column; without column markers the first field forms column one and the rest
+// of the format column two.
 func (a *App) GenerateReport(organization int, fromDate, toDate string) (*Report, error) {
 	if organization < 1 || organization > 6 {
 		return nil, fmt.Errorf("invalid organization %d", organization)
@@ -479,13 +544,14 @@ func (a *App) GenerateReport(organization int, fromDate, toDate string) (*Report
 	extraLabels := extraFieldLabels(s)
 	placeholders := reportPlaceholders(format)
 	for _, name := range placeholders {
-		if reportFields[name] {
+		trimmed := strings.TrimSpace(name)
+		if strings.EqualFold(trimmed, "credit") {
 			continue
 		}
-		if _, ok := extraLabels[strings.ToLower(strings.TrimSpace(name))]; ok {
+		if _, ok := canonicalReportField(trimmed, extraLabels); ok {
 			continue
 		}
-		if _, ok := parseDateFormatPattern(name); ok {
+		if _, ok := parseDateFormatPattern(trimmed); ok {
 			continue
 		}
 		return nil, fmt.Errorf("unknown field {%s} in the format", name)
@@ -509,10 +575,12 @@ func (a *App) GenerateReport(organization int, fromDate, toDate string) (*Report
 	}
 
 	// Stored dates and times are UTC; reports show and filter them in the
-	// selected time zone, matching the logging form's Date and Time fields.
+	// organization's time zone (falling back to the global setting), matching
+	// the logging form's Date and Time fields.
+	reportZone := reportOrganizationTimeZone(s, organization)
 	selected := make([]Logging, 0, len(loggings))
 	for _, l := range loggings {
-		l.DateHeard, l.TimeHeard = utcToZoneDateTime(l.DateHeard, l.TimeHeard, s.TimeZone)
+		l.DateHeard, l.TimeHeard = utcToZoneDateTime(l.DateHeard, l.TimeHeard, reportZone)
 		if loggingReportFlag(l, organization) == 0 {
 			continue
 		}

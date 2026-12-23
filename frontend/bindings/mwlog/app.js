@@ -173,9 +173,9 @@ export function FindClosestMWFrequency() {
  * selected for it. Only loggings whose matching report checkbox is ticked and
  * whose date_heard lies between fromDate and toDate (inclusive ISO dates,
  * either may be empty for unbounded) are included. Items are ordered by the
- * first {field} declared in the format. A \t in the format starts a new report
- * column; without tabs the first field forms column one and the rest of the
- * format column two.
+ * first {field} declared in the format. A \c in the format starts a new report
+ * column; without column markers the first field forms column one and the rest
+ * of the format column two.
  * @param {number} organization
  * @param {string} fromDate
  * @param {string} toDate

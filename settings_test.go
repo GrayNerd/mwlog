@@ -30,6 +30,39 @@ func TestDialogDefaultDirectory(t *testing.T) {
 	}
 }
 
+func TestReportTimeZoneNormalization(t *testing.T) {
+	s := Settings{TimeZone: TimeZoneCentral}.normalized()
+	for i, zone := range []string{
+		s.TimeZone1, s.TimeZone2, s.TimeZone3,
+		s.TimeZone4, s.TimeZone5, s.TimeZone6,
+	} {
+		if zone != "" {
+			t.Errorf("TimeZone%d = %q, want empty blank value", i+1, zone)
+		}
+	}
+
+	s = Settings{
+		TimeZone:  TimeZoneCentral,
+		TimeZone2: TimeZoneUTC,
+		TimeZone3: "Bogus",
+	}.normalized()
+	if s.TimeZone1 != "" {
+		t.Errorf("TimeZone1 = %q, want empty", s.TimeZone1)
+	}
+	if s.TimeZone2 != TimeZoneUTC {
+		t.Errorf("TimeZone2 = %q, want explicit UTC", s.TimeZone2)
+	}
+	if s.TimeZone3 != "" {
+		t.Errorf("TimeZone3 = %q, want empty for invalid value", s.TimeZone3)
+	}
+	if got := reportOrganizationTimeZone(s, 2); got != TimeZoneUTC {
+		t.Errorf("reportOrganizationTimeZone(org 2) = %q, want UTC", got)
+	}
+	if got := reportOrganizationTimeZone(s, 1); got != TimeZoneCentral {
+		t.Errorf("reportOrganizationTimeZone(org 1) = %q, want global Central fallback", got)
+	}
+}
+
 // TestValidateQSLLocation checks that the QSL Attach directory setting accepts
 // an empty value or an existing directory and rejects missing paths and files.
 func TestValidateQSLLocation(t *testing.T) {

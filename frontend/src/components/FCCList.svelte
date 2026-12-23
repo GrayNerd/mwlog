@@ -3,9 +3,11 @@
 
   import { TabulatorFull as Tabulator } from "tabulator-tables";
   import {
-    GetFCCListSource,
-    SetFCCListSource,
-  } from "../../bindings/mwlog/app.js";
+    stationSource,
+    stationsForSource,
+    saveStationSource,
+    loadStationSource,
+  } from "../stationSource.js";
   import { distanceUnit, formatDistance, formatCoordinate } from "../units.js";
 
   let {
@@ -21,24 +23,10 @@
   let frequencyUpdateTimeout = null;
 
   // The table can show the FCC list, the ISED list, or a hybrid that uses the
-  // ISED data for Canadian stations and FCC data for everything else.
-  let dataSource = $state("fcc");
-
-  function isCanadian(station) {
-    return String(station?.country ?? "").trim().toLowerCase() === "canada";
-  }
-
+  // ISED data for Canadian stations and FCC data for everything else. The
+  // selected source is shared with the main window's callsign lookup.
   function sourceStations() {
-    if (dataSource === "ised") {
-      return isedList;
-    }
-    if (dataSource === "hybrid") {
-      return [
-        ...isedList.filter(isCanadian),
-        ...fccList.filter((station) => !isCanadian(station)),
-      ];
-    }
-    return fccList;
+    return stationsForSource($stationSource, fccList, isedList);
   }
   
   // React when selectedFrequency changes (debounced).
@@ -71,11 +59,11 @@
       fccTableInitialized &&
       (fccList !== lastFccList ||
         isedList !== lastIsedList ||
-        dataSource !== lastSource)
+        $stationSource !== lastSource)
     ) {
       lastFccList = fccList;
       lastIsedList = isedList;
-      lastSource = dataSource;
+      lastSource = $stationSource;
       if (selectedFrequency !== null) {
         updateFCCListForFrequency(selectedFrequency);
       }
@@ -85,9 +73,9 @@
   // Remember the chosen list so the table reopens with it next time.
   let savedSource = null;
   $effect(() => {
-    if (fccTableInitialized && dataSource !== savedSource) {
-      savedSource = dataSource;
-      SetFCCListSource(dataSource).catch((err) => {
+    if (fccTableInitialized && $stationSource !== savedSource) {
+      savedSource = $stationSource;
+      saveStationSource($stationSource).catch((err) => {
         console.warn("Could not save the station list selection:", err);
       });
     }
@@ -348,15 +336,7 @@
   }
 
   onMount(async () => {
-    try {
-      const saved = await GetFCCListSource();
-      if (saved === "fcc" || saved === "ised" || saved === "hybrid") {
-        dataSource = saved;
-      }
-    } catch (err) {
-      console.warn("Could not restore the station list selection:", err);
-    }
-
+    await loadStationSource();
     await initFCCTable();
   });
 
@@ -388,15 +368,15 @@
       aria-label="Station data source"
     >
       <label>
-        <input type="radio" bind:group={dataSource} value="fcc" />
+        <input type="radio" bind:group={$stationSource} value="fcc" />
         FCC Data
       </label>
       <label>
-        <input type="radio" bind:group={dataSource} value="ised" />
+        <input type="radio" bind:group={$stationSource} value="ised" />
         ISED Data
       </label>
       <label>
-        <input type="radio" bind:group={dataSource} value="hybrid" />
+        <input type="radio" bind:group={$stationSource} value="hybrid" />
         Hybrid List
       </label>
     </div>

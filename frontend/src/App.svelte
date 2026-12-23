@@ -20,6 +20,10 @@
   import { loadDateFormat, setDateFormat } from "./dateformat.js";
   import { formatCityName } from "./city.js";
   import { canonicalCountry } from "./countries.js";
+  import {
+    stationSource,
+    stationsForSource,
+  } from "./stationSource.js";
   import { timeZone, toUtc, toZone, nowInZone, setTimeZone, msToZone } from "./timezone.js";
   import FCCList from "./components/FCCList.svelte";
   import FreqList from "./components/FreqList.svelte";
@@ -1536,10 +1540,13 @@
 
     const callsignInput = formData.callSign.trim();
     const callsignUpper = callsignInput.toUpperCase();
-    console.log(`fcclist length is ${fccList.length}`);
+    const stations = stationsForSource($stationSource, fccList, isedList);
+    console.log(
+      `${$stationSource} station list length is ${stations.length}`
+    );
 
-    const match = fccList.find(
-      (station) => station.station.toUpperCase() === callsignUpper
+    const match = stations.find(
+      (station) => stationDataCallSign(station) === callsignUpper
     );
 
     if (match) {
@@ -1569,7 +1576,9 @@
         }
       }
 
-      console.log(`Found FCC station: ${match.station} on ${match.khz} kHz`);
+      console.log(
+        `Found station (${$stationSource}): ${match.station} on ${match.khz} kHz`
+      );
     } else {
       // Not in the FCC list: keep the callsign the operator entered. Only
       // drop the station fields when they belong to a different callsign

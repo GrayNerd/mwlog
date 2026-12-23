@@ -145,7 +145,7 @@
  * @property {number} bearing
  * @property {number} sunrise
  * @property {number} sunset
- * @property {number[] | null} notes
+ * @property {number} notes
  * @property {number} qslInfo
  * @property {number} qslSent
  * @property {number} qslSentDate
@@ -286,6 +286,12 @@
  * @property {string} format4
  * @property {string} format5
  * @property {string} format6
+ * @property {string} timeZone1 - TimeZone1–TimeZone6 select the time zone used for each organization's report item dates and times. Empty or invalid values fall back to the global TimeZone setting.
+ * @property {string} timeZone2
+ * @property {string} timeZone3
+ * @property {string} timeZone4
+ * @property {string} timeZone5
+ * @property {string} timeZone6
  * @property {boolean} showQslInfo - ShowQSLInfo controls whether the logging form shows the QSL block: QSL Info, the sent/paper/email flags with their dates, and the QSL and audio attachment buttons. Off by default; the Custom tab toggles it.
  * @property {boolean} saveWindowGeometry - SaveWindowGeometry controls whether the size and position of all open windows are saved when the application exits. The Save Now button in Appearance saves them immediately regardless.
  * @property {string} qslAttachLocation - QSLAttachLocation is the directory the QSL Attach file dialog opens in. Empty defaults to the user's home directory; a non-empty value must be an existing directory.

@@ -240,6 +240,16 @@ type Settings struct {
 	Format5 string         `json:"format5"`
 	Format6 string         `json:"format6"`
 
+	// TimeZone1–TimeZone6 select the time zone used for each organization's
+	// report item dates and times. Empty or invalid values fall back to the
+	// global TimeZone setting.
+	TimeZone1 string `json:"timeZone1"`
+	TimeZone2 string `json:"timeZone2"`
+	TimeZone3 string `json:"timeZone3"`
+	TimeZone4 string `json:"timeZone4"`
+	TimeZone5 string `json:"timeZone5"`
+	TimeZone6 string `json:"timeZone6"`
+
 	// ShowQSLInfo controls whether the logging form shows the QSL block: QSL
 	// Info, the sent/paper/email flags with their dates, and the QSL and audio
 	// attachment buttons. Off by default; the Custom tab toggles it.
@@ -421,6 +431,17 @@ func (s Settings) normalized() Settings {
 	}
 	if !containsString(timeZoneChoices, s.TimeZone) {
 		s.TimeZone = TimeZoneUTC
+	}
+	for _, zone := range []*string{
+		&s.TimeZone1, &s.TimeZone2, &s.TimeZone3,
+		&s.TimeZone4, &s.TimeZone5, &s.TimeZone6,
+	} {
+		trimmed := strings.TrimSpace(*zone)
+		if containsString(timeZoneChoices, trimmed) {
+			*zone = trimmed
+		} else {
+			*zone = ""
+		}
 	}
 	if !containsString(dateFormatChoices, s.DateFormat) {
 		s.DateFormat = DateFormatISO

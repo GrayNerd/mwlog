@@ -116,6 +116,7 @@ executable are migrated into the active directory on first run.
   "credit1": "", "credit2": "", "credit3": "", "credit4": "", "credit5": "", "credit6": "",
   "formats": [],
   "format1": "", "format2": "", "format3": "", "format4": "", "format5": "", "format6": "",
+  "timeZone1": "", "timeZone2": "", "timeZone3": "", "timeZone4": "", "timeZone5": "", "timeZone6": "",
   "showQslInfo": false,
   "saveWindowGeometry": false,
   "qslAttachLocation": "",
@@ -130,8 +131,10 @@ executable are migrated into the active directory on first run.
   `dark` for Blue Mode and `neutral` for Dark Mode.
 - `distanceUnit`: `km` | `mi`.
 - `timeZone`: `UTC`, `Newfoundland`, `Atlantic`, `Eastern`, `Central`,
-  `Mountain`, `Pacific`, `Alaska`, `Hawaii-Aleutian`, or a no-DST zone
-  (`Saskatchewan`, `Alberta`, `BritishColumbia`, `Yukon`, `Arizona`).
+  `Mountain`, `Pacific`, `Alaska`, `Hawaii-Aleutian`, or a fixed zone
+  (`Saskatchewan` UTC-6, `Alberta` UTC-6 permanent daylight time,
+  `BritishColumbia` UTC-7 permanent daylight time, `Yukon` UTC-7, `Arizona`
+  UTC-7).
 - `dateFormat`: `YYYY-MM-DD` | `MM-DD-YYYY` | `DD-MM-YYYY`. Stored dates are
   always ISO; this only controls display and manual date entry.
 - `frequency10kHz` / `frequency9kHz`: channel plans shown in the main list
@@ -147,7 +150,10 @@ executable are migrated into the active directory on first run.
   tab's Formats box. `format` may contain `{field}` placeholders naming any
   loggings database column plus `{credit}`; unknown fields are rejected when
   generating a report. `format1`–`format6` select which named format each
-  organization uses.
+  organization uses. `timeZone1`–`timeZone6` select each organization's report
+  time zone (kept blank when unset; blank falls back to the global `timeZone`
+  when generating) and drive the UTC-to-local date/time conversion and date
+  filter for its report items.
 - `showQslInfo`: whether the logging form shows its QSL block. Defaults to
   false (hidden); the Custom tab toggles it and Save emits
   `customFieldsChanged`, which also carries it.
@@ -185,7 +191,8 @@ executable are migrated into the active directory on first run.
   (`time.LoadLocation` with embedded `time/tzdata`) apply DST for the date.
   Saskatchewan, Alberta, British Columbia, Yukon and Arizona are fixed no-DST
   zones (`timeZoneFixedOffsets` in `timezone.go`; `offsetMinutes` entries in
-  `timezone.js`).
+  `timezone.js`). Alberta and British Columbia now stay on permanent daylight
+  time year-round (Alberta UTC-6, British Columbia UTC-7).
 - **Dates are stored ISO.** All logging date fields (main Date, Date Sent,
   Received) are text inputs showing the configured `dateFormat` with a
   built-in calendar popup (the WebKitGTK native date picker proved unreliable).

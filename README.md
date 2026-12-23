@@ -41,7 +41,9 @@ A step-by-step guide with screen captures is in
 - **FCC and ISED station databases** — download and search the FCC MW station
   database and Canada’s ISED AM table, filtered by frequency. The list can show
   FCC data, ISED data, or a hybrid that uses ISED for Canadian stations and FCC
-  data for the rest. Double-click a station row to pre-fill the logging form.
+  data for the rest. Double-click a station row to pre-fill the logging form;
+  typing a call sign in the logging form looks it up in whichever list source
+  is selected.
 - **Map view** — colour logged countries red and US states/Canadian provinces
   green, with markers and hover labels for logged stations.
 - **Location information** — automatic distance, bearing, sunrise and sunset
@@ -165,8 +167,9 @@ wails3 build DEV=true GOOS=windows  # Development cross-compile
     Sunrise and sunset are shown in the same zone. Choices: UTC, Newfoundland,
     Atlantic, Eastern, Central, Mountain, Pacific, Alaska, and Hawaii–Aleutian
     (which observe daylight saving time except UTC and Hawaii–Aleutian), plus
-    no-DST choices **Saskatchewan** (UTC-6), **Alberta** (UTC-7),
-    **British Columbia** (UTC-8), **Yukon** (UTC-7), and **Arizona** (UTC-7).
+    no-DST choices **Saskatchewan** (UTC-6), **Alberta** (UTC-6, permanent
+    daylight time), **British Columbia** (UTC-7, permanent daylight time),
+    **Yukon** (UTC-7), and **Arizona** (UTC-7).
 - **Appearance**
   - **Theme** — Light Mode, Blue Mode, or Dark Mode.
   - **Save Window Size/Position on Exit** — when ticked, the size and position
@@ -199,22 +202,32 @@ when **Save Settings** is pressed.
 
 ### Reporting
 
-- **Reporting** — three columns of six rows: **Organization** labels for
+- **Reporting** — four columns of six rows: **Organization** labels for
   **Report 1** to **Report 6** (they become the checkboxes in the logging
-  form's **Reports** box), **Credit** values, and a **Format** combobox that
-  selects one of the named formats defined below for each organization.
+  form's **Reports** box), **Credit** values, a **Format** combobox that
+  selects one of the named formats defined below for each organization, and a
+  **TimeZone** combobox listing the Settings time zones. The organization's
+  TimeZone controls the UTC-to-local conversion (and date filtering) of its
+  report items. Empty Format and TimeZone comboboxes stay blank; a blank
+  TimeZone falls back to the General time zone when the report is generated.
 - **Formats** — named report line templates. **Add Format** adds a row with a
   **Name** (up to 15 characters) and a **Format** string (up to 200
-  characters). Use `{field}` placeholders naming loggings database columns
-  (for example `{call_sign}`, `{frequency}`, `{date_heard}`, `{notes}`) and
-  `{credit}` for the organization row's Credit value. A date format pattern
-  such as `{DD/MM/YYYY}` (22/12/2026) or `{MMM DD}` (DEC 22) can be used in
-  place of `date_heard`; tokens are `YYYY`, `YY`, `MMMM`, `MMM`, `MM`, `M`,
-  `DD`, `DDD`, `D`. A custom label defined for `Extra 1`–`Extra 4` on the
-  Custom tab can be used as a placeholder for that extra field (for example
-  `{blah}` when Extra 1 is labelled `blah`). Pressing Tab in the Format field
-  inserts `\t`; each `\t` starts a new report column. Unknown placeholders are
-  rejected when a report is generated.
+  characters). Use `{field}` placeholders named like the CSV import mapping
+  labels — for example `{CallSign}`, `{Frequency}`, `{Date}`, `{Time}`,
+  `{State}`, `{QSLInfo}`, `{QSLSent}`, `{DateSent}`, `{PaperQSL}`,
+  `{ElectronicQSL}`, `{DateRcvd}`, `{Notes}` — and `{credit}` for the
+  organization row's Credit value. Database column names such as
+  `{call_sign}` are still accepted. A date format pattern such as
+  `{DD/MM/YYYY}` (22/12/2026) or `{MMM DD}` (DEC 22) can be used in place of
+  the date field; tokens are `YYYY`, `YY`, `MMMM`, `MMM`, `MM`, `M`, `DD`,
+  `DDD`, `D`. A custom label defined for `Extra 1`–`Extra 4` on the Custom
+  tab can be used as a placeholder for that extra field (for example `{blah}`
+  when Extra 1 is labelled `blah`). Use `\c` to start a new report column
+  (for example `{CallSign}\c{Frequency}`). Typing `{` in a Format field shows
+  a list of matching available fields; clicking one or pressing Tab on the
+  highlighted field inserts the field and closing `}`; Extra 1–4 appear under
+  their custom labels and the report checkboxes are not listed in the
+  suggestions. Unknown placeholders are rejected when a report is generated.
 
 ### Radio
 
@@ -260,7 +273,9 @@ when no FCC list exists yet, the dialog opens automatically.
 
 The FCC list header’s **FCC Data**, **ISED Data** and **Hybrid List** buttons
 choose which stored list the table shows. **Hybrid List** uses ISED data for
-Canadian stations and FCC data for all other countries.
+Canadian stations and FCC data for all other countries. The logging form’s
+call-sign lookup uses the same selected source: FCC only, ISED only, or the
+hybrid combination.
 
 ISED rows whose call sign starts with a digit are skipped unless the digits are
 followed by a legal Canadian or US call sign (for example `850CFSR`); those are
@@ -285,7 +300,7 @@ delimiter is set, then map CSV columns to logging fields.
   **Reload** if the file uses a different separator.
 - If the CSV has no recognizable header row, columns are named `Column 1`,
   `Column 2`, etc.
-- The **Notes** field can be built from up to 4 CSV columns, joined with spaces.
+- The **Notes** field maps to one CSV column, like the other fields.
 - Mappings are also available for **QSL Info**, **QSL Sent**, **Date Sent**,
   **Paper QSL**, **Electronic QSL**, **Date Rcvd**, **Extra 1–4**,
   **Report 1–6**, **Location**, **Receiver**, and **Antenna**. Checkbox fields
@@ -334,11 +349,11 @@ Choose **Reports** (`Ctrl+R`) from the app menu to open the Reports window:
   organization's format. Dates and times in the report follow the logging
   form's rules: `date_heard`/`time_heard` and date-format placeholders are
   converted from stored UTC to the selected time zone. That first field becomes
-  its own column and the rest forms a second. If the format contains
-  `\t` separators, each tab-delimited segment becomes its own column and the
-  last column wraps. Each line is the format with every placeholder replaced
-  by the logging's value (and `{credit}` by the organization's credit); a blank
-  line separates loggings.
+  its own column and the rest forms a second. If the format contains `\c`
+  separators, each column-marker segment becomes its own column and the last
+  column wraps. Each line is the format with every placeholder replaced by the
+  logging's value (and `{credit}` by the organization's credit); a blank line
+  separates loggings.
 - **Print** opens the system print dialog and records today as the
   organization's last report date (then clears the report); **OK** (or the
   window's close button) closes the window without saving anything.
@@ -434,6 +449,12 @@ Example `settings.json`:
   "format4": "",
   "format5": "",
   "format6": "",
+  "timeZone1": "UTC",
+  "timeZone2": "UTC",
+  "timeZone3": "UTC",
+  "timeZone4": "UTC",
+  "timeZone5": "UTC",
+  "timeZone6": "UTC",
   "showQslInfo": false,
   "saveWindowGeometry": false,
   "qslAttachLocation": "",
@@ -456,7 +477,9 @@ custom labels for the logging form's extra fields (empty hides the field);
 `report1`–`report6` hold the labels for the logging form's report checkboxes
 (empty hides that checkbox), listed in the Organization column. `credit1`–`credit6` are the Credit column values. `formats` is the list of named report
 templates (`name` and `format`), and `format1`–`format6` select which of those
-names each organization uses. `showQslInfo` controls whether the logging form
+names each organization uses. `timeZone1`–`timeZone6` select the report time
+zone per organization (blank falls back to `timeZone` when generating).
+`showQslInfo` controls whether the logging form
 shows its QSL block. `saveWindowGeometry` controls saving all open windows'
 size and position on exit (the Save Now button saves them immediately; saved
 geometry lives in `WindowGeometry.json`). `qslAttachLocation`, `audioLoadLocation`,

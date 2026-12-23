@@ -94,6 +94,12 @@
     format4: "",
     format5: "",
     format6: "",
+    timeZone1: "",
+    timeZone2: "",
+    timeZone3: "",
+    timeZone4: "",
+    timeZone5: "",
+    timeZone6: "",
     showQslInfo: false,
     qslAttachLocation: "",
     audioLoadLocation: "",
@@ -191,36 +197,56 @@
     }
   }
 
-  // In the Format field a tab is shown as the two characters \t (which the
-  // report generator treats as a column separator) instead of moving focus.
+  // In the Format field, Tab accepts the highlighted suggestion when the
+  // field dropdown is open; otherwise it behaves normally (moves focus).
+  // Arrow keys move the highlighted suggestion.
   async function handleFormatKeydown(event, index) {
-    if (event.key !== "Tab") return;
-    event.preventDefault();
-    const el = event.currentTarget;
-    const value = settings.formats[index].format ?? "";
-    const start = el.selectionStart ?? value.length;
-    const end = el.selectionEnd ?? start;
-    const next = value.slice(0, start) + "\\t" + value.slice(end);
-    settings.formats[index].format = next;
-    await tick();
-    el.selectionStart = el.selectionEnd = start + 2;
+    if (!fieldSuggest || fieldSuggest.index !== index) return;
+    const count = fieldSuggest.fields.length;
+    if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+      event.preventDefault();
+      fieldSuggest = {
+        ...fieldSuggest,
+        active: (fieldSuggest.active + 1) % count,
+      };
+      return;
+    }
+    if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+      event.preventDefault();
+      fieldSuggest = {
+        ...fieldSuggest,
+        active: (fieldSuggest.active - 1 + count) % count,
+      };
+      return;
+    }
+    if (event.key === "Tab") {
+      const field =
+        fieldSuggest.fields[fieldSuggest.active] ?? fieldSuggest.fields[0];
+      if (field) {
+        event.preventDefault();
+        await chooseSuggestedField(field);
+      }
+    }
   }
 
   function handleFormatInput(event, index) {
     const el = event.currentTarget;
     const raw = el.value;
+    activeFormatIndex = index;
     if (!raw.includes("\t")) {
       settings.formats[index].format = raw;
+      updateFieldSuggest(index, raw, el.selectionStart ?? raw.length);
       return;
     }
-    // A pasted tab is shown as \t too.
+    // A pasted tab is shown as \c (column separator) too.
     const start = el.selectionStart ?? raw.length;
     const tabsBefore = (raw.slice(0, start).match(/\t/g) || []).length;
-    const next = raw.replace(/\t/g, "\\t");
+    const next = raw.replace(/\t/g, "\\c");
     settings.formats[index].format = next;
     const pos = start + tabsBefore;
     tick().then(() => {
       el.selectionStart = el.selectionEnd = pos;
+      updateFieldSuggest(index, next, pos);
     });
   }
 
@@ -321,6 +347,101 @@
   // Warning dialog used to reject an invalid File Locations path.
   let warningMessage = $state("");
   let warningButton = $state();
+
+  // fieldSuggest is the inline suggestion list shown when the user types "{"
+  // in a Format field; availableReportFields are the placeholders it offers.
+  // Report checkboxes are excluded and Extra 1–4 appear under their
+  // user-defined labels.
+  let activeFormatIndex = $state(0);
+  let fieldSuggest = $state(null);
+
+  let availableReportFields = $derived.by(() => {
+    const fields = [
+      "Date",
+      "Time",
+      "Frequency",
+      "CallSign",
+      "City",
+      "State",
+      "Country",
+      "Power",
+      "Latitude",
+      "Longitude",
+      "Distance",
+      "Bearing",
+      "Sunrise",
+      "Sunset",
+      "QSLInfo",
+      "QSLSent",
+      "DateSent",
+      "PaperQSL",
+      "ElectronicQSL",
+      "DateRcvd",
+      "Location",
+      "Receiver",
+      "Antenna",
+      "Notes",
+      "Credit",
+    ];
+    for (const label of [
+      settings.extra1,
+      settings.extra2,
+      settings.extra3,
+      settings.extra4,
+    ]) {
+      const name = String(label || "").trim();
+      if (name && !fields.includes(name)) fields.push(name);
+    }
+    return fields;
+  });
+
+  function formatToken(field) {
+    return `{${field}}`;
+  }
+
+  // updateFieldSuggest shows the available fields when the text before the
+  // cursor has an unmatched "{", filtered by what has been typed after it.
+  function updateFieldSuggest(index, value, cursor) {
+    const before = value.slice(0, cursor);
+    const open = before.lastIndexOf("{");
+    if (open === -1 || before.slice(open + 1).includes("}")) {
+      fieldSuggest = null;
+      return;
+    }
+    const prefix = before.slice(open + 1).trim().toLowerCase();
+    const compactPrefix = prefix.replace(/\s+/g, "");
+    const fields = availableReportFields.filter((field) => {
+      const lower = field.toLowerCase();
+      return (
+        lower.startsWith(prefix) ||
+        lower.replace(/\s+/g, "").startsWith(compactPrefix)
+      );
+    });
+    if (fields.length === 0) {
+      fieldSuggest = null;
+      return;
+    }
+    fieldSuggest = { index, start: open, end: cursor, fields, active: 0 };
+  }
+
+  async function chooseSuggestedField(field) {
+    if (!fieldSuggest) return;
+    const { index, start, end } = fieldSuggest;
+    const value = settings.formats[index].format ?? "";
+    const token = formatToken(field);
+    settings.formats[index].format =
+      value.slice(0, start) + token + value.slice(end);
+    fieldSuggest = null;
+    await tick();
+    const el = document.getElementById(`format-text-${index}`);
+    if (el) {
+      el.focus();
+      const pos = start + token.length;
+      el.selectionStart = pos;
+      el.selectionEnd = pos;
+    }
+  }
+
 
   function showWarning(text) {
     warningMessage = text;
@@ -524,7 +645,7 @@
       settings.formats = Array.isArray(settings.formats)
         ? settings.formats.map((fmt) => ({
             name: fmt?.name || "",
-            format: String(fmt?.format || "").replace(/\t/g, "\\t"),
+            format: String(fmt?.format || "").replace(/\t/g, "\\c"),
           }))
         : [];
       settings.format1 = settings.format1 || "";
@@ -533,6 +654,12 @@
       settings.format4 = settings.format4 || "";
       settings.format5 = settings.format5 || "";
       settings.format6 = settings.format6 || "";
+      settings.timeZone1 = settings.timeZone1 || "";
+      settings.timeZone2 = settings.timeZone2 || "";
+      settings.timeZone3 = settings.timeZone3 || "";
+      settings.timeZone4 = settings.timeZone4 || "";
+      settings.timeZone5 = settings.timeZone5 || "";
+      settings.timeZone6 = settings.timeZone6 || "";
       settings.qslAttachLocation = settings.qslAttachLocation || "";
       settings.audioLoadLocation = settings.audioLoadLocation || "";
       settings.importCsvLocation = settings.importCsvLocation || "";
@@ -696,7 +823,10 @@
   // Handle Escape key to close the settings window
   function handleKeydown(event) {
     if (event.key === "Escape") {
-      if (warningMessage) {
+      if (fieldSuggest) {
+        event.preventDefault();
+        fieldSuggest = null;
+      } else if (warningMessage) {
         closeWarning();
       } else if (entryDialog) {
         closeEntryDialog();
@@ -1384,7 +1514,7 @@
                   aria-label="Format 1"
                   bind:value={settings.format1}
                 >
-                  <option value="">(none)</option>
+                  <option value=""></option>
                   {#each formatNames as name (name)}
                     <option value={name}>{name}</option>
                   {/each}
@@ -1394,7 +1524,7 @@
                   aria-label="Format 2"
                   bind:value={settings.format2}
                 >
-                  <option value="">(none)</option>
+                  <option value=""></option>
                   {#each formatNames as name (name)}
                     <option value={name}>{name}</option>
                   {/each}
@@ -1404,7 +1534,7 @@
                   aria-label="Format 3"
                   bind:value={settings.format3}
                 >
-                  <option value="">(none)</option>
+                  <option value=""></option>
                   {#each formatNames as name (name)}
                     <option value={name}>{name}</option>
                   {/each}
@@ -1414,7 +1544,7 @@
                   aria-label="Format 4"
                   bind:value={settings.format4}
                 >
-                  <option value="">(none)</option>
+                  <option value=""></option>
                   {#each formatNames as name (name)}
                     <option value={name}>{name}</option>
                   {/each}
@@ -1424,7 +1554,7 @@
                   aria-label="Format 5"
                   bind:value={settings.format5}
                 >
-                  <option value="">(none)</option>
+                  <option value=""></option>
                   {#each formatNames as name (name)}
                     <option value={name}>{name}</option>
                   {/each}
@@ -1434,9 +1564,72 @@
                   aria-label="Format 6"
                   bind:value={settings.format6}
                 >
-                  <option value="">(none)</option>
+                  <option value=""></option>
                   {#each formatNames as name (name)}
                     <option value={name}>{name}</option>
+                  {/each}
+                </select>
+              </div>
+              <div class="report-column">
+                <div class="report-column-header">TimeZone</div>
+                <select
+                  class="input-field"
+                  aria-label="TimeZone 1"
+                  bind:value={settings.timeZone1}
+                >
+                  <option value=""></option>
+                  {#each TIMEZONE_OPTIONS as option (option.value)}
+                    <option value={option.value}>{option.label}</option>
+                  {/each}
+                </select>
+                <select
+                  class="input-field"
+                  aria-label="TimeZone 2"
+                  bind:value={settings.timeZone2}
+                >
+                  <option value=""></option>
+                  {#each TIMEZONE_OPTIONS as option (option.value)}
+                    <option value={option.value}>{option.label}</option>
+                  {/each}
+                </select>
+                <select
+                  class="input-field"
+                  aria-label="TimeZone 3"
+                  bind:value={settings.timeZone3}
+                >
+                  <option value=""></option>
+                  {#each TIMEZONE_OPTIONS as option (option.value)}
+                    <option value={option.value}>{option.label}</option>
+                  {/each}
+                </select>
+                <select
+                  class="input-field"
+                  aria-label="TimeZone 4"
+                  bind:value={settings.timeZone4}
+                >
+                  <option value=""></option>
+                  {#each TIMEZONE_OPTIONS as option (option.value)}
+                    <option value={option.value}>{option.label}</option>
+                  {/each}
+                </select>
+                <select
+                  class="input-field"
+                  aria-label="TimeZone 5"
+                  bind:value={settings.timeZone5}
+                >
+                  <option value=""></option>
+                  {#each TIMEZONE_OPTIONS as option (option.value)}
+                    <option value={option.value}>{option.label}</option>
+                  {/each}
+                </select>
+                <select
+                  class="input-field"
+                  aria-label="TimeZone 6"
+                  bind:value={settings.timeZone6}
+                >
+                  <option value=""></option>
+                  {#each TIMEZONE_OPTIONS as option (option.value)}
+                    <option value={option.value}>{option.label}</option>
                   {/each}
                 </select>
               </div>
@@ -1481,12 +1674,40 @@
                     class="input-field format-textarea"
                     rows="2"
                     value={fmt.format}
+                    onfocus={() => (activeFormatIndex = index)}
                     oninput={(event) => handleFormatInput(event, index)}
                     onkeydown={(event) => handleFormatKeydown(event, index)}
+                    onblur={() => (fieldSuggest = null)}
                     maxlength="200"
                     spellcheck="false"
-                    placeholder="&#123;call_sign&#125;&#92;t&#123;frequency&#125; kHz &#123;credit&#125;"
+                    placeholder="&#123;call_sign&#125;&#92;c&#123;frequency&#125; kHz &#123;credit&#125;"
                   ></textarea>
+                  {#if fieldSuggest && fieldSuggest.index === index}
+                    <div
+                      class="field-suggestions"
+                      role="listbox"
+                      aria-label="Available fields"
+                    >
+                      {#each fieldSuggest.fields as field, fieldIndex (field)}
+                        <button
+                          type="button"
+                          class="field-choice"
+                          class:active={fieldSuggest.active === fieldIndex}
+                          role="option"
+                          aria-selected={fieldSuggest.active === fieldIndex}
+                          onmouseenter={() =>
+                            (fieldSuggest = {
+                              ...fieldSuggest,
+                              active: fieldIndex,
+                            })}
+                          onmousedown={(event) => event.preventDefault()}
+                          onclick={() => chooseSuggestedField(field)}
+                        >
+                          {formatToken(field)}
+                        </button>
+                      {/each}
+                    </div>
+                  {/if}
                 </div>
               </div>
             {/each}
@@ -1495,18 +1716,6 @@
                 Add Format
               </button>
             </div>
-            <p class="hint formats-hint">
-              Use <code>&#123;field&#125;</code> placeholders naming a loggings
-              column (for example <code>&#123;call_sign&#125;</code>,
-              <code>&#123;frequency&#125;</code>,
-              <code>&#123;date_heard&#125;</code>) or
-              <code>&#123;credit&#125;</code> for the organization's credit.
-              A date format such as <code>&#123;DD/MM/YYYY&#125;</code> or
-              <code>&#123;MMM DD&#125;</code> formats date_heard (tokens YYYY,
-              YY, MMMM, MMM, MM, M, DD, D). A custom label set for Extra 1–4 on
-              the Custom tab can be used as a placeholder too. Press Tab to
-              insert <code>\t</code>; each tab starts a new report column.
-            </p>
           </fieldset>
         </div>
       {/if}
@@ -1687,6 +1896,7 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
+    min-width: 0;
   }
 
   .input-group {
@@ -1837,6 +2047,8 @@
     display: flex;
     flex-direction: column;
     gap: 3px;
+    min-width: 0;
+    box-sizing: border-box;
   }
 
   .settings-group legend {
@@ -1925,9 +2137,16 @@
   /* Two columns of report labels share the tab's width, so their labels
      shrink from the usual 110px to leave room for the inputs. */
   .report-grid {
-    display: flex;
-    align-items: flex-start;
-    gap: 16px;
+    display: grid;
+    grid-template-columns:
+      minmax(0, 1.15fr)
+      minmax(0, 1fr)
+      minmax(0, 1fr)
+      minmax(0, 1.05fr);
+    align-items: start;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
   }
 
   .report-column {
@@ -1936,31 +2155,57 @@
     /* Same spacing as the extra fields, which sit in a settings-group with
        a 3px gap. */
     gap: 3px;
-    flex: 1 1 0;
     min-width: 0;
+    width: 100%;
+  }
+
+  .report-column .input-group {
+    gap: 4px;
+    min-width: 0;
+    width: 100%;
   }
 
   .report-grid .input-label {
-    min-width: 64px;
+    flex: 0 0 52px;
+    width: 52px;
+    min-width: 52px;
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+
+  .report-grid input.input-field {
+    padding: 2px 4px;
+    font-size: 0.78rem;
+  }
+
+  .report-grid select.input-field {
+    padding: 0 16px 0 4px;
+    font-size: 0.74rem;
+    background-position: right 4px center;
   }
 
   /* The bare Credit inputs are column items, so flex:1 must not stretch them
      vertically; the column's stretch already gives them full width. */
-  .report-column > .input-field {
-    flex: 0 0 auto;
+  .report-column > .input-field,
+  .report-column .input-group .input-field {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
   }
 
   .report-column-header {
-    font-size: 0.8rem;
+    font-size: 0.72rem;
     font-weight: 700;
     color: var(--accent);
     text-align: center;
   }
 
   /* Center "Organization" over the inputs rather than over their labels:
-     skip the label column (64px) and its 8px gap. */
+     skip the label column (52px) and its 4px gap. */
   .report-column-header-labeled {
-    padding-left: 72px;
+    padding-left: 56px;
   }
 
   .format-entry {
@@ -2001,6 +2246,26 @@
     flex-direction: column;
     gap: 3px;
     min-width: 0;
+    position: relative;
+  }
+
+  .field-suggestions {
+    position: absolute;
+    top: calc(100% + 2px);
+    left: 0;
+    right: 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    max-height: 180px;
+    overflow-y: auto;
+    padding: 6px;
+    box-sizing: border-box;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
   }
 
   .format-textarea {
@@ -2058,7 +2323,22 @@
   .format-actions {
     display: flex;
     justify-content: flex-start;
+    gap: 8px;
     margin-top: 2px;
+  }
+
+  .field-choice {
+    padding: 4px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  .field-choice.active {
+    border-color: var(--accent);
+    background: var(--bg-hover);
   }
 
   .formats-empty {
@@ -2067,9 +2347,6 @@
     color: var(--fg-dim);
   }
 
-  .formats-hint {
-    margin: 2px 0 0 0;
-  }
 
   .control-lines-row {
     display: flex;

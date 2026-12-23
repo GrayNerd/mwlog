@@ -63,7 +63,7 @@ type LoggingImportMapping struct {
 	Bearing     int    `json:"bearing"`
 	Sunrise     int    `json:"sunrise"`
 	Sunset      int    `json:"sunset"`
-	Notes       []int  `json:"notes"`
+	Notes       int    `json:"notes"`
 	QSLInfo     int    `json:"qslInfo"`
 	QSLSent     int    `json:"qslSent"`
 	QSLSentDate int    `json:"qslSentDate"`
@@ -430,7 +430,7 @@ func (a *App) ImportLoggingCSV(mapping LoggingImportMapping) (int, error) {
 		bearing := strings.TrimSpace(mappedValue(row, mapping.Bearing))
 		sunrise := strings.TrimSpace(mappedValue(row, mapping.Sunrise))
 		sunset := strings.TrimSpace(mappedValue(row, mapping.Sunset))
-		notes := buildImportedNotes(row, mapping.Notes)
+		notes := strings.TrimSpace(mappedValue(row, mapping.Notes))
 		qslInfo := strings.TrimSpace(mappedValue(row, mapping.QSLInfo))
 		qslSent := importedBool(mappedValue(row, mapping.QSLSent))
 		qslSentDate := normalizeImportedDate(mappedValue(row, mapping.QSLSentDate))
@@ -532,20 +532,6 @@ func mappedValue(row []string, index int) string {
 	return row[index]
 }
 
-func buildImportedNotes(row []string, indexes []int) string {
-	parts := make([]string, 0, 4)
-	for i, idx := range indexes {
-		if i >= 4 {
-			break
-		}
-		value := strings.TrimSpace(mappedValue(row, idx))
-		if value != "" {
-			parts = append(parts, value)
-		}
-	}
-	return strings.Join(parts, " ")
-}
-
 func parseOptionalFloat(value string) (float64, bool) {
 	value = strings.TrimSpace(value)
 	if value == "" {
@@ -611,8 +597,8 @@ var timeZoneOffsets = map[string]int{
 	"Alaska":          -540,
 	"Hawaii-Aleutian": -600,
 	"Saskatchewan":    -360,
-	"Alberta":         -420,
-	"BritishColumbia": -480,
+	"Alberta":         -360,
+	"BritishColumbia": -420,
 	"Yukon":           -420,
 	"Arizona":         -420,
 }

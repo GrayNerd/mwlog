@@ -81,7 +81,7 @@ func TestGenerateReportRendersFieldsAndCredit(t *testing.T) {
 	}
 }
 
-// TestGenerateReportTabColumns checks that literal \t (and real tabs) in a
+// TestGenerateReportTabColumns checks that literal \c column markers in a
 // format split the row into columns.
 func TestGenerateReportTabColumns(t *testing.T) {
 	app := newReportTestApp(t, Settings{
@@ -90,11 +90,11 @@ func TestGenerateReportTabColumns(t *testing.T) {
 		Formats: []ReportFormat{
 			{
 				Name:   "Tabbed",
-				Format: `{frequency}\t{call_sign}\t{date_heard} {city} ({credit})`,
+				Format: `{frequency}\c{call_sign}\c{date_heard} {city} ({credit})`,
 			},
 			{
 				Name:   "RealTab",
-				Format: "{frequency}\t{call_sign}",
+				Format: `{frequency}\c{call_sign}`,
 			},
 		},
 		Format1: "Tabbed",
@@ -133,7 +133,7 @@ func TestGenerateReportDatePatterns(t *testing.T) {
 		Formats: []ReportFormat{
 			{
 				Name:   "Dates",
-				Format: `{call_sign}\t{DD/MM/YYYY}\t{MMM DD}\t{YYYY-MM-DD}`,
+				Format: `{call_sign}\c{DD/MM/YYYY}\c{MMM DD}\c{YYYY-MM-DD}`,
 			},
 			{
 				Name:   "First Date",
@@ -172,7 +172,7 @@ func TestGenerateReportConvertsUTCToTimeZone(t *testing.T) {
 		Report1:  "Club A",
 		TimeZone: TimeZoneCentral,
 		Formats: []ReportFormat{
-			{Name: "TZ", Format: `{date_heard}\t{time_heard}\t{DD/MM/YYYY}\t{MMM DD}`},
+			{Name: "TZ", Format: `{date_heard}\c{time_heard}\c{DD/MM/YYYY}\c{MMM DD}`},
 		},
 		Format1: "TZ",
 	})
@@ -199,6 +199,78 @@ func TestGenerateReportConvertsUTCToTimeZone(t *testing.T) {
 	}
 }
 
+// TestGenerateReportOrganizationTimeZone checks that an organization's own
+// TimeZone setting selects the date/time conversion used for its report items,
+// falling back to the global setting when unset.
+func TestGenerateReportOrganizationTimeZone(t *testing.T) {
+	app := newReportTestApp(t, Settings{
+		TimeZone:  TimeZoneUTC,
+		Report1:   "Org1",
+		Report2:   "Org2",
+		TimeZone2: TimeZoneCentral,
+		Formats: []ReportFormat{
+			{Name: "TZ", Format: `{Date} {Time}`},
+		},
+		Format1: "TZ",
+		Format2: "TZ",
+	})
+	addReportLogging(t, app, "CBK", "2027-01-01", "0420", [6]int{1, 1, 0, 0, 0, 0})
+
+	report1, err := app.GenerateReport(1, "", "")
+	if err != nil {
+		t.Fatalf("GenerateReport(1) returned an error: %v", err)
+	}
+	if len(report1.Items) != 1 ||
+		!equalStrings(report1.Items[0].Columns, []string{"2027-01-01", "0420"}) {
+		t.Errorf("org 1 report = %v, want UTC date/time", report1.Items)
+	}
+
+	report2, err := app.GenerateReport(2, "", "")
+	if err != nil {
+		t.Fatalf("GenerateReport(2) returned an error: %v", err)
+	}
+	if len(report2.Items) != 1 ||
+		!equalStrings(report2.Items[0].Columns, []string{"2026-12-31", "2220"}) {
+		t.Errorf("org 2 report = %v, want Central date/time", report2.Items)
+	}
+}
+
+// TestGenerateReportImportFieldLabels checks that report placeholders accept
+// the CSV import mapping labels (e.g. {CallSign}, {QSLInfo}, {DateSent}).
+func TestGenerateReportImportFieldLabels(t *testing.T) {
+	app := newReportTestApp(t, Settings{
+		Report1: "Club A",
+		Formats: []ReportFormat{
+			{
+				Name: "Labels",
+				Format: `{CallSign}\c{State}\c{QSLInfo}\c{QSLSent}\c{DateSent}\c` +
+					`{PaperQSL}\c{ElectronicQSL}\c{DateRcvd}\c{Date}\c{Time}`,
+			},
+		},
+		Format1: "Labels",
+	})
+	addReportLogging(t, app, "CBK", "2026-12-22", "1200", [6]int{1, 0, 0, 0, 0, 0})
+	if _, err := app.db.Exec(
+		`UPDATE loggings SET state='SK', qsl_info='via bureau', qsl_sent=1,
+		 qsl_sent_date='2026-12-20', qsl_paper=1, qsl_email=0,
+		 date_rcvd='2026-12-25' WHERE call_sign='CBK'`,
+	); err != nil {
+		t.Fatalf("could not set qsl fields: %v", err)
+	}
+
+	report, err := app.GenerateReport(1, "", "")
+	if err != nil {
+		t.Fatalf("GenerateReport returned an error: %v", err)
+	}
+	want := []string{
+		"CBK", "SK", "via bureau", "1", "2026-12-20",
+		"1", "0", "2026-12-25", "2026-12-22", "1200",
+	}
+	if len(report.Items) != 1 || !equalStrings(report.Items[0].Columns, want) {
+		t.Errorf("label report = %v, want one row with %v", report.Items, want)
+	}
+}
+
 // TestGenerateReportExtraFieldLabels checks that the custom labels configured
 // for extra1–extra4 can be used as placeholders for those fields.
 func TestGenerateReportExtraFieldLabels(t *testing.T) {
@@ -207,7 +279,7 @@ func TestGenerateReportExtraFieldLabels(t *testing.T) {
 		Extra1:  "blah",
 		Extra2:  "Club ID",
 		Formats: []ReportFormat{
-			{Name: "Extras", Format: `{call_sign}\t{blah}\t{club id}`},
+			{Name: "Extras", Format: `{call_sign}\c{blah}\c{club id}`},
 			{Name: "Case", Format: `{BLAH} {call_sign}`},
 		},
 		Format1: "Extras",

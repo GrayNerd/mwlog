@@ -14,9 +14,9 @@
     { key: "date", label: "Date" },
     { key: "time", label: "Time" },
     { key: "frequency", label: "Frequency" },
-    { key: "callSign", label: "Call Sign" },
+    { key: "callSign", label: "CallSign" },
     { key: "city", label: "City" },
-    { key: "state", label: "State/Province" },
+    { key: "state", label: "State" },
     { key: "country", label: "Country" },
     { key: "power", label: "Power" },
     { key: "latitude", label: "Latitude" },
@@ -25,12 +25,12 @@
     { key: "bearing", label: "Bearing" },
     { key: "sunrise", label: "Sunrise" },
     { key: "sunset", label: "Sunset" },
-    { key: "qslInfo", label: "QSL Info" },
-    { key: "qslSent", label: "QSL Sent" },
-    { key: "qslSentDate", label: "Date Sent" },
-    { key: "qslPaper", label: "Paper QSL" },
-    { key: "qslEmail", label: "Electronic QSL" },
-    { key: "dateRcvd", label: "Date Rcvd" },
+    { key: "qslInfo", label: "QSLInfo" },
+    { key: "qslSent", label: "QSLSent" },
+    { key: "qslSentDate", label: "DateSent" },
+    { key: "qslPaper", label: "PaperQSL" },
+    { key: "qslEmail", label: "ElectronicQSL" },
+    { key: "dateRcvd", label: "DateRcvd" },
     { key: "extra1", label: "Extra 1" },
     { key: "extra2", label: "Extra 2" },
     { key: "extra3", label: "Extra 3" },
@@ -44,6 +44,7 @@
     { key: "location", label: "Location" },
     { key: "receiver", label: "Receiver" },
     { key: "antenna", label: "Antenna" },
+    { key: "notes", label: "Notes" },
   ];
 
   const SEPARATORS = [
@@ -89,7 +90,7 @@
     location: "-1",
     receiver: "-1",
     antenna: "-1",
-    notes: ["-1", "-1", "-1", "-1"],
+    notes: "-1",
   });
   let importing = $state(false);
   let resultMessage = $state("");
@@ -156,9 +157,7 @@
     mapping.location = find("location");
     mapping.receiver = find("receiver");
     mapping.antenna = find("antenna");
-
-    const noteIdx = find("notes", "note");
-    mapping.notes = [noteIdx, "-1", "-1", "-1"];
+    mapping.notes = find("notes", "note");
   }
 
   let loadError = $state("");
@@ -174,7 +173,7 @@
         : "";
     importMode = next?.mode || importMode || "append";
     autoMap(headers);
-    mapping = { ...mapping, notes: [...mapping.notes] };
+    mapping = { ...mapping };
   }
 
   async function loadSelection() {
@@ -257,7 +256,7 @@
         location: Number(mapping.location),
         receiver: Number(mapping.receiver),
         antenna: Number(mapping.antenna),
-        notes: mapping.notes.map((v) => Number(v)),
+        notes: Number(mapping.notes),
       });
       resultError = false;
       resultMessage = `${count} Records Imported`;
@@ -380,20 +379,6 @@
         </select>
       </div>
     {/each}
-
-    <div class="mapping-row notes-row">
-      <div class="field-label">Notes</div>
-      <div class="notes-selects">
-        {#each [0, 1, 2, 3] as noteIndex}
-          <select bind:value={mapping.notes[noteIndex]} disabled={importing || !selection} aria-label={`Notes column ${noteIndex + 1}`}>
-            <option value="-1">(not mapped)</option>
-            {#each headers as header, i}
-              <option value={String(i)}>{header}</option>
-            {/each}
-          </select>
-        {/each}
-      </div>
-    </div>
   </div>
 
   <div class="footer">
@@ -545,19 +530,6 @@
     background-image: var(--select-arrow);
     background-repeat: no-repeat;
     background-position: right 8px center;
-  }
-
-  .notes-row {
-    align-items: start;
-    margin-top: 4px;
-    padding-top: 8px;
-    border-top: 1px solid var(--border);
-  }
-
-  .notes-selects {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
   }
 
   .footer {

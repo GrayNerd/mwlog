@@ -54,8 +54,8 @@ func TestNoDSTZones(t *testing.T) {
 		wantTime string
 	}{
 		{TimeZoneSaskatchewan, "1800"},
-		{TimeZoneAlberta, "1900"},
-		{TimeZoneBritishColumbia, "2000"},
+		{TimeZoneAlberta, "1800"},
+		{TimeZoneBritishColumbia, "1900"},
 		{TimeZoneYukon, "1900"},
 		{TimeZoneArizona, "1900"},
 	}

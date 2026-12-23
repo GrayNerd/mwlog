@@ -15,7 +15,12 @@
     parseDateInput,
     setDateFormat,
   } from "../dateformat.js";
-  import { nowInZone, setTimeZone, timeZone } from "../timezone.js";
+  import {
+    normalizeTimeZone,
+    nowInZone,
+    setTimeZone,
+    timeZone,
+  } from "../timezone.js";
   import { applyTheme } from "../theme.js";
 
   const MONTH_NAMES = [
@@ -190,7 +195,8 @@
     if (printing || !report) return;
     printing = true;
     try {
-      const today = nowInZone($timeZone).date;
+      const org = organizations.find((item) => item.index === selectedOrg);
+      const today = nowInZone(org?.timeZone || $timeZone).date;
       await MarkReportRun(selectedOrg, today);
       await PrintReports();
       // Today becomes the organization's last report date; clear the report
@@ -237,6 +243,9 @@
       organizations = REPORT_KEYS.map((key, i) => ({
         index: i + 1,
         label: String(settings?.[key] ?? "").trim(),
+        timeZone: normalizeTimeZone(
+          settings?.[`timeZone${i + 1}`] || settings?.timeZone
+        ),
       })).filter((org) => org.label !== "");
       // The form always opens blank: no organization or date selected and an
       // empty report.

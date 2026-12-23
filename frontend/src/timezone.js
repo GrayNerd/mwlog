@@ -54,13 +54,13 @@ export const TIMEZONE_OPTIONS = [
   },
   {
     value: "Alberta",
-    label: "Alberta (UTC-7, no DST)",
-    offsetMinutes: -420,
+    label: "Alberta (UTC-6, no DST)",
+    offsetMinutes: -360,
   },
   {
     value: "BritishColumbia",
-    label: "British Columbia (UTC-8, no DST)",
-    offsetMinutes: -480,
+    label: "British Columbia (UTC-7, no DST)",
+    offsetMinutes: -420,
   },
   {
     value: "Yukon",
@@ -98,8 +98,8 @@ const fallbackOffsets = new Map([
   ["Alaska", -540],
   ["Hawaii-Aleutian", -600],
   ["Saskatchewan", -360],
-  ["Alberta", -420],
-  ["BritishColumbia", -480],
+  ["Alberta", -360],
+  ["BritishColumbia", -420],
   ["Yukon", -420],
   ["Arizona", -420],
 ]);

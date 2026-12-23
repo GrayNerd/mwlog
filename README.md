@@ -183,14 +183,17 @@ wails3 build DEV=true GOOS=windows  # Development cross-compile
   - **Logging List** — **Dynamic** (default) fits the logging-list columns to
     the table width and keeps them fixed. **Persistent** lets you drag columns
     into a new order and resize them; that layout is saved and restored across
-    restarts. Switching from Persistent back to Dynamic keeps the reordered
-    fields but recalculates their widths for the current table width.
+    restarts. The table's sort order is saved in either mode and restored with
+    its header arrow on the next launch. Switching from Persistent back to
+    Dynamic keeps the reordered fields but recalculates their widths for the
+    current table width.
   - **Reference List** — the same **Dynamic** (default) / **Persistent**
-    choices for the station reference table, with its own saved order and
-    column widths.
+    choices for the station reference table, with its own saved order, column
+    widths and sort order.
   - **Logbook** — **Dynamic** (default) / **Persistent** choices for the
     Logbook window table. Logbook columns are resizable in both modes;
-    Persistent also remembers column order, widths and hidden columns.
+    Persistent also remembers column order, widths and hidden columns, and the
+    sort order is remembered in either mode.
   - **Save Window Size/Position on Exit** — when ticked, the size and position
     of every open window are saved when the application exits. **Save Now**
     saves the currently open windows immediately. Closed windows keep their
@@ -376,7 +379,8 @@ fields start hidden. The list stays open while boxes are toggled and closes on
 **Esc** or when tabbing to another field. The table uses the same
 Dynamic/Persistent layout behavior as the other lists; Logbook columns can be
 resized in either mode, and Persistent saves order, widths and hidden columns
-in `LogbookLayout.json`.
+in `LogbookLayout.json`. The current column sort order is saved there in either
+mode and restored when the Logbook opens again.
 
 Beside the Filter box is a **Print** box with a **Logbook Format** combobox
 listing the formats defined on Settings → Logbook and a **Print** button. The
@@ -450,9 +454,9 @@ versions are migrated into the active directory.
 | `ReferenceListSource.txt` | Last selected reference-list source         |
 | `ReportDates.json`      | Last date a report was run for each organization |
 | `WindowGeometry.json`   | Saved size and position for each window name  |
-| `LoggingListLayout.json` | Saved logging-list column order and widths   |
-| `ReferenceListLayout.json` | Saved reference-list column order and widths |
-| `LogbookLayout.json`    | Saved Logbook column order, widths and visibility |
+| `LoggingListLayout.json` | Saved logging-list column order, widths and sort order |
+| `ReferenceListLayout.json` | Saved reference-list column order, widths and sort order |
+| `LogbookLayout.json`    | Saved Logbook column order, widths, visibility and sort order |
 
 Example `settings.json`:
 
@@ -541,8 +545,9 @@ saved zone if it is not in that list.
 `DD-MM-YYYY`; stored dates remain ISO. `loggingListMode`, `referenceListMode`
 and `logbookMode` are `dynamic` (default; columns fit the table width and are
 locked) or `persistent` (columns can be reordered and resized). Their order and
-widths are saved in `LoggingListLayout.json`, `ReferenceListLayout.json` and
-`LogbookLayout.json`; the Logbook layout also records hidden columns.
+widths and sort order are saved in `LoggingListLayout.json`,
+`ReferenceListLayout.json` and `LogbookLayout.json`; the Logbook layout also
+records hidden columns.
 `formats` and `logbookFormats` are the named report and Logbook templates from
 the Reporting and Logbook tabs' Formats boxes. `frequency10kHz` and
 `frequency9kHz` select the channel plans shown in the main frequency list; the

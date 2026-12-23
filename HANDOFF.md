@@ -53,9 +53,10 @@ screen captures) and the source.
 | `exportLoggings.go`      | Logging CSV export: date range, separator, save-file dialog, quoted fields |
 | `reports.go`             | Report generation (formats, credits, ordering), last-run dates, printing |
 | `windowgeometry.go`      | Per-window saved size/position (`WindowGeometry.json`), Save Now / on-exit |
-| `logginglistlayout.go`   | Saved logging-list column order/widths (`LoggingListLayout.json`)     |
-| `referencelistlayout.go` | Saved reference-list column order/widths (`ReferenceListLayout.json`) |
-| `logbooklayout.go`       | Saved Logbook column order/widths/visibility (`LogbookLayout.json`)   |
+| `logginglistlayout.go`   | Saved logging-list column order/widths/sort order (`LoggingListLayout.json`) |
+| `referencelistlayout.go` | Saved reference-list column order/widths/sort order (`ReferenceListLayout.json`) |
+| `logbooklayout.go`       | Saved Logbook column order/widths/visibility/sort order (`LogbookLayout.json`) |
+| `tablesort.go`           | Shared persisted Tabulator sorter model and normalization            |
 | `logbookreport.go`       | Logbook format lookup, row formatting in table order, and printing   |
 | `attachments.go`         | QSL/audio attachment pickers, blob storage/view/delete, audio player window |
 | `filedialog.go`          | File picker helper (zenity on Linux, Wails dialog fallback)            |
@@ -75,6 +76,7 @@ screen captures) and the source.
 | `units.js`                        | Distance unit store, distance/coordinate/bearing formatting       |
 | `timezone.js`                     | Time-zone list/store and UTC ↔ zone conversions                    |
 | `dateformat.js`                   | Date-format store, formatting, and typed-date parsing              |
+| `tablesort.js`                    | Tabulator sorter persistence/restore helpers                       |
 | `logginglist.js`                  | Logging-list mode store/options and Dynamic/Persistent helpers      |
 | `referencelist.js`                | Reference-list mode store/options and Dynamic/Persistent helpers    |
 | `logbook.js`                      | Logbook mode store/options and Dynamic/Persistent helpers           |
@@ -152,18 +154,20 @@ executable are migrated into the active directory on first run.
   always ISO; this only controls display and manual date entry.
 - `loggingListMode`: `dynamic` (default; logging-list columns fit the table
   width and are locked) or `persistent` (movable and resizable columns). Saved
-  order and widths live in `LoggingListLayout.json`; the order is used in both
-  modes, while the saved widths are used only in Persistent mode. Save emits
+  order, widths and sort order live in `LoggingListLayout.json`; the order and
+  sort order are used in both modes, while the saved widths are used only in
+  Persistent mode. Save emits
   `loggingListModeChanged`; switching Persistent → Dynamic keeps the field
   order but recalculates widths for the current table width.
 - `referenceListMode`: same `dynamic` (default) / `persistent` behavior for the
-  reference list, saved in `ReferenceListLayout.json`. Save emits
+  reference list, saved in `ReferenceListLayout.json` with the sort order. Save emits
   `referenceListModeChanged`; switching Persistent → Dynamic keeps the field
   order but recalculates widths for the current table width.
 - `logbookMode`: same `dynamic` (default) / `persistent` behavior for the
-  Logbook window table, saved with hidden-column state in `LogbookLayout.json`.
-  Save emits `logbookModeChanged`; switching Persistent → Dynamic keeps the
-  field order and hidden columns but recalculates widths for the current table.
+  Logbook window table, saved with hidden-column state and sort order in
+  `LogbookLayout.json`. Save emits `logbookModeChanged`; switching Persistent
+  → Dynamic keeps the field order, hidden columns and sort order but
+  recalculates widths for the current table.
 - `formats` / `logbookFormats`: arrays of `{ name, format }` templates for the
   Reporting and Logbook tabs. Formats use `{field}` placeholders (Logbook
   accepts every logging column except ID; Reports also accepts `{credit}`),

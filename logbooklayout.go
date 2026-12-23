@@ -21,10 +21,12 @@ type LogbookColumn struct {
 }
 
 // LogbookLayout is the saved order, widths and visibility of the logbook
-// columns. Columns are ordered left to right; Width is in pixels and 0 means
-// no width was saved for that field.
+// columns, plus the persisted sort order. Columns are ordered left to right;
+// Width is in pixels and 0 means no width was saved for that field. Sorters
+// keep Tabulator's sort priority order.
 type LogbookLayout struct {
 	Columns []LogbookColumn `json:"columns"`
+	Sorters []TableSort     `json:"sorters"`
 }
 
 var logbookLayoutMu sync.Mutex
@@ -37,7 +39,10 @@ func logbookLayoutPath() (string, error) {
 // entries, and keeps widths non-negative so a malformed file or request cannot
 // produce an unusable layout.
 func normalizeLogbookLayout(layout LogbookLayout) LogbookLayout {
-	out := LogbookLayout{Columns: make([]LogbookColumn, 0, len(layout.Columns))}
+	out := LogbookLayout{
+		Columns: make([]LogbookColumn, 0, len(layout.Columns)),
+		Sorters: normalizeTableSorts(layout.Sorters),
+	}
 	seen := make(map[string]bool, len(layout.Columns))
 	for _, column := range layout.Columns {
 		field := strings.TrimSpace(column.Field)
@@ -61,18 +66,18 @@ func normalizeLogbookLayout(layout LogbookLayout) LogbookLayout {
 func readLogbookLayout() (LogbookLayout, error) {
 	path, err := logbookLayoutPath()
 	if err != nil {
-		return LogbookLayout{Columns: []LogbookColumn{}}, err
+		return LogbookLayout{Columns: []LogbookColumn{}, Sorters: []TableSort{}}, err
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return LogbookLayout{Columns: []LogbookColumn{}}, nil
+			return LogbookLayout{Columns: []LogbookColumn{}, Sorters: []TableSort{}}, nil
 		}
-		return LogbookLayout{Columns: []LogbookColumn{}}, err
+		return LogbookLayout{Columns: []LogbookColumn{}, Sorters: []TableSort{}}, err
 	}
 	var layout LogbookLayout
 	if err := json.Unmarshal(data, &layout); err != nil {
-		return LogbookLayout{Columns: []LogbookColumn{}}, nil
+		return LogbookLayout{Columns: []LogbookColumn{}, Sorters: []TableSort{}}, nil
 	}
 	return normalizeLogbookLayout(layout), nil
 }

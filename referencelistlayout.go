@@ -20,10 +20,12 @@ type ReferenceListColumn struct {
 }
 
 // ReferenceListLayout is the saved order and widths of the reference list
-// columns. Columns are ordered left to right; Width is in pixels and 0 means
-// no width was saved for that field.
+// columns, plus the persisted sort order. Columns are ordered left to right;
+// Width is in pixels and 0 means no width was saved for that field. Sorters
+// keep Tabulator's sort priority order.
 type ReferenceListLayout struct {
 	Columns []ReferenceListColumn `json:"columns"`
+	Sorters []TableSort           `json:"sorters"`
 }
 
 var referenceListLayoutMu sync.Mutex
@@ -36,7 +38,10 @@ func referenceListLayoutPath() (string, error) {
 // entries, and keeps widths non-negative so a malformed file or request cannot
 // produce an unusable layout.
 func normalizeReferenceListLayout(layout ReferenceListLayout) ReferenceListLayout {
-	out := ReferenceListLayout{Columns: make([]ReferenceListColumn, 0, len(layout.Columns))}
+	out := ReferenceListLayout{
+		Columns: make([]ReferenceListColumn, 0, len(layout.Columns)),
+		Sorters: normalizeTableSorts(layout.Sorters),
+	}
 	seen := make(map[string]bool, len(layout.Columns))
 	for _, column := range layout.Columns {
 		field := strings.TrimSpace(column.Field)
@@ -56,18 +61,18 @@ func normalizeReferenceListLayout(layout ReferenceListLayout) ReferenceListLayou
 func readReferenceListLayout() (ReferenceListLayout, error) {
 	path, err := referenceListLayoutPath()
 	if err != nil {
-		return ReferenceListLayout{Columns: []ReferenceListColumn{}}, err
+		return ReferenceListLayout{Columns: []ReferenceListColumn{}, Sorters: []TableSort{}}, err
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return ReferenceListLayout{Columns: []ReferenceListColumn{}}, nil
+			return ReferenceListLayout{Columns: []ReferenceListColumn{}, Sorters: []TableSort{}}, nil
 		}
-		return ReferenceListLayout{Columns: []ReferenceListColumn{}}, err
+		return ReferenceListLayout{Columns: []ReferenceListColumn{}, Sorters: []TableSort{}}, err
 	}
 	var layout ReferenceListLayout
 	if err := json.Unmarshal(data, &layout); err != nil {
-		return ReferenceListLayout{Columns: []ReferenceListColumn{}}, nil
+		return ReferenceListLayout{Columns: []ReferenceListColumn{}, Sorters: []TableSort{}}, nil
 	}
 	return normalizeReferenceListLayout(layout), nil
 }

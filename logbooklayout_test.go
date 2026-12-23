@@ -19,6 +19,9 @@ func TestLogbookLayoutRoundTrip(t *testing.T) {
 	if len(initial.Columns) != 0 {
 		t.Errorf("initial layout = %v, want no columns", initial.Columns)
 	}
+	if len(initial.Sorters) != 0 {
+		t.Errorf("initial sorters = %v, want none", initial.Sorters)
+	}
 
 	layout := LogbookLayout{Columns: []LogbookColumn{
 		{Field: "callSign", Width: 150, Hidden: false},
@@ -26,7 +29,15 @@ func TestLogbookLayoutRoundTrip(t *testing.T) {
 		{Field: "", Width: 80},
 		{Field: "callSign", Width: 999, Hidden: true},
 		{Field: "notes", Width: -5, Hidden: true},
-	}}
+	},
+		Sorters: []TableSort{
+			{Field: " latitude ", Dir: "DESC"},
+			{Field: "", Dir: "asc"},
+			{Field: "latitude", Dir: "asc"},
+			{Field: "callSign", Dir: "sideways"},
+			{Field: "notes", Dir: "asc"},
+		},
+	}
 	if err := app.SaveLogbookLayout(layout); err != nil {
 		t.Fatalf("SaveLogbookLayout returned an error: %v", err)
 	}
@@ -49,6 +60,16 @@ func TestLogbookLayoutRoundTrip(t *testing.T) {
 		}
 	}
 
+	wantSorters := []TableSort{{Field: "latitude", Dir: "desc"}, {Field: "notes", Dir: "asc"}}
+	if len(got.Sorters) != len(wantSorters) {
+		t.Fatalf("layout sorters = %v, want %v", got.Sorters, wantSorters)
+	}
+	for i := range wantSorters {
+		if got.Sorters[i] != wantSorters[i] {
+			t.Errorf("sorter %d = %+v, want %+v", i, got.Sorters[i], wantSorters[i])
+		}
+	}
+
 	// The layout is stored beside the other per-user data files.
 	path, err := appDataPath(logbookLayoutFile)
 	if err != nil {
@@ -62,7 +83,7 @@ func TestLogbookLayoutRoundTrip(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(filepath.Dir(path), "LogbookLayout.json"), []byte("{not json"), 0o644); err != nil {
 		t.Fatalf("could not write malformed layout: %v", err)
 	}
-	if got, err := app.GetLogbookLayout(); err != nil || len(got.Columns) != 0 {
+	if got, err := app.GetLogbookLayout(); err != nil || len(got.Columns) != 0 || len(got.Sorters) != 0 {
 		t.Errorf("malformed layout = %v, %v; want empty layout", got, err)
 	}
 }

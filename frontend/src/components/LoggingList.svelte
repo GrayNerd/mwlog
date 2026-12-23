@@ -10,6 +10,12 @@
   import { timeZone, toZone } from "../timezone.js";
   import { dateFormat, formatDate } from "../dateformat.js";
   import {
+    normalizeSorters,
+    captureSorters,
+    sortersEqual,
+    applyTableSorters,
+  } from "../tablesort.js";
+  import {
     loggingListMode,
     loadLoggingListMode,
     normalizeLoggingListMode,
@@ -207,9 +213,11 @@
   const baseColumnByField = new Map(baseColumns.map((column) => [column.field, column]));
   const defaultFieldOrder = baseColumns.map((column) => column.field);
 
-  // Persisted order and widths. The order is used in both modes; widths are
-  // used in Persistent mode and ignored while Dynamic fits the table.
+  // Persisted order, widths and sort order. The order is used in both modes;
+  // widths are used in Persistent mode and ignored while Dynamic fits the
+  // table. Sorters persist in both modes.
   let savedColumns = [];
+  let savedSorters = [];
 
   let desiredMode = null;
   let appliedMode = null;
@@ -312,22 +320,33 @@
     return { columns };
   }
 
-  function persistColumns(columns) {
+  function persistColumns(columns, sorters = savedSorters) {
     const snapshot = (columns || [])
       .filter((column) => baseColumnByField.has(column.field))
       .map((column) => ({
         field: column.field,
         width: Math.max(0, Math.round(Number(column.width) || 0)),
       }));
+    const sorterSnapshot = normalizeSorters(sorters);
     savedColumns = snapshot;
+    savedSorters = sorterSnapshot;
     saveChain = saveChain.then(async () => {
       try {
-        await SaveLoggingListLayout({ columns: snapshot });
+        await SaveLoggingListLayout({
+          columns: snapshot,
+          sorters: sorterSnapshot,
+        });
       } catch (err) {
         console.error("Could not save logging list layout:", err);
       }
     });
     return saveChain;
+  }
+
+  function persistSorters(sorters) {
+    const snapshot = normalizeSorters(sorters);
+    if (sortersEqual(savedSorters, snapshot)) return saveChain;
+    return persistColumns(savedColumns, snapshot);
   }
 
   function handlePersistentLayoutChange(tabulator) {
@@ -404,6 +423,7 @@
 
   async function buildTable(mode, fallbackWidths) {
     const generation = ++tableGeneration;
+    let restoringSort = true;
     clearContextMenu();
     if (table) {
       try {
@@ -440,6 +460,10 @@
     tabulator.on("columnResized", () => {
       handlePersistentLayoutChange(tabulator);
     });
+    tabulator.on("dataSorted", () => {
+      if (restoringSort || destroyed || table !== tabulator) return;
+      persistSorters(captureSorters(tabulator));
+    });
     tabulator.on("rowContext", (event, row) => {
       openContextMenu(event, row);
     });
@@ -466,9 +490,11 @@
     onTableInitialized?.({ tableInitialized: true });
     onTableRef?.({ tableRef: tabulator });
 
+    applyTableSorters(tabulator, savedSorters);
     if (currentData !== null) {
       await applyTableData(tabulator, currentData);
     }
+    restoringSort = false;
 
     setTimeout(() => {
       if (!destroyed && table === tabulator) {
@@ -686,6 +712,7 @@
             width: Math.max(0, Math.round(Number(column?.width) || 0)),
           }))
         : [];
+      savedSorters = normalizeSorters(layout?.sorters);
       desiredMode = normalizeLoggingListMode(mode);
       modeReady = true;
       await requestReconcile();

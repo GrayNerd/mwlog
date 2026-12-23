@@ -20,10 +20,12 @@ type LoggingListColumn struct {
 }
 
 // LoggingListLayout is the saved order and widths of the logging list
-// columns. Columns are ordered left to right; Width is in pixels and 0 means
-// no width was saved for that field.
+// columns, plus the persisted sort order. Columns are ordered left to right;
+// Width is in pixels and 0 means no width was saved for that field. Sorters
+// keep Tabulator's sort priority order.
 type LoggingListLayout struct {
 	Columns []LoggingListColumn `json:"columns"`
+	Sorters []TableSort         `json:"sorters"`
 }
 
 var loggingListLayoutMu sync.Mutex
@@ -36,7 +38,10 @@ func loggingListLayoutPath() (string, error) {
 // entries, and keeps widths non-negative so a malformed file or request cannot
 // produce an unusable layout.
 func normalizeLoggingListLayout(layout LoggingListLayout) LoggingListLayout {
-	out := LoggingListLayout{Columns: make([]LoggingListColumn, 0, len(layout.Columns))}
+	out := LoggingListLayout{
+		Columns: make([]LoggingListColumn, 0, len(layout.Columns)),
+		Sorters: normalizeTableSorts(layout.Sorters),
+	}
 	seen := make(map[string]bool, len(layout.Columns))
 	for _, column := range layout.Columns {
 		field := strings.TrimSpace(column.Field)
@@ -56,18 +61,18 @@ func normalizeLoggingListLayout(layout LoggingListLayout) LoggingListLayout {
 func readLoggingListLayout() (LoggingListLayout, error) {
 	path, err := loggingListLayoutPath()
 	if err != nil {
-		return LoggingListLayout{Columns: []LoggingListColumn{}}, err
+		return LoggingListLayout{Columns: []LoggingListColumn{}, Sorters: []TableSort{}}, err
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return LoggingListLayout{Columns: []LoggingListColumn{}}, nil
+			return LoggingListLayout{Columns: []LoggingListColumn{}, Sorters: []TableSort{}}, nil
 		}
-		return LoggingListLayout{Columns: []LoggingListColumn{}}, err
+		return LoggingListLayout{Columns: []LoggingListColumn{}, Sorters: []TableSort{}}, err
 	}
 	var layout LoggingListLayout
 	if err := json.Unmarshal(data, &layout); err != nil {
-		return LoggingListLayout{Columns: []LoggingListColumn{}}, nil
+		return LoggingListLayout{Columns: []LoggingListColumn{}, Sorters: []TableSort{}}, nil
 	}
 	return normalizeLoggingListLayout(layout), nil
 }

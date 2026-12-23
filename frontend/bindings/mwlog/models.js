@@ -100,10 +100,12 @@
 
 /**
  * LogbookLayout is the saved order, widths and visibility of the logbook
- * columns. Columns are ordered left to right; Width is in pixels and 0 means
- * no width was saved for that field.
+ * columns, plus the persisted sort order. Columns are ordered left to right;
+ * Width is in pixels and 0 means no width was saved for that field. Sorters
+ * keep Tabulator's sort priority order.
  * @typedef {Object} LogbookLayout
  * @property {LogbookColumn[] | null} columns
+ * @property {TableSort[] | null} sorters
  */
 
 /**
@@ -217,10 +219,12 @@
 
 /**
  * LoggingListLayout is the saved order and widths of the logging list
- * columns. Columns are ordered left to right; Width is in pixels and 0 means
- * no width was saved for that field.
+ * columns, plus the persisted sort order. Columns are ordered left to right;
+ * Width is in pixels and 0 means no width was saved for that field. Sorters
+ * keep Tabulator's sort priority order.
  * @typedef {Object} LoggingListLayout
  * @property {LoggingListColumn[] | null} columns
+ * @property {TableSort[] | null} sorters
  */
 
 /**
@@ -239,10 +243,12 @@
 
 /**
  * ReferenceListLayout is the saved order and widths of the reference list
- * columns. Columns are ordered left to right; Width is in pixels and 0 means
- * no width was saved for that field.
+ * columns, plus the persisted sort order. Columns are ordered left to right;
+ * Width is in pixels and 0 means no width was saved for that field. Sorters
+ * keep Tabulator's sort priority order.
  * @typedef {Object} ReferenceListLayout
  * @property {ReferenceListColumn[] | null} columns
+ * @property {TableSort[] | null} sorters
  */
 
 /**
@@ -383,6 +389,15 @@
  * @typedef {Object} SunTimes
  * @property {string} sunrise
  * @property {string} sunset
+ */
+
+/**
+ * TableSort is one saved Tabulator column sort. Field is the column field
+ * name and Dir is "asc" or "desc". Multiple entries keep Tabulator's
+ * multi-column sort priority order.
+ * @typedef {Object} TableSort
+ * @property {string} field
+ * @property {string} dir
  */
 
 // In interface mode, this file is likely to contain just comments.

@@ -14,6 +14,12 @@
   } from "../stationSource.js";
   import { distanceUnit, formatDistance, formatCoordinate } from "../units.js";
   import {
+    normalizeSorters,
+    captureSorters,
+    sortersEqual,
+    applyTableSorters,
+  } from "../tablesort.js";
+  import {
     referenceListMode,
     loadReferenceListMode,
     normalizeReferenceListMode,
@@ -33,6 +39,9 @@
   let selectedStationData = null;
   let frequencyUpdateTimeout = null;
   let error = $state(null);
+  let contextMenu = $state(null);
+  let contextMenuEl = $state();
+  let contextMenuRowElement = null;
 
   // The column definitions used in Dynamic mode. Persistent mode clones these
   // and replaces the flexible widths with explicit, resizable widths.
@@ -156,9 +165,11 @@
   );
   const defaultFieldOrder = baseColumns.map((column) => column.field);
 
-  // Persisted order and widths. The order is used in both modes; widths are
-  // used in Persistent mode and ignored while Dynamic fits the table.
+  // Persisted order, widths and sort order. The order is used in both modes;
+  // widths are used in Persistent mode and ignored while Dynamic fits the
+  // table. Sorters persist in both modes.
   let savedColumns = [];
+  let savedSorters = [];
 
   let desiredMode = null;
   let appliedMode = null;
@@ -308,22 +319,33 @@
     return { columns };
   }
 
-  function persistColumns(columns) {
+  function persistColumns(columns, sorters = savedSorters) {
     const snapshot = (columns || [])
       .filter((column) => baseColumnByField.has(column.field))
       .map((column) => ({
         field: column.field,
         width: Math.max(0, Math.round(Number(column.width) || 0)),
       }));
+    const sorterSnapshot = normalizeSorters(sorters);
     savedColumns = snapshot;
+    savedSorters = sorterSnapshot;
     saveChain = saveChain.then(async () => {
       try {
-        await SaveReferenceListLayout({ columns: snapshot });
+        await SaveReferenceListLayout({
+          columns: snapshot,
+          sorters: sorterSnapshot,
+        });
       } catch (err) {
         console.error("Could not save reference list layout:", err);
       }
     });
     return saveChain;
+  }
+
+  function persistSorters(sorters) {
+    const snapshot = normalizeSorters(sorters);
+    if (sortersEqual(savedSorters, snapshot)) return saveChain;
+    return persistColumns(savedColumns, snapshot);
   }
 
   function handlePersistentLayoutChange(tabulator) {
@@ -408,6 +430,8 @@
 
   async function buildTable(mode, fallbackWidths) {
     const generation = ++tableGeneration;
+    let restoringSort = true;
+    clearContextMenu();
     if (referenceTable) {
       try {
         referenceTable.destroy();
@@ -443,6 +467,13 @@
     tabulator.on("columnResized", () => {
       handlePersistentLayoutChange(tabulator);
     });
+    tabulator.on("dataSorted", function () {
+      if (restoringSort || destroyed || referenceTable !== tabulator) return;
+      persistSorters(captureSorters(tabulator));
+    });
+    tabulator.on("rowContext", function (event, row) {
+      openContextMenu(event, row);
+    });
     tabulator.on("rowDblClick", function (e, row) {
       const rowData = row.getData();
       if (rowData && rowData.station) {
@@ -464,9 +495,11 @@
     referenceTable = tabulator;
     referenceTableInitialized = true;
 
+    applyTableSorters(tabulator, savedSorters);
     if (currentRows !== null) {
       await applyTableData(tabulator, currentRows);
     }
+    restoringSort = false;
     updateFrequencyDisplay();
 
     setTimeout(() => {
@@ -479,6 +512,7 @@
 
   async function applyTableData(tabulator, rows) {
     if (!tabulator || destroyed) return;
+    clearContextMenu();
     try {
       await tabulator.setData(rows);
       if (!destroyed && referenceTable === tabulator) {
@@ -614,6 +648,61 @@
     onLogStation?.(stationData);
   }
 
+  function logStationFromContextMenu(data) {
+    if (data && data.station) {
+      handleLogStation(data);
+    }
+  }
+
+  function clearContextMenu() {
+    contextMenu = null;
+    if (contextMenuRowElement) {
+      contextMenuRowElement.classList.remove("context-menu-row");
+      contextMenuRowElement = null;
+    }
+  }
+
+  function openContextMenu(event, row) {
+    event.preventDefault();
+    if (!row) return;
+    if (contextMenuRowElement) {
+      contextMenuRowElement.classList.remove("context-menu-row");
+    }
+    contextMenuRowElement = row.getElement?.() || null;
+    contextMenuRowElement?.classList.add("context-menu-row");
+    const width = 140;
+    const height = 46;
+    const x = Math.min(
+      Math.max(4, event.clientX),
+      Math.max(4, window.innerWidth - width - 4)
+    );
+    const y = Math.min(
+      Math.max(4, event.clientY),
+      Math.max(4, window.innerHeight - height - 4)
+    );
+    contextMenu = { x, y, data: row.getData() };
+  }
+
+  function handleContextMenuPointerDown(event) {
+    if (!contextMenu) return;
+    if (contextMenuEl && contextMenuEl.contains(event.target)) return;
+    clearContextMenu();
+  }
+
+  function handleContextMenuKeydown(event) {
+    if (event.key === "Escape" && contextMenu) {
+      event.preventDefault();
+      clearContextMenu();
+    }
+  }
+
+  function contextMenuAction(action) {
+    if (!contextMenu) return;
+    const data = contextMenu.data;
+    clearContextMenu();
+    action(data);
+  }
+
   onMount(async () => {
     try {
       await loadStationSource();
@@ -629,6 +718,7 @@
             width: Math.max(0, Math.round(Number(column?.width) || 0)),
           }))
         : [];
+      savedSorters = normalizeSorters(layout?.sorters);
       desiredMode = normalizeReferenceListMode(mode);
       modeReady = true;
       await requestReconcile();
@@ -649,6 +739,7 @@
   onDestroy(() => {
     destroyed = true;
     tableGeneration++;
+    clearContextMenu();
     // Clear any pending timeouts
     if (frequencyUpdateTimeout) {
       clearTimeout(frequencyUpdateTimeout);
@@ -666,6 +757,11 @@
     referenceTableInitialized = false;
   });
 </script>
+
+<svelte:window
+  onkeydown={handleContextMenuKeydown}
+  onpointerdown={handleContextMenuPointerDown}
+/>
 
 <div class="reference-container">
   <div class="table-header">
@@ -704,6 +800,25 @@
     {/if}
   </div>
 </div>
+
+{#if contextMenu}
+  <div
+    class="context-menu"
+    bind:this={contextMenuEl}
+    role="menu"
+    aria-label="Station actions"
+    style={`left: ${contextMenu.x}px; top: ${contextMenu.y}px;`}
+  >
+    <button
+      type="button"
+      class="context-menu-item"
+      role="menuitem"
+      onclick={() => contextMenuAction(logStationFromContextMenu)}
+    >
+      Log Station
+    </button>
+  </div>
+{/if}
 
 <style>
   .reference-container {
@@ -799,5 +914,41 @@
     background: transparent;
     border: none;
     font-size: 0.8rem;
+  }
+
+  :global(.tabulator-row.context-menu-row) {
+    outline: 1px solid var(--accent) !important;
+    outline-offset: -1px;
+  }
+
+  .context-menu {
+    position: fixed;
+    z-index: 10060;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 120px;
+    padding: 4px;
+    box-sizing: border-box;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+  }
+
+  .context-menu-item {
+    padding: 6px 10px !important;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--fg);
+    font-size: 0.85rem;
+    font-weight: 400;
+    text-align: left;
+    line-height: 1.2;
+  }
+
+  .context-menu-item:hover:not(:disabled) {
+    background: var(--bg-hover);
   }
 </style>

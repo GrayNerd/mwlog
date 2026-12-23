@@ -48,7 +48,8 @@ The main window has three areas:
 4. **Reference list** (bottom right) – FCC/ISED stations for the selected
    frequency. Double-click a row to pre-fill the form. By default its columns
    fit the table width; choose **Persistent** in Settings → Appearance to
-   reorder and resize them, with the layout remembered across restarts.
+   reorder and resize them, with the layout and sort order remembered across
+   restarts.
 
 ## 3. Logging a contact
 
@@ -118,7 +119,8 @@ Open **Settings** from the app menu (or press `Ctrl+S`). The tabs are General, R
   List** and **Logbook** modes (**Dynamic** fits the columns to the table width
   and locks them; **Persistent** allows column reordering and resizing and
   remembers the layout across restarts; switching back to Dynamic keeps the
-  reordered fields but resets widths to fit the table); **Save Window
+  reordered fields but resets widths to fit the table; sort order is remembered
+  in either mode); **Save Window
   Size/Position on Exit** and **Save Now** for saving the size and position of
   all open windows (restored when windows open again).
 
@@ -267,7 +269,8 @@ visible, while all newer fields start hidden. The list stays open while
 toggling boxes and closes on **Esc** or when tabbing to another field. Logbook
 table columns follow the **Logbook** Dynamic/Persistent setting in Settings →
 Appearance. Columns are resizable in either mode; in Persistent mode column
-order, widths and hidden columns are remembered across restarts.
+order, widths and hidden columns are remembered across restarts, and the
+column sort order is remembered in either mode.
 
 Beside the Filter box is a **Print** box. Choose a **Logbook Format** defined on
 the Settings → Logbook tab and press **Print**. The currently filtered rows
@@ -301,9 +304,9 @@ Everything is stored per user:
 | `ReferenceListSource.txt` | Last reference-list source |
 | `ReportDates.json` | Last report date per organization |
 | `WindowGeometry.json` | Saved window sizes and positions |
-| `LoggingListLayout.json` | Saved logging-list column order and widths |
-| `ReferenceListLayout.json` | Saved reference-list column order and widths |
-| `LogbookLayout.json` | Saved Logbook column order, widths and visibility |
+| `LoggingListLayout.json` | Saved logging-list column order, widths and sort order |
+| `ReferenceListLayout.json` | Saved reference-list column order, widths and sort order |
+| `LogbookLayout.json` | Saved Logbook column order, widths, visibility and sort order |
 
 On Linux these live in `~/.local/share/mwlog/` (production) or
 `~/.local/share/mwlog-dev/` (development builds). Back up

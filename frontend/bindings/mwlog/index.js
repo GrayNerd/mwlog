@@ -61,8 +61,9 @@ import * as $models from "./models.js";
 
 /**
  * LogbookLayout is the saved order, widths and visibility of the logbook
- * columns. Columns are ordered left to right; Width is in pixels and 0 means
- * no width was saved for that field.
+ * columns, plus the persisted sort order. Columns are ordered left to right;
+ * Width is in pixels and 0 means no width was saved for that field. Sorters
+ * keep Tabulator's sort priority order.
  * @typedef {$models.LogbookLayout} LogbookLayout
  */
 
@@ -95,8 +96,9 @@ import * as $models from "./models.js";
 
 /**
  * LoggingListLayout is the saved order and widths of the logging list
- * columns. Columns are ordered left to right; Width is in pixels and 0 means
- * no width was saved for that field.
+ * columns, plus the persisted sort order. Columns are ordered left to right;
+ * Width is in pixels and 0 means no width was saved for that field. Sorters
+ * keep Tabulator's sort priority order.
  * @typedef {$models.LoggingListLayout} LoggingListLayout
  */
 
@@ -112,8 +114,9 @@ import * as $models from "./models.js";
 
 /**
  * ReferenceListLayout is the saved order and widths of the reference list
- * columns. Columns are ordered left to right; Width is in pixels and 0 means
- * no width was saved for that field.
+ * columns, plus the persisted sort order. Columns are ordered left to right;
+ * Width is in pixels and 0 means no width was saved for that field. Sorters
+ * keep Tabulator's sort priority order.
  * @typedef {$models.ReferenceListLayout} ReferenceListLayout
  */
 
@@ -169,4 +172,11 @@ import * as $models from "./models.js";
 /**
  * SunTimes is the sunrise/sunset result returned to the frontend.
  * @typedef {$models.SunTimes} SunTimes
+ */
+
+/**
+ * TableSort is one saved Tabulator column sort. Field is the column field
+ * name and Dir is "asc" or "desc". Multiple entries keep Tabulator's
+ * multi-column sort priority order.
+ * @typedef {$models.TableSort} TableSort
  */

@@ -27,6 +27,12 @@
     parseDateInput,
     setDateFormat,
   } from "../dateformat.js";
+  import {
+    normalizeSorters,
+    captureSorters,
+    sortersEqual,
+    applyTableSorters,
+  } from "../tablesort.js";
   import { applyTheme } from "../theme.js";
   import {
     logbookMode,
@@ -515,10 +521,11 @@
       : "minmax(0, 1fr)"
   );
 
-  // Persisted order, widths and visibility. The order and visibility are used
-  // in both modes; widths are used in Persistent mode and ignored while
-  // Dynamic fits the table.
+  // Persisted order, widths, visibility and sort order. The order and
+  // visibility are used in both modes; widths are used in Persistent mode and
+  // ignored while Dynamic fits the table. Sorters persist in both modes.
   let savedColumns = [];
+  let savedSorters = [];
   let desiredMode = null;
   let appliedMode = null;
   let modeReady = false;
@@ -838,7 +845,7 @@
     return { columns };
   }
 
-  function queueSave(columns) {
+  function queueSave(columns, sorters = savedSorters) {
     const snapshot = (columns || [])
       .filter((column) => activeColumnByField.has(String(column?.field || "").trim()))
       .map((column) => ({
@@ -846,15 +853,26 @@
         width: Math.max(0, Math.round(Number(column.width) || 0)),
         hidden: Boolean(column.hidden),
       }));
+    const sorterSnapshot = normalizeSorters(sorters);
     savedColumns = snapshot;
+    savedSorters = sorterSnapshot;
     saveChain = saveChain.then(async () => {
       try {
-        await SaveLogbookLayout({ columns: snapshot });
+        await SaveLogbookLayout({
+          columns: snapshot,
+          sorters: sorterSnapshot,
+        });
       } catch (err) {
         console.error("Could not save logbook layout:", err);
       }
     });
     return saveChain;
+  }
+
+  function persistSorters(sorters) {
+    const snapshot = normalizeSorters(sorters);
+    if (sortersEqual(savedSorters, snapshot)) return saveChain;
+    return queueSave(savedColumns, snapshot);
   }
 
   function persistVisibilityChange() {
@@ -894,32 +912,12 @@
     }
   }
 
-  function captureSorters(tabulator) {
-    if (!tabulator) return [];
-    try {
-      return tabulator.getSorters().map((sorter) => ({
-        field: sorter.field,
-        dir: sorter.dir,
-        params: sorter.params,
-      }));
-    } catch (err) {
-      return [];
-    }
-  }
-
-  function restoreTableState(tabulator, headerFilters, sorters) {
+  function restoreHeaderFilters(tabulator, headerFilters) {
     for (const filter of headerFilters || []) {
       try {
         tabulator.setHeaderFilterValue(filter.field, filter.value);
       } catch (err) {
         console.warn("Could not restore logbook column filter:", err);
-      }
-    }
-    if (sorters && sorters.length) {
-      try {
-        tabulator.setSort(sorters);
-      } catch (err) {
-        console.warn("Could not restore logbook sort order:", err);
       }
     }
   }
@@ -1000,11 +998,10 @@
 
   async function buildTable(mode, fallbackWidths) {
     const generation = ++tableGeneration;
+    let restoringSort = true;
     let previousHeaderFilters = [];
-    let previousSorters = [];
     if (logbookTable) {
       previousHeaderFilters = captureHeaderFilters(logbookTable);
-      previousSorters = captureSorters(logbookTable);
       try {
         logbookTable.destroy();
       } catch (err) {
@@ -1041,6 +1038,10 @@
     tabulator.on("columnResized", () => {
       handlePersistentLayoutChange(tabulator);
     });
+    tabulator.on("dataSorted", () => {
+      if (restoringSort || destroyed || logbookTable !== tabulator) return;
+      persistSorters(captureSorters(tabulator));
+    });
     tabulator.on("rowContext", (event, row) => {
       openContextMenu(event, row);
     });
@@ -1065,11 +1066,13 @@
     logbookTable = tabulator;
     tableInitialized = true;
 
+    applyTableSorters(tabulator, savedSorters);
     if (allRows !== null) {
       await applyTableData(tabulator, allRows);
     }
-    restoreTableState(tabulator, previousHeaderFilters, previousSorters);
+    restoreHeaderFilters(tabulator, previousHeaderFilters);
     applyDateFilter(tabulator);
+    restoringSort = false;
 
     setTimeout(() => {
       if (!destroyed && logbookTable === tabulator) {
@@ -1399,6 +1402,7 @@
           }))
         : [];
       savedColumns = loaded;
+      savedSorters = normalizeSorters(layout?.sorters);
       const savedByField = new Map(
         loaded.map((column) => [column.field, column])
       );

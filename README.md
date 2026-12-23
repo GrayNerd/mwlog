@@ -308,11 +308,18 @@ Canadian stations and FCC data for all other countries. The logging form’s
 call-sign lookup uses the same selected source: FCC only, ISED only, or the
 hybrid combination.
 
-ISED rows whose call sign starts with a digit are skipped unless the digits are
-followed by a legal Canadian or US call sign (for example `850CFSR`); those are
-imported under that call sign with status **CP**. US placeholders built from
-the state code and the first two letters of the city (for example
-`WA` + `Airway Heights` → `WAAI`) are still skipped. Stations with a zero
+ISED rows are filtered to valid call signs. US and Canadian rows must look
+like a legal US (`K`/`W` plus two or three letters) or Canadian (`C` plus a
+second letter B–K, or the historical `VO` prefix, plus two or three letters)
+call sign with an optional numeric/hyphen/parenthesised transmitter suffix.
+City names and other malformed entries such as `PROSSER` or calls with invalid
+embedded numbers are skipped. A leading numeric prefix is handled as before:
+rows whose digits are followed by a legal call sign (for example `850CFSR`)
+are imported under that call sign with status **CP**, while US placeholders
+built from the state code and the first two letters of the city (for example
+`WA` + `Airway Heights` → `WAAI`) are still skipped. Other countries must
+match the logging form's basic call-sign format (letters, numbers and hyphens,
+at least one letter, no spaces, up to 12 characters). Stations with a zero
 latitude or longitude take their coordinates from the matching province/city
 row in `city.dbf`. When the table lists the same station on a frequency more
 than once, later rows fill in missing details, and a zero day or night power

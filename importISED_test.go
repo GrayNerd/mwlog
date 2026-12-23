@@ -161,12 +161,24 @@ func TestNormalizeISEDCallSign(t *testing.T) {
 		wantKeep  bool
 	}{
 		{"United States", "WABC", "NY", "New York", "WABC", "", true},
+		{"United States", "WARF-1", "OH", "Akron", "WARF-1", "", true},
+		{"United States", "KXRO-CL2667", "WA", "Aberdeen", "KXRO-CL2667", "", true},
+		{"United States", "PROSSER", "WA", "Prosser", "", "", false},
+		{"United States", "ADAK", "AK", "Adak", "", "", false},
+		{"United States", "WC2XZZ", "OH", "Cincinnati", "", "", false},
+		{"United States", "KK2XDA", "TX", "Forest Hill", "", "", false},
+		{"United States", "WNML_WNOX", "TN", "Knoxville", "", "", false},
 		{"United States", "1230WABC", "NY", "New York", "WABC", "CP", true},
 		{"United States", "1230TXAB", "TX", "Abilene", "", "", false},
 		{"United States", "1140WAAB", "WA", "Aberdeen", "", "", false},
 		{"United States", "1130WAAI", "WA", "Airway Heights", "", "", false},
 		{"United States", "1580WACO", "WA", "College Place", "", "", false},
 		{"Canada", "CFSR", "BC", "Abbotsford", "CFSR", "", true},
+		{"Canada", "VOCM", "NL", "St. John's", "VOCM", "", true},
+		{"Canada", "VOWR", "NL", "St. John's", "VOWR", "", true},
+		{"Canada", "PROSSER", "BC", "Abbotsford", "", "", false},
+		{"Canada", "THUNDER", "ON", "Thunder Bay", "", "", false},
+		{"Canada", "CFBN   1", "ON", "Toronto", "", "", false},
 		{"Canada", "850CFSR", "BC", "Abbotsford", "CFSR", "CP", true},
 		{"Canada", "970CBZ", "NB", "Fredericton", "CBZ", "CP", true},
 		{"Canada", "1340CHVR2", "ON", "Arnprior", "CHVR2", "CP", true},
@@ -175,6 +187,10 @@ func TestNormalizeISEDCallSign(t *testing.T) {
 		{"Canada", "740ASHCRO", "BC", "Ashcroft", "", "", false},
 		{"Canada", "1360CALGAR", "AB", "Calgary", "", "", false},
 		{"Mexico", "123XEQ", "ZA", "Zacatecas", "123XEQ", "", true},
+		{"Mexico", "XENVA-107", "HI", "Huayacocotla", "XENVA-107", "", true},
+		{"Mexico", "XEAX(1470)", "CL", "Parras", "", "", false},
+		{"Mexico", "SN.CRISTOBAL", "CS", "Sn Cristobal", "", "", false},
+		{"Bahamas", "ZNS-1(OP)", "BA", "Nassau", "", "", false},
 	}
 
 	for _, c := range cases {

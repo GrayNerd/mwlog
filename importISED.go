@@ -476,37 +476,76 @@ func mergePower(current *string, next string) {
 }
 
 // normalizeISEDCallSign applies the call sign rules for imported ISED rows.
-// US stations whose call sign starts with a digit are dropped. Canadian rows
-// with a numeric prefix are kept only when the rest is a legal Canadian call
-// sign; those are stored under that call sign with a "CP" status. The same
-// applies to US rows, except that a placeholder built from the state code and
-// the city name (WA + Airway Heights -> WAAI) is still dropped. Other
-// countries are left unchanged.
+// US and Canadian rows must resolve to a legal call sign: a leading numeric
+// prefix (for example 850CFSR) is stripped and, when the rest is legal, stored
+// with a "CP" status. Invalid entries such as city names ("PROSSER") and
+// malformed numeric call signs are dropped; US placeholders built from the
+// state code and city name (WA + Airway Heights -> WAAI) are also dropped.
+// Other countries keep their call sign only when it matches the logging
+// form's basic format (letters, numbers and hyphens, at least one letter, no
+// spaces, at most 12 characters).
 func normalizeISEDCallSign(country, callSign, state, city string) (string, string, bool) {
 	callSign = strings.TrimSpace(callSign)
-	if callSign == "" || !startsWithDigit(callSign) {
+	if callSign == "" {
 		return callSign, "", true
 	}
+	numericPrefix := startsWithDigit(callSign)
 
 	switch country {
 	case "United States":
-		legal := strings.TrimSpace(strings.TrimLeft(callSign, "0123456789"))
+		legal := callSign
+		if numericPrefix {
+			legal = strings.TrimSpace(strings.TrimLeft(callSign, "0123456789"))
+		}
 		if !isLegalUSCallSign(legal) {
 			return "", "", false
 		}
 		if isStateCityPlaceholder(legal, state, city) {
 			return "", "", false
 		}
-		return legal, "CP", true
+		if numericPrefix {
+			return legal, "CP", true
+		}
+		return legal, "", true
 	case "Canada":
-		legal := strings.TrimSpace(strings.TrimLeft(callSign, "0123456789"))
+		legal := callSign
+		if numericPrefix {
+			legal = strings.TrimSpace(strings.TrimLeft(callSign, "0123456789"))
+		}
 		if !isLegalCanadianCallSign(legal) {
 			return "", "", false
 		}
-		return legal, "CP", true
+		if numericPrefix {
+			return legal, "CP", true
+		}
+		return legal, "", true
 	default:
+		if !isValidISEDCallSignFormat(callSign) {
+			return "", "", false
+		}
 		return callSign, "", true
 	}
+}
+
+// isValidISEDCallSignFormat mirrors the logging form's call sign rules for
+// non-US/Canadian rows: letters, numbers and hyphens, at least one letter, no
+// spaces, and at most 12 characters.
+func isValidISEDCallSignFormat(callSign string) bool {
+	if callSign == "" || len(callSign) > 12 {
+		return false
+	}
+	hasLetter := false
+	for i := 0; i < len(callSign); i++ {
+		c := callSign[i]
+		switch {
+		case c >= 'A' && c <= 'Z', c >= 'a' && c <= 'z':
+			hasLetter = true
+		case c >= '0' && c <= '9', c == '-':
+		default:
+			return false
+		}
+	}
+	return hasLetter
 }
 
 // isStateCityPlaceholder reports whether a call sign is just the state code
@@ -529,18 +568,24 @@ func startsWithDigit(value string) bool {
 }
 
 // isLegalCanadianCallSign reports whether call sign looks like a Canadian AM
-// broadcast call sign: a C prefix, a second letter in the broadcast block, two
-// or three more letters, and an optional transmitter suffix such as "-3",
-// "2" or "(1)".
+// broadcast call sign: a C prefix, a second letter in the broadcast block,
+// two or three more letters, and an optional transmitter suffix such as "-3",
+// "2" or "(1)". The historical Newfoundland VO prefix is also accepted.
 func isLegalCanadianCallSign(callSign string) bool {
 	callSign = strings.ToUpper(strings.TrimSpace(callSign))
-	if len(callSign) < 3 || callSign[0] != 'C' {
+	if len(callSign) < 3 {
 		return false
 	}
-	if callSign[1] < 'B' || callSign[1] > 'K' {
-		return false
+	if callSign[0] == 'C' {
+		if callSign[1] < 'B' || callSign[1] > 'K' {
+			return false
+		}
+		return hasLegalCallSignBody(callSign, 1, 2, 3)
 	}
-	return hasLegalCallSignBody(callSign, 1, 2, 3)
+	if strings.HasPrefix(callSign, "VO") {
+		return hasLegalCallSignBody(callSign, 2, 2, 3)
+	}
+	return false
 }
 
 // isLegalUSCallSign reports whether call sign looks like a US AM broadcast
@@ -557,6 +602,9 @@ func isLegalUSCallSign(callSign string) bool {
 // hasLegalCallSignBody checks the letter run that follows the first
 // prefixLength characters and any transmitter suffix after it.
 func hasLegalCallSignBody(callSign string, prefixLength, minLetters, maxLetters int) bool {
+	if len(callSign) > 12 || strings.ContainsAny(callSign, " \t\r\n") {
+		return false
+	}
 	i := prefixLength
 	for i < len(callSign) && callSign[i] >= 'A' && callSign[i] <= 'Z' {
 		i++
@@ -573,8 +621,8 @@ func hasLegalCallSignBody(callSign string, prefixLength, minLetters, maxLetters 
 	if strings.HasPrefix(suffix, "(") && strings.HasSuffix(suffix, ")") {
 		return allDigits(suffix[1 : len(suffix)-1])
 	}
-	if strings.HasPrefix(suffix, "-") || strings.HasPrefix(suffix, " ") {
-		suffix = strings.TrimLeft(suffix, "- ")
+	if strings.HasPrefix(suffix, "-") {
+		suffix = suffix[1:]
 		return suffix != "" && allAlphanumeric(suffix)
 	}
 	return allDigits(suffix)

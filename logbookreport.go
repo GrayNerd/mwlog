@@ -99,3 +99,23 @@ func (a *App) PrintLogbook() error {
 	}
 	return w.Print()
 }
+
+// EditLoggingInMainWindow loads logging into the main window's logging form
+// for editing and brings that window to the foreground.
+func (a *App) EditLoggingInMainWindow(logging Logging) error {
+	app := application.Get()
+	if app == nil {
+		return fmt.Errorf("the main window is not available")
+	}
+	mainWindow, exists := app.Window.GetByName("main")
+	if !exists {
+		return fmt.Errorf("the main window is not open")
+	}
+	emitEvent("editLogging", logging)
+	if mainWindow.IsMinimised() {
+		mainWindow.Restore()
+	}
+	mainWindow.Show()
+	mainWindow.Focus()
+	return nil
+}

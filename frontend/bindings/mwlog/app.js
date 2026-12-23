@@ -156,6 +156,16 @@ export function DeleteQSLAttachment(loggingID) {
 }
 
 /**
+ * EditLoggingInMainWindow loads logging into the main window's logging form
+ * for editing and brings that window to the foreground.
+ * @param {$models.Logging} logging
+ * @returns {$CancellablePromise<void>}
+ */
+export function EditLoggingInMainWindow(logging) {
+    return $Call.ByID(3695984724, logging);
+}
+
+/**
  * ExportLoggings writes the loggings heard between fromDate and toDate
  * (inclusive ISO dates; empty means unbounded) to path as CSV. Every field is
  * quoted and the chosen separator is used. It returns the number of rows

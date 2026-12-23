@@ -19,12 +19,14 @@ declare module "@wailsio/runtime" {
             "customFieldsChanged": main$0.CustomFields;
             "dateFormatChanged": string;
             "distanceUnitChanged": string;
+            "editLogging": main$0.Logging;
             "frequencyStepsChanged": main$0.FrequencySteps;
             "frequencyUpdate": number;
             "locationChanged": main$0.LocationConfig;
             "logbookFormatsChanged": main$0.LogbookFormatsPayload;
             "logbookModeChanged": string;
             "loggingListModeChanged": string;
+            "loggingsChanged": main$0.LoggingChange;
             "modeUpdate": string;
             "qslAttachmentChanged": main$0.QSLAttachmentChange;
             "radioRestarted": boolean;

@@ -42,6 +42,11 @@ export const DateFormatChanged = "dateFormatChanged";
 export const DistanceUnitChanged = "distanceUnitChanged";
 
 /**
+ * Name of the custom event "editLogging".
+ */
+export const EditLogging = "editLogging";
+
+/**
  * Name of the custom event "frequencyStepsChanged".
  */
 export const FrequencyStepsChanged = "frequencyStepsChanged";
@@ -70,6 +75,11 @@ export const LogbookModeChanged = "logbookModeChanged";
  * Name of the custom event "loggingListModeChanged".
  */
 export const LoggingListModeChanged = "loggingListModeChanged";
+
+/**
+ * Name of the custom event "loggingsChanged".
+ */
+export const LoggingsChanged = "loggingsChanged";
 
 /**
  * Name of the custom event "modeUpdate".

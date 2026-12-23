@@ -71,6 +71,12 @@ import * as $models from "./models.js";
  */
 
 /**
+ * LoggingChange is the payload of the loggingsChanged event. Action is
+ * "added", "updated", or "deleted"; ID identifies the affected logging.
+ * @typedef {$models.LoggingChange} LoggingChange
+ */
+
+/**
  * LoggingImportMapping describes which CSV columns fill which logging fields.
  * Column indexes are 0-based; -1 means the field is not mapped.
  * @typedef {$models.LoggingImportMapping} LoggingImportMapping

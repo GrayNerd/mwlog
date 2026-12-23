@@ -33,6 +33,9 @@
   let error = $state(null);
   let pendingDelete = $state(null);
   let cancelDeleteButton = $state();
+  let contextMenu = $state(null);
+  let contextMenuEl = $state();
+  let contextMenuRowElement = null;
 
   // The column definitions used in Dynamic mode. Persistent mode clones these
   // and replaces the flexible widths with explicit, resizable widths.
@@ -200,48 +203,6 @@
       hozAlign: "left",
       headerSort: false,
     },
-    {
-      title: "Actions",
-      field: "actions",
-      width: 120,
-      minWidth: 120,
-      maxWidth: 120,
-      resizable: false,
-      headerHozAlign: "center",
-      hozAlign: "center",
-      headerSort: false,
-      formatter: function (cell) {
-        const data = cell.getRow().getData();
-        return (
-          '<button class="edit-btn" data-id="' +
-          data.id +
-          '">Edit</button><button class="delete-btn" data-id="' +
-          data.id +
-          '">Delete</button>'
-        );
-      },
-      cellClick: (e, cell) => {
-        e.stopPropagation();
-
-        const row = cell.getRow();
-        const data = row.getData();
-
-        if (
-          e.target instanceof HTMLElement &&
-          e.target.classList.contains("delete-btn")
-        ) {
-          e.stopImmediatePropagation();
-          const id = parseInt(e.target.getAttribute("data-id"));
-          requestDelete(id, data);
-        } else if (
-          e.target instanceof HTMLElement &&
-          e.target.classList.contains("edit-btn")
-        ) {
-          e.stopImmediatePropagation();
-          onEditLogging?.(data);
-        }
-      },
-    },
   ];
   const baseColumnByField = new Map(baseColumns.map((column) => [column.field, column]));
   const defaultFieldOrder = baseColumns.map((column) => column.field);
@@ -312,15 +273,6 @@
       if (!persistent) return definition;
 
       delete definition.widthGrow;
-      if (base.resizable === false) {
-        // Actions stays a fixed-size column even in Persistent mode.
-        definition.resizable = false;
-        definition.width = base.width || base.minWidth || 120;
-        definition.minWidth = definition.width;
-        definition.maxWidth = definition.width;
-        return definition;
-      }
-
       definition.resizable = true;
       // A saved Persistent width should not be capped by Dynamic's maxWidth.
       delete definition.maxWidth;
@@ -452,6 +404,7 @@
 
   async function buildTable(mode, fallbackWidths) {
     const generation = ++tableGeneration;
+    clearContextMenu();
     if (table) {
       try {
         table.destroy();
@@ -486,6 +439,15 @@
     });
     tabulator.on("columnResized", () => {
       handlePersistentLayoutChange(tabulator);
+    });
+    tabulator.on("rowContext", (event, row) => {
+      openContextMenu(event, row);
+    });
+    tabulator.on("rowDblClick", (event, row) => {
+      const data = row.getData();
+      if (data && data.id !== undefined && data.id !== null) {
+        onEditLogging?.(data);
+      }
     });
 
     await new Promise((resolve) => tabulator.on("tableBuilt", resolve));
@@ -630,6 +592,48 @@
   // Expose the refreshTable function to parent component
   export { refreshTable };
 
+  function clearContextMenu() {
+    contextMenu = null;
+    if (contextMenuRowElement) {
+      contextMenuRowElement.classList.remove("context-menu-row");
+      contextMenuRowElement = null;
+    }
+  }
+
+  function openContextMenu(event, row) {
+    event.preventDefault();
+    if (!row) return;
+    if (contextMenuRowElement) {
+      contextMenuRowElement.classList.remove("context-menu-row");
+    }
+    contextMenuRowElement = row.getElement?.() || null;
+    contextMenuRowElement?.classList.add("context-menu-row");
+    const width = 140;
+    const height = 78;
+    const x = Math.min(
+      Math.max(4, event.clientX),
+      Math.max(4, window.innerWidth - width - 4)
+    );
+    const y = Math.min(
+      Math.max(4, event.clientY),
+      Math.max(4, window.innerHeight - height - 4)
+    );
+    contextMenu = { x, y, data: row.getData() };
+  }
+
+  function handleContextMenuPointerDown(event) {
+    if (!contextMenu) return;
+    if (contextMenuEl && contextMenuEl.contains(event.target)) return;
+    clearContextMenu();
+  }
+
+  function contextMenuAction(action) {
+    if (!contextMenu) return;
+    const data = contextMenu.data;
+    clearContextMenu();
+    action(data);
+  }
+
   function describeLogging(data) {
     const parts = [];
     if (data?.callSign) parts.push(String(data.callSign).toUpperCase());
@@ -657,6 +661,11 @@
   }
 
   function handleDeleteKeydown(event) {
+    if (event.key === "Escape" && contextMenu) {
+      event.preventDefault();
+      clearContextMenu();
+      return;
+    }
     if (pendingDelete && event.key === "Escape") {
       event.preventDefault();
       cancelDelete();
@@ -694,6 +703,7 @@
   onDestroy(() => {
     destroyed = true;
     tableGeneration++;
+    clearContextMenu();
     if (table) {
       try {
         table.destroy();
@@ -706,7 +716,10 @@
   });
 </script>
 
-<svelte:window onkeydown={handleDeleteKeydown} />
+<svelte:window
+  onkeydown={handleDeleteKeydown}
+  onpointerdown={handleContextMenuPointerDown}
+/>
 
 <div class="logging-list">
   <div class="table-header">
@@ -733,6 +746,39 @@
     {/if}
   </div>
 </div>
+
+{#if contextMenu}
+  <div
+    class="context-menu"
+    bind:this={contextMenuEl}
+    role="menu"
+    aria-label="Logging actions"
+    style={`left: ${contextMenu.x}px; top: ${contextMenu.y}px;`}
+  >
+    <button
+      type="button"
+      class="context-menu-item"
+      role="menuitem"
+      onclick={() =>
+        contextMenuAction((data) => {
+          onEditLogging?.(data);
+        })}
+    >
+      Edit
+    </button>
+    <button
+      type="button"
+      class="context-menu-item"
+      role="menuitem"
+      onclick={() =>
+        contextMenuAction((data) => {
+          requestDelete(data.id, data);
+        })}
+    >
+      Delete
+    </button>
+  </div>
+{/if}
 
 {#if pendingDelete}
   <div class="dialog-backdrop">
@@ -899,25 +945,40 @@
     padding-right: 8px !important;
   }
 
-  /* Action buttons styling */
-  :global(.edit-btn),
-  :global(.delete-btn) {
-    padding: 4px 7px !important;
-    margin: 0 2px !important;
-    font-size: 11px !important;
-    border-radius: 3px !important;
-    border: 1px solid var(--border-strong);
-    cursor: pointer;
-    font-family: revert;
-    font-weight: 600;
-    transition: all 0.2s;
-    line-height: 1 !important;
-    height: 22px !important;
+  :global(.tabulator-row.context-menu-row) {
+    outline: 1px solid var(--accent) !important;
+    outline-offset: -1px;
   }
 
-  /* Remove extra padding from action column cells */
-  :global(.tabulator-cell[title="Actions"]) {
-    padding: 2px 4px !important;
+  .context-menu {
+    position: fixed;
+    z-index: 10060;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 120px;
+    padding: 4px;
+    box-sizing: border-box;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+  }
+
+  .context-menu-item {
+    padding: 6px 10px !important;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--fg);
+    font-size: 0.85rem;
+    font-weight: 400;
+    text-align: left;
+    line-height: 1.2;
+  }
+
+  .context-menu-item:hover:not(:disabled) {
+    background: var(--bg-hover);
   }
 
   /* In-app delete confirmation, matching the Settings dialog styling. */

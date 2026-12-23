@@ -2,6 +2,8 @@
   import { onMount, onDestroy, tick } from "svelte";
   import { Events } from "@wailsio/runtime";
   import {
+    DeleteLogging,
+    EditLoggingInMainWindow,
     GetAllLoggings,
     GenerateLogbookReport,
     GetLogbookLayout,
@@ -446,6 +448,14 @@
   let printing = $state(false);
   let printError = $state("");
   let printItems = $state([]);
+  let actionError = $state("");
+  let pendingDelete = $state(null);
+  let deleteError = $state("");
+  let deleting = $state(false);
+  let cancelDeleteButton = $state();
+  let contextMenu = $state(null);
+  let contextMenuEl = $state();
+  let contextMenuRowElement = null;
 
   let startISO = $state("");
   let startText = $state("");
@@ -527,6 +537,7 @@
   let unsubscribeDateFormat = null;
   let unsubscribeLogbookMode = null;
   let unsubscribeLoggingsImported = null;
+  let unsubscribeLoggingsChanged = null;
   let unsubscribeCustomFields = null;
   let unsubscribeLogbookFormats = null;
   let columnsRebuilding = false;
@@ -1030,6 +1041,15 @@
     tabulator.on("columnResized", () => {
       handlePersistentLayoutChange(tabulator);
     });
+    tabulator.on("rowContext", (event, row) => {
+      openContextMenu(event, row);
+    });
+    tabulator.on("rowDblClick", (event, row) => {
+      const data = row.getData();
+      if (data && data.id !== undefined && data.id !== null) {
+        editLogbookRecord(data);
+      }
+    });
 
     await new Promise((resolve) => tabulator.on("tableBuilt", resolve));
 
@@ -1101,6 +1121,16 @@
   }
 
   function handleWindowKeydown(event) {
+    if (event.key === "Escape" && contextMenu) {
+      event.preventDefault();
+      clearContextMenu();
+      return;
+    }
+    if (event.key === "Escape" && pendingDelete) {
+      event.preventDefault();
+      if (!deleting) cancelDelete();
+      return;
+    }
     if (event.key === "Tab" && columnsOpen) {
       if (!columnsWrapper || columnsWrapper.contains(event.target)) {
         // Let the browser move focus to the next field; close the list as
@@ -1183,6 +1213,107 @@
     }
   }
 
+  function clearContextMenu() {
+    contextMenu = null;
+    if (contextMenuRowElement) {
+      contextMenuRowElement.classList.remove("context-menu-row");
+      contextMenuRowElement = null;
+    }
+  }
+
+  function openContextMenu(event, row) {
+    event.preventDefault();
+    if (!row) return;
+    if (contextMenuRowElement) {
+      contextMenuRowElement.classList.remove("context-menu-row");
+    }
+    contextMenuRowElement = row.getElement?.() || null;
+    contextMenuRowElement?.classList.add("context-menu-row");
+    const width = 140;
+    const height = 78;
+    const x = Math.min(
+      Math.max(4, event.clientX),
+      Math.max(4, window.innerWidth - width - 4)
+    );
+    const y = Math.min(
+      Math.max(4, event.clientY),
+      Math.max(4, window.innerHeight - height - 4)
+    );
+    contextMenu = { x, y, data: row.getData() };
+  }
+
+  function handleContextMenuPointerDown(event) {
+    if (!contextMenu) return;
+    if (contextMenuEl && contextMenuEl.contains(event.target)) return;
+    clearContextMenu();
+  }
+
+  function contextMenuAction(action) {
+    if (!contextMenu) return;
+    const data = contextMenu.data;
+    clearContextMenu();
+    action(data);
+  }
+
+  function describeLogging(data) {
+    const parts = [];
+    if (data?.callSign) parts.push(String(data.callSign).toUpperCase());
+    if (data?.frequency) parts.push(`${data.frequency} kHz`);
+    if (data?.dateHeard) parts.push(data.dateHeard);
+    if (data?.timeHeard) parts.push(data.timeHeard);
+    return parts.join(" · ");
+  }
+
+  async function editLogbookRecord(data) {
+    clearContextMenu();
+    actionError = "";
+    try {
+      await EditLoggingInMainWindow(data);
+    } catch (err) {
+      console.error("Could not edit logging from Logbook:", err);
+      actionError = `Could not edit logging: ${err?.message || err}`;
+    }
+  }
+
+  function requestDeleteLogging(data) {
+    const id = Number(data?.id);
+    if (!Number.isFinite(id)) return;
+    actionError = "";
+    deleteError = "";
+    pendingDelete = { id, detail: describeLogging(data) };
+    tick().then(() => cancelDeleteButton?.focus());
+  }
+
+  function cancelDelete() {
+    if (deleting) return;
+    pendingDelete = null;
+    deleteError = "";
+  }
+
+  async function confirmDelete() {
+    if (!pendingDelete || deleting) return;
+    const id = pendingDelete.id;
+    deleting = true;
+    deleteError = "";
+    try {
+      await DeleteLogging(id);
+      pendingDelete = null;
+      await reloadTableWithFilters();
+    } catch (err) {
+      console.error("Could not delete logging from Logbook:", err);
+      deleteError = `Could not delete logging: ${err?.message || err}`;
+    } finally {
+      deleting = false;
+    }
+  }
+
+  function printTest() {
+    if (!logbookTable || !tableInitialized) return;
+    // Tabulator's built-in print: "active" prints every row left after the
+    // date range and column header filters, in the table's current order.
+    logbookTable.print("active", true);
+  }
+
   async function printLogbook() {
     if (printing || !logbookTable || !tableInitialized) return;
     if (!selectedFormatName) {
@@ -1231,6 +1362,9 @@
       setLogbookMode(event.data);
     });
     unsubscribeLoggingsImported = Events.On("loggingsImported", () => {
+      reloadRows();
+    });
+    unsubscribeLoggingsChanged = Events.On("loggingsChanged", () => {
       reloadRows();
     });
     unsubscribeCustomFields = Events.On("customFieldsChanged", (event) => {
@@ -1335,6 +1469,10 @@
       unsubscribeLoggingsImported();
       unsubscribeLoggingsImported = null;
     }
+    if (unsubscribeLoggingsChanged) {
+      unsubscribeLoggingsChanged();
+      unsubscribeLoggingsChanged = null;
+    }
     if (unsubscribeCustomFields) {
       unsubscribeCustomFields();
       unsubscribeCustomFields = null;
@@ -1405,7 +1543,11 @@
   </div>
 {/snippet}
 
-<svelte:window onkeydown={handleWindowKeydown} onfocusout={handleColumnsFocusOut} />
+<svelte:window
+  onkeydown={handleWindowKeydown}
+  onfocusout={handleColumnsFocusOut}
+  onpointerdown={handleContextMenuPointerDown}
+/>
 
 <div class="logbook-window">
   <div class="top-controls">
@@ -1509,6 +1651,13 @@
     </div>
   </fieldset>
 
+  <fieldset class="print-group blash-group">
+    <legend>blash</legend>
+    <button type="button" class="print-button" onclick={printTest}>
+      Test
+    </button>
+  </fieldset>
+
   <fieldset class="print-group">
     <legend>Print</legend>
     <div class="print-row">
@@ -1543,6 +1692,10 @@
   </fieldset>
   </div>
 
+  {#if actionError}
+    <p class="action-error" role="alert">{actionError}</p>
+  {/if}
+
   <div id="logbook-table" class="logbook-table">
     {#if !tableInitialized}
       <div class="loading">
@@ -1570,12 +1723,86 @@
   </div>
 </div>
 
+{#if contextMenu}
+  <div
+    class="context-menu"
+    bind:this={contextMenuEl}
+    role="menu"
+    aria-label="Logging actions"
+    style={`left: ${contextMenu.x}px; top: ${contextMenu.y}px;`}
+  >
+    <button
+      type="button"
+      class="context-menu-item"
+      role="menuitem"
+      onclick={() => contextMenuAction(editLogbookRecord)}
+    >
+      Edit
+    </button>
+    <button
+      type="button"
+      class="context-menu-item"
+      role="menuitem"
+      onclick={() => contextMenuAction(requestDeleteLogging)}
+    >
+      Delete
+    </button>
+  </div>
+{/if}
+
+{#if pendingDelete}
+  <div class="dialog-backdrop">
+    <div
+      class="dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="logbook-delete-title"
+      aria-describedby="logbook-delete-detail"
+    >
+      <h2 id="logbook-delete-title">Warning</h2>
+      <p id="logbook-delete-detail" class="dialog-detail">
+        This action is not reversible. The logging will be permanently deleted
+        from the database.
+      </p>
+      {#if pendingDelete.detail}
+        <p class="dialog-record">{pendingDelete.detail}</p>
+      {/if}
+      <p class="dialog-warning">Do you want to continue?</p>
+      {#if deleteError}
+        <p class="dialog-error" role="alert">{deleteError}</p>
+      {/if}
+      <div class="dialog-buttons">
+        <button
+          type="button"
+          class="dialog-cancel"
+          bind:this={cancelDeleteButton}
+          onclick={cancelDelete}
+          disabled={deleting}
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="dialog-delete"
+          onclick={confirmDelete}
+          disabled={deleting}
+        >
+          {deleting ? "Deleting…" : "Delete"}
+        </button>
+      </div>
+    </div>
+  </div>
+{/if}
+
 <style>
   :global(html),
   :global(body) {
+    width: 100%;
+    max-width: 100%;
     height: 100%;
     min-height: 100%;
     margin: 0;
+    overflow: hidden;
   }
 
   :global(body) {
@@ -1584,7 +1811,10 @@
   }
 
   :global(#app) {
+    width: 100%;
+    max-width: 100%;
     height: 100%;
+    overflow: hidden;
   }
 
   .logbook-window {
@@ -1592,9 +1822,12 @@
     flex-direction: column;
     gap: 8px;
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
     height: 100%;
     padding: 10px 14px;
     box-sizing: border-box;
+    overflow: hidden;
     color: var(--fg);
     background: var(--bg);
   }
@@ -1604,16 +1837,20 @@
     align-items: stretch;
     gap: 8px;
     flex-wrap: wrap;
+    min-width: 0;
+    max-width: 100%;
   }
 
   .filter-group {
     display: block;
     flex: 1 1 520px;
     min-width: 0;
+    max-width: 100%;
     margin: 0;
     padding: 6px 12px 8px;
     border: 1px solid var(--border-strong);
     border-radius: 6px;
+    box-sizing: border-box;
   }
 
   .filter-group legend,
@@ -1629,10 +1866,17 @@
     flex-direction: column;
     gap: 4px;
     flex: 0 0 auto;
+    min-width: 0;
+    max-width: 100%;
     margin: 0;
     padding: 6px 12px 8px;
     border: 1px solid var(--border-strong);
     border-radius: 6px;
+    box-sizing: border-box;
+  }
+
+  .blash-group {
+    justify-content: flex-start;
   }
 
   .print-row {
@@ -1923,8 +2167,12 @@
 
   .logbook-table {
     flex: 1 1 0;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     min-height: 0;
     overflow: hidden;
+    box-sizing: border-box;
     background: var(--bg-alt);
     border: 2px solid var(--accent);
     border-radius: 10px;
@@ -1946,6 +2194,10 @@
 
   /* Tabulator styling */
   :global(#logbook-table) {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     background: transparent;
     border: none;
     border-radius: 6px;
@@ -1953,6 +2205,8 @@
   }
 
   :global(.tabulator) {
+    max-width: 100%;
+    box-sizing: border-box;
     background: transparent;
     border: none;
     font-size: 0.8rem;
@@ -2038,6 +2292,114 @@
     padding-right: 8px !important;
   }
 
+  .action-error {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--danger);
+    overflow-wrap: anywhere;
+  }
+
+  :global(.tabulator-row.context-menu-row) {
+    outline: 1px solid var(--accent) !important;
+    outline-offset: -1px;
+  }
+
+  .context-menu {
+    position: fixed;
+    z-index: 10060;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 120px;
+    padding: 4px;
+    box-sizing: border-box;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+  }
+
+  .context-menu-item {
+    padding: 6px 10px !important;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--fg);
+    font-size: 0.85rem;
+    font-weight: 400;
+    text-align: left;
+    line-height: 1.2;
+  }
+
+  .context-menu-item:hover:not(:disabled) {
+    background: var(--bg-hover);
+  }
+
+  /* Delete confirmation dialog, matching the logging list styling. */
+  .dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10050;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.55);
+  }
+
+  .dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 340px;
+    max-width: 90vw;
+    padding: 16px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+
+  .dialog h2 {
+    margin: 0;
+    font-size: 13pt;
+    color: var(--accent);
+  }
+
+  .dialog p {
+    margin: 0;
+  }
+
+  .dialog-detail {
+    color: var(--fg-muted);
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+  }
+
+  .dialog-record {
+    color: var(--fg);
+    font-size: 0.85rem;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+  }
+
+  .dialog-warning {
+    color: var(--danger);
+    font-size: 0.85rem;
+  }
+
+  .dialog-error {
+    color: var(--danger);
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+  }
+
+  .dialog-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
   @media print {
     :global(html),
     :global(body) {
@@ -2059,7 +2421,9 @@
     }
 
     .top-controls,
-    .logbook-table {
+    .logbook-table,
+    .action-error,
+    .context-menu {
       display: none !important;
     }
 

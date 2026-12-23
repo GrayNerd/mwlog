@@ -173,6 +173,13 @@ type Logging struct {
 	HasAudioAttach bool   `json:"hasAudioAttach"`
 }
 
+// LoggingChange is the payload of the loggingsChanged event. Action is
+// "added", "updated", or "deleted"; ID identifies the affected logging.
+type LoggingChange struct {
+	Action string `json:"action"`
+	ID     int    `json:"id"`
+}
+
 // CSVRow represents FCC station data
 type CSVRow struct {
 	Khz        string  `json:"khz"`
@@ -282,13 +289,12 @@ func (a *App) ShowLogbookWindow() {
 		return
 	}
 
+	app := application.Get()
 	opts := application.WebviewWindowOptions{
 		Name:             "logbook",
 		Title:            "Logbook",
 		Width:            1200,
 		Height:           800,
-		MinWidth:         700,
-		MinHeight:        400,
 		InitialPosition:  application.WindowCentered,
 		URL:              "/#logbook",
 		BackgroundColour: themeBackground(a.currentSettings().Theme),
@@ -297,7 +303,25 @@ func (a *App) ShowLogbookWindow() {
 		},
 	}
 	applySavedWindowGeometry("logbook", &opts)
-	application.Get().Window.NewWithOptions(opts)
+	// Keep the Logbook window on one monitor and stop a saved or runaway
+	// resize from growing it past the screen work area.
+	var screen *application.Screen
+	if opts.InitialPosition == application.WindowXY {
+		screen = app.Screen.ScreenNearestDipPoint(application.Point{X: opts.X, Y: opts.Y})
+	} else {
+		screen = app.Screen.GetPrimary()
+	}
+	if screen != nil && screen.WorkArea.Width > 0 && screen.WorkArea.Height > 0 {
+		opts.MaxWidth = screen.WorkArea.Width
+		opts.MaxHeight = screen.WorkArea.Height
+		if opts.Width > opts.MaxWidth {
+			opts.Width = opts.MaxWidth
+		}
+		if opts.Height > opts.MaxHeight {
+			opts.Height = opts.MaxHeight
+		}
+	}
+	app.Window.NewWithOptions(opts)
 }
 
 // ShowFCCImportDialog opens the import dialog (or focuses it if already
@@ -753,12 +777,14 @@ func (a *App) AddLogging(callSign, frequency, city, state, country, power, dateH
 
 	query := `INSERT INTO loggings (call_sign, frequency, city, state, country, power, date_heard, time_heard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qsl_info, qsl_sent, qsl_sent_date, qsl_paper, qsl_email, date_rcvd, extra1, extra2, extra3, extra4, report1, report2, report3, report4, report5, report6, location, receiver, antenna, qsl_attach, audio_attach)
 	          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-	_, err = a.db.Exec(query, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslSentDate, qslPaper, qslEmail, dateRcvd, extra1, extra2, extra3, extra4, report1, report2, report3, report4, report5, report6, location, receiver, antenna, qslBlob, audioBlob)
+	result, err := a.db.Exec(query, callSign, frequency, city, state, country, power, dateHeard, timeHeard, notes, latitude, longitude, distance, bearing, sunrise, sunset, qslInfo, qslSent, qslSentDate, qslPaper, qslEmail, dateRcvd, extra1, extra2, extra3, extra4, report1, report2, report3, report4, report5, report6, location, receiver, antenna, qslBlob, audioBlob)
 	if err != nil {
 		return fmt.Errorf("failed to insert logging: %v", err)
 	}
 	// The attachments are part of the saved row now.
 	a.ClearPendingAttachments()
+	id, _ := result.LastInsertId()
+	emitEvent("loggingsChanged", LoggingChange{Action: "added", ID: int(id)})
 	return nil
 }
 
@@ -801,6 +827,7 @@ func (a *App) UpdateLogging(id int, callSign, frequency, city, state, country, p
 		return fmt.Errorf("no logging found with ID %d", id)
 	}
 
+	emitEvent("loggingsChanged", LoggingChange{Action: "updated", ID: id})
 	return nil
 }
 
@@ -829,6 +856,7 @@ func (a *App) DeleteLogging(id int) error {
 		return fmt.Errorf("no logging found with ID %d", id)
 	}
 
+	emitEvent("loggingsChanged", LoggingChange{Action: "deleted", ID: id})
 	return nil
 }
 

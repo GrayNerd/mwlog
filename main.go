@@ -32,6 +32,8 @@ func init() {
 	application.RegisterEvent[string]("referenceListModeChanged")
 	application.RegisterEvent[string]("logbookModeChanged")
 	application.RegisterEvent[LogbookFormatsPayload]("logbookFormatsChanged")
+	application.RegisterEvent[Logging]("editLogging")
+	application.RegisterEvent[LoggingChange]("loggingsChanged")
 	application.RegisterEvent[FrequencySteps]("frequencyStepsChanged")
 	application.RegisterEvent[CustomFields]("customFieldsChanged")
 	application.RegisterEvent[ShackChoices]("shackChoicesChanged")

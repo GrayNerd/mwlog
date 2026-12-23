@@ -158,3 +158,30 @@ html.theme-light .form-container .audio-label {
 html.theme-light .form-container select.state-dropdown {
   color: transparent !important;
 }
+
+/* Printed output always uses black text on a white page, including the
+ * Tabulator-generated print table whose inline styles copy the dark theme. */
+@media print {
+  html,
+  body,
+  #app {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .tabulator-print-fullscreen,
+  .tabulator-print-fullscreen *,
+  .tabulator-print-table,
+  .tabulator-print-table th,
+  .tabulator-print-table td,
+  .tabulator-print-table tr {
+    background: #fff !important;
+    background-color: #fff !important;
+    color: #000 !important;
+  }
+
+  .tabulator-print-table th,
+  .tabulator-print-table td {
+    border-color: #888 !important;
+  }
+}

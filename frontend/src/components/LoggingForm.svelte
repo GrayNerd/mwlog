@@ -1321,9 +1321,6 @@
 
       <div class="form-buttons">
       {#if formData.id}
-        <button type="submit" class="update-btn" disabled={loading}>
-          {#if loading}Updating...{:else}Update Logging{/if}
-        </button>
         <button
           type="button"
           onclick={resetForm}
@@ -1331,6 +1328,9 @@
           disabled={loading}
         >
           Clear
+        </button>
+        <button type="submit" class="update-btn" disabled={loading}>
+          {#if loading}Updating...{:else}Update Logging{/if}
         </button>
       {:else}
         <button

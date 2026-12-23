@@ -56,6 +56,8 @@
   let unsubscribeDateFormat = null;
   let unsubscribeLoggingListMode = null;
   let unsubscribeReferenceListMode = null;
+  let unsubscribeEditLogging = null;
+  let unsubscribeLoggingsChanged = null;
   let unsubscribeFCCImported = null;
   let unsubscribeISEDImported = null;
   let unsubscribeLoggingsImported = null;
@@ -485,6 +487,7 @@
     sunriseTime = "N/A";
     sunsetTime = "N/A";
     error = null;
+    selectedFrequency = null;
 
     try {
       await ClearPendingAttachments();
@@ -505,7 +508,12 @@
       updateDateTimeFields();
     }
 
-    console.log("✅ Form reset to add mode (frequency selections preserved)");
+    if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
+      const allLoggings = await GetAllLoggings();
+      await loggingListRef.refreshTable(allLoggings);
+    }
+
+    console.log("✅ Form reset to add mode - showing ALL loggings");
   }
 
   async function testBackendConnection() {
@@ -572,6 +580,21 @@
         setReferenceListMode(event.data);
       }
     );
+
+    unsubscribeEditLogging = Events.On("editLogging", (event) => {
+      handleEdit(event.data);
+    });
+
+    unsubscribeLoggingsChanged = Events.On("loggingsChanged", async () => {
+      try {
+        if (loggingListRef && typeof loggingListRef.refreshTable === "function") {
+          const allLoggings = await GetAllLoggings();
+          await loggingListRef.refreshTable(allLoggings);
+        }
+      } catch (err) {
+        console.error("Could not refresh loggings after a change:", err);
+      }
+    });
 
     // The FCC import dialog tells the main window when it replaced the stored
     // FCC data, so the station list refreshes without a restart.
@@ -731,6 +754,14 @@
     if (unsubscribeReferenceListMode) {
       unsubscribeReferenceListMode();
       unsubscribeReferenceListMode = null;
+    }
+    if (unsubscribeEditLogging) {
+      unsubscribeEditLogging();
+      unsubscribeEditLogging = null;
+    }
+    if (unsubscribeLoggingsChanged) {
+      unsubscribeLoggingsChanged();
+      unsubscribeLoggingsChanged = null;
     }
     if (unsubscribeFCCImported) {
       unsubscribeFCCImported();

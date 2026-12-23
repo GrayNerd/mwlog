@@ -298,6 +298,7 @@
  * @property {string} audioLoadLocation - AudioLoadLocation is the directory the Audio Load file dialog opens in. Empty defaults to the user's home directory; a non-empty value must be an existing directory.
  * @property {string} importCsvLocation - ImportCSVLocation and ExportCSVLocation are the directories the Import CSV and Export CSV file dialogs open in. Empty defaults to the user's home directory; a non-empty value must be an existing directory.
  * @property {string} exportCsvLocation
+ * @property {string} reportsLocation - ReportsLocation is the directory the Reports window's Save As file dialog opens in. Empty defaults to the user's home directory; a non-empty value must be an existing directory.
  */
 
 /**

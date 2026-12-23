@@ -519,10 +519,4 @@
     border: 1px solid var(--border-strong);
     border-radius: 4px;
   }
-
-  :global(.ol-zoom button) {
-    color: var(--fg);
-    background: var(--bg);
-    border: 1px solid var(--border-strong);
-  }
 </style>

@@ -100,6 +100,16 @@ export function ChooseLoggingImportFile(delimiter) {
 }
 
 /**
+ * ChooseReportFile asks for the text file to save the generated report to.
+ * It opens in the Settings Reports location (or the home directory when that
+ * setting is blank) and returns "" when the user cancels.
+ * @returns {$CancellablePromise<string>}
+ */
+export function ChooseReportFile() {
+    return $Call.ByID(3766322916);
+}
+
+/**
  * ClearPendingAttachments discards attachments chosen for an unsaved logging.
  * @returns {$CancellablePromise<void>}
  */
@@ -485,6 +495,16 @@ export function SaveFCCList(stations) {
 }
 
 /**
+ * SaveReportFile writes text to path as the report's plain-text output.
+ * @param {string} path
+ * @param {string} text
+ * @returns {$CancellablePromise<void>}
+ */
+export function SaveReportFile(path, text) {
+    return $Call.ByID(3912663500, path, text);
+}
+
+/**
  * SaveSettings validates and applies new settings from the Settings window and
  * persists them.
  * 
@@ -710,6 +730,16 @@ export function ValidateImportCSVLocation(path) {
  */
 export function ValidateQSLLocation(path) {
     return $Call.ByID(574930466, path);
+}
+
+/**
+ * ValidateReportsLocation reports whether path is acceptable for the Settings
+ * window's Reports location field (empty, or an existing directory).
+ * @param {string} path
+ * @returns {$CancellablePromise<void>}
+ */
+export function ValidateReportsLocation(path) {
+    return $Call.ByID(1896238761, path);
 }
 
 /**

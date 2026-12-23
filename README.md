@@ -190,12 +190,12 @@ when **Save Settings** is pressed.
   each with their Delete buttons). When unticked the block is hidden and the
   Reports box, if any report labels are set, shrinks to a single left-aligned
   row of entries. It is unticked by default.
-- **File Locations** — **QSL Attach**, **Audio Load**, **Import CSV** and
-  **Export CSV** are the directories the QSL Attach, Audio Load, Import CSV and
-  Export CSV file dialogs open in. Type a path directly or press **Browse…** to
-  choose a directory. Leaving one empty uses the user's home directory; a path
-  that is not an existing directory is rejected with a Warning dialog when
-  saving.
+- **File Locations** — **QSL Attach**, **Audio Load**, **Import CSV**,
+  **Export CSV** and **Reports** are the directories the QSL Attach, Audio
+  Load, Import CSV, Export CSV and Reports Save As file dialogs open in. Type a
+  path directly or press **Browse…** to choose a directory. Leaving one empty
+  uses the user's home directory; a path that is not an existing directory is
+  rejected with a Warning dialog when saving.
 - **Extra 1** to **Extra 4** — labels for the four custom logging fields.
   Entering a label displays that field on the logging form; leaving it empty
   hides the field. Labels and values are saved with the logging record.
@@ -354,6 +354,10 @@ Choose **Reports** (`Ctrl+R`) from the app menu to open the Reports window:
   column wraps. Each line is the format with every placeholder replaced by the
   logging's value (and `{credit}` by the organization's credit); a blank line
   separates loggings.
+- **Copy** copies the report box's contents to the clipboard (columns separated
+  by tabs, a blank line between loggings). **Save As** opens a file dialog and
+  writes the same report text to a `.txt` file; the dialog starts in the
+  Settings **Reports** file location (or the home directory when blank).
 - **Print** opens the system print dialog and records today as the
   organization's last report date (then clears the report); **OK** (or the
   window's close button) closes the window without saving anything.
@@ -460,7 +464,8 @@ Example `settings.json`:
   "qslAttachLocation": "",
   "audioLoadLocation": "",
   "importCsvLocation": "",
-  "exportCsvLocation": ""
+  "exportCsvLocation": "",
+  "reportsLocation": ""
 }
 ```
 
@@ -483,9 +488,10 @@ zone per organization (blank falls back to `timeZone` when generating).
 shows its QSL block. `saveWindowGeometry` controls saving all open windows'
 size and position on exit (the Save Now button saves them immediately; saved
 geometry lives in `WindowGeometry.json`). `qslAttachLocation`, `audioLoadLocation`,
-`importCsvLocation` and `exportCsvLocation` are the directories the QSL Attach,
-Audio Load, Import CSV and Export CSV file dialogs open in (empty uses the
-user's home directory; otherwise each must exist).
+`importCsvLocation`, `exportCsvLocation` and `reportsLocation` are the
+directories the QSL Attach, Audio Load, Import CSV, Export CSV and Reports Save
+As file dialogs open in (empty uses the user's home directory; otherwise each
+must exist).
 
 ## Development
 

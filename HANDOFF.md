@@ -122,7 +122,8 @@ executable are migrated into the active directory on first run.
   "qslAttachLocation": "",
   "audioLoadLocation": "",
   "importCsvLocation": "",
-  "exportCsvLocation": ""
+  "exportCsvLocation": "",
+  "reportsLocation": ""
 }
 ```
 
@@ -158,12 +159,17 @@ executable are migrated into the active directory on first run.
   false (hidden); the Custom tab toggles it and Save emits
   `customFieldsChanged`, which also carries it.
 - `qslAttachLocation` / `audioLoadLocation` / `importCsvLocation` /
-  `exportCsvLocation`: directories the QSL Attach, Audio Load, Import CSV and
-  Export CSV dialogs open in; empty uses the user's home directory.
-  `ValidateQSLLocation` / `ValidateAudioLoadLocation` /
-  `ValidateImportCSVLocation` / `ValidateExportCSVLocation` / `SaveSettings`
+  `exportCsvLocation` / `reportsLocation`: directories the QSL Attach, Audio
+  Load, Import CSV, Export CSV and Reports Save As dialogs open in; empty uses
+  the user's home directory. `ValidateQSLLocation` /
+  `ValidateAudioLoadLocation` / `ValidateImportCSVLocation` /
+  `ValidateExportCSVLocation` / `ValidateReportsLocation` / `SaveSettings`
   reject a non-empty value that is not an existing directory; the Settings
   window shows a Warning dialog. `ChooseDirectory` backs the Browse… buttons.
+- Reports window Save As uses `ChooseReportFile` (defaults to
+  `reportsLocation`) and `SaveReportFile` to write the preview's rows as text
+  (tab-separated columns, blank line between loggings); Copy uses the Wails
+  Clipboard API with the same text.
 - `saveWindowGeometry`: save all open windows' size/position on exit; Save Now
   saves immediately. Geometry is stored per window name in `WindowGeometry.json`
   and applied when windows are created (closed windows keep their entries).

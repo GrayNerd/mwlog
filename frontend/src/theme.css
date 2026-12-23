@@ -105,13 +105,24 @@ html.theme-light {
 }
 
 /* The shared button look for every window, in every theme: panel background,
- * normal foreground text and a strong border. This is the only place button
- * colours are defined; component styles add layout (padding, width, radius)
- * but must not set their own colours. */
+ * normal foreground text, a strong border, rounded corners, bold text and the
+ * standard padding/type size. This is the only place the button look is
+ * defined; component styles add layout (width, flex, compact sizes for dense
+ * rows) but must not set their own colours, border, radius, weight or hover
+ * paint. */
 button {
+  box-sizing: border-box;
+  padding: 5px 13px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
   background: var(--bg-panel);
   color: var(--fg);
-  border: 1px solid var(--border-strong);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: bold;
+  line-height: normal;
+  cursor: pointer;
+  transition: all 0.3s;
 }
 
 button:hover:not(:disabled) {

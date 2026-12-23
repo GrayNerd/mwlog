@@ -16,6 +16,7 @@
     ValidateAudioLoadLocation,
     ValidateImportCSVLocation,
     ValidateExportCSVLocation,
+    ValidateReportsLocation,
     SaveWindowGeometryNow,
     HasSavedWindowGeometry,
   } from "../../bindings/mwlog/app.js";
@@ -105,6 +106,7 @@
     audioLoadLocation: "",
     importCsvLocation: "",
     exportCsvLocation: "",
+    reportsLocation: "",
     saveWindowGeometry: false,
   });
 
@@ -664,6 +666,7 @@
       settings.audioLoadLocation = settings.audioLoadLocation || "";
       settings.importCsvLocation = settings.importCsvLocation || "";
       settings.exportCsvLocation = settings.exportCsvLocation || "";
+      settings.reportsLocation = settings.reportsLocation || "";
       settings.saveWindowGeometry = Boolean(settings.saveWindowGeometry);
       settings.location = {
         ...settings.location,
@@ -711,6 +714,7 @@
       ["audioLoadLocation", ValidateAudioLoadLocation],
       ["importCsvLocation", ValidateImportCSVLocation],
       ["exportCsvLocation", ValidateExportCSVLocation],
+      ["reportsLocation", ValidateReportsLocation],
     ];
     for (const [field, validate] of locationFields) {
       const location = (settings[field] || "").trim();
@@ -1386,6 +1390,27 @@
                 Browse…
               </button>
             </div>
+            <div class="input-group file-location-row">
+              <label for="reports-location" class="input-label">
+                Reports:
+              </label>
+              <input
+                id="reports-location"
+                type="text"
+                class="input-field"
+                bind:value={settings.reportsLocation}
+                spellcheck="false"
+                placeholder="Home directory"
+              />
+              <button
+                type="button"
+                class="browse-button"
+                onclick={() =>
+                  browseFileLocation("reportsLocation", "Reports Location")}
+              >
+                Browse…
+              </button>
+            </div>
           </fieldset>
         </div>
       {/if}
@@ -1868,10 +1893,8 @@
 
   .tab-button {
     padding: 9px 14px;
-    cursor: pointer;
-    border-radius: 4px 4px 0 0;
     margin-right: 2px;
-    font-weight: bold;
+    border-radius: 4px 4px 0 0;
     font-size: 11pt;
   }
 
@@ -1979,16 +2002,7 @@
     width: 1.4rem;
     height: 1.4rem;
     padding: 0;
-    border-radius: 4px;
-    font-size: 11pt;
-    font-weight: bold;
     line-height: 1;
-    cursor: pointer;
-    transition: all 0.3s;
-  }
-
-  .add-button:hover {
-    border-color: var(--accent);
   }
 
   /* In-window add-entry dialog opened by the + buttons. */
@@ -2282,8 +2296,6 @@
   .format-remove-button,
   .format-add-button {
     padding: 3px 10px;
-    border-radius: 4px;
-    cursor: pointer;
     font-size: 0.8rem;
     white-space: nowrap;
   }
@@ -2301,8 +2313,6 @@
   .save-now-button {
     flex: 0 0 auto;
     padding: 3px 10px;
-    border-radius: 4px;
-    cursor: pointer;
     font-size: 0.8rem;
     white-space: nowrap;
   }
@@ -2329,8 +2339,6 @@
 
   .field-choice {
     padding: 4px 8px;
-    border-radius: 4px;
-    cursor: pointer;
     font-size: 0.8rem;
     text-align: left;
     overflow-wrap: anywhere;
@@ -2385,23 +2393,7 @@
     margin-top: 0;
   }
 
-  .save-button {
-    padding: 5px 13px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-weight: bold;
-    font-size: 14px;
-  }
-
   .save-button:disabled {
     cursor: wait;
-  }
-
-  .cancel-button {
-    padding: 5px 13px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-weight: bold;
-    font-size: 14px;
   }
 </style>

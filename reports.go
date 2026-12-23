@@ -768,3 +768,25 @@ func (a *App) PrintReports() error {
 	}
 	return w.Print()
 }
+
+// ChooseReportFile asks for the text file to save the generated report to.
+// It opens in the Settings Reports location (or the home directory when that
+// setting is blank) and returns "" when the user cancels.
+func (a *App) ChooseReportFile() (string, error) {
+	return chooseSaveFile("Save Report", "report.txt", a.currentSettings().ReportsLocation, true, []fileDialogFilter{
+		{name: "Text files", patterns: []string{"*.txt"}},
+		{name: "All files", patterns: []string{"*"}},
+	})
+}
+
+// SaveReportFile writes text to path as the report's plain-text output.
+func (a *App) SaveReportFile(path, text string) error {
+	path = strings.TrimSpace(path)
+	if path == "" {
+		return fmt.Errorf("choose a file to save the report to")
+	}
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		return fmt.Errorf("could not write the report file: %w", err)
+	}
+	return nil
+}

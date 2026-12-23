@@ -716,17 +716,13 @@
     padding-right: 8px !important;
   }
 
-  /* Action buttons styling */
+  /* Compact actions for the 22px table rows; the shared button look supplies
+     the background, border, radius, weight and hover paint. */
   :global(.edit-btn),
   :global(.delete-btn) {
     padding: 4px 8px !important;
     margin: 0 2px !important;
     font-size: 11px !important;
-    border-radius: 3px !important;
-    border: none;
-    cursor: pointer;
-    font-weight: 600;
-    transition: all 0.2s;
     line-height: 1 !important;
     height: 22px !important;
   }
@@ -793,13 +789,6 @@
     justify-content: flex-end;
     gap: 8px;
     margin-top: 4px;
-  }
-
-  .dialog-buttons button {
-    padding: 8px 16px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-weight: bold;
   }
 
 </style>

@@ -425,11 +425,6 @@
   }
   .choose-file-button {
     flex: 0 0 auto;
-    padding: 5px 12px;
-    border-radius: 4px;
-    cursor: pointer;
-    font: inherit;
-    font-weight: bold;
   }
   .file-path {
     min-width: 0;
@@ -445,12 +440,6 @@
     gap: 8px;
     margin-bottom: 10px;
     flex-wrap: wrap;
-  }
-  .reload-button {
-    padding: 5px 10px;
-    border-radius: 4px;
-    cursor: pointer;
-    font: inherit;
   }
 
   .file-info {
@@ -540,19 +529,9 @@
     gap: 10px;
   }
 
-  .import-button, .ok-button {
-    padding: 8px 16px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-weight: bold;
-    min-width: 90px;
-  }
-
+  .import-button,
+  .ok-button,
   .secondary-button {
-    padding: 8px 16px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-weight: bold;
     min-width: 90px;
   }
 

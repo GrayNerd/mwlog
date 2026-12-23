@@ -299,25 +299,10 @@
     flex: 0 0 130px;
     width: 130px;
     min-width: 130px;
-    box-sizing: border-box;
-    padding: 8px 12px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-weight: bold;
     text-align: center;
   }
 
-  .import-button:disabled {
-    cursor: wait;
-  }
-
-  .ok-button {
-    padding: 8px 20px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-weight: bold;
-  }
-
+  .import-button:disabled,
   .ok-button:disabled {
     cursor: wait;
   }

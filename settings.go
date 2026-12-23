@@ -275,6 +275,11 @@ type Settings struct {
 	// home directory; a non-empty value must be an existing directory.
 	ImportCSVLocation string `json:"importCsvLocation"`
 	ExportCSVLocation string `json:"exportCsvLocation"`
+
+	// ReportsLocation is the directory the Reports window's Save As file
+	// dialog opens in. Empty defaults to the user's home directory; a
+	// non-empty value must be an existing directory.
+	ReportsLocation string `json:"reportsLocation"`
 }
 
 // CustomFields is the payload of customFieldsChanged.
@@ -469,6 +474,7 @@ func (s Settings) normalized() Settings {
 	s.AudioLoadLocation = strings.TrimSpace(s.AudioLoadLocation)
 	s.ImportCSVLocation = strings.TrimSpace(s.ImportCSVLocation)
 	s.ExportCSVLocation = strings.TrimSpace(s.ExportCSVLocation)
+	s.ReportsLocation = strings.TrimSpace(s.ReportsLocation)
 	return s
 }
 
@@ -721,6 +727,10 @@ func validateExportCSVLocation(path string) error {
 	return validateDirectoryLocation("Export CSV", path)
 }
 
+func validateReportsLocation(path string) error {
+	return validateDirectoryLocation("Reports", path)
+}
+
 // ValidateQSLLocation reports whether path is acceptable for the Settings
 // window's QSL Attach location field (empty, or an existing directory).
 func (a *App) ValidateQSLLocation(path string) error {
@@ -748,6 +758,12 @@ func (a *App) ValidateExportCSVLocation(path string) error {
 	return validateExportCSVLocation(path)
 }
 
+// ValidateReportsLocation reports whether path is acceptable for the Settings
+// window's Reports location field (empty, or an existing directory).
+func (a *App) ValidateReportsLocation(path string) error {
+	return validateReportsLocation(path)
+}
+
 // GetSettings returns the current settings for the Settings window.
 func (a *App) GetSettings() Settings {
 	return a.currentSettings()
@@ -772,6 +788,9 @@ func (a *App) SaveSettings(s Settings) error {
 		return err
 	}
 	if err := validateExportCSVLocation(s.ExportCSVLocation); err != nil {
+		return err
+	}
+	if err := validateReportsLocation(s.ReportsLocation); err != nil {
 		return err
 	}
 

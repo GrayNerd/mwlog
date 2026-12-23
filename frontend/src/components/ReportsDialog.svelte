@@ -1,12 +1,14 @@
 <script>
   import { onMount } from "svelte";
-  import { Events, Window } from "@wailsio/runtime";
+  import { Clipboard, Events, Window } from "@wailsio/runtime";
   import {
+    ChooseReportFile,
     GenerateReport,
     GetLastReportDate,
     GetSettings,
     MarkReportRun,
     PrintReports,
+    SaveReportFile,
   } from "../../bindings/mwlog/app.js";
   import {
     dateFormat,
@@ -39,6 +41,11 @@
   let previewError = $state("");
   let loading = $state(true);
   let printing = $state(false);
+  let saving = $state(false);
+  let copying = $state(false);
+  let actionMessage = $state("");
+  let actionIsError = $state(false);
+  let copyError = $state("");
   let unsubscribeTheme = null;
   let unsubscribeDateFormat = null;
   let unsubscribeTimeZone = null;
@@ -112,6 +119,8 @@
   function clearReport() {
     report = null;
     previewError = "";
+    actionMessage = "";
+    actionIsError = false;
     previewRequest++;
   }
 
@@ -191,8 +200,57 @@
     }
   }
 
+  // The preview's rows as plain text: columns separated by tabs and a blank
+  // line between loggings, matching the report box.
+  function reportPlainText() {
+    if (!report || !Array.isArray(report.items)) return "";
+    return report.items
+      .map((row) => (row.columns || []).join("\t"))
+      .join("\n\n");
+  }
+
+  async function copyReport() {
+    if (copying || saving || printing || !report) return;
+    copying = true;
+    copyError = "";
+    actionMessage = "";
+    actionIsError = false;
+    try {
+      const text = reportPlainText();
+      try {
+        await Clipboard.SetText(text);
+      } catch (err) {
+        if (!navigator.clipboard?.writeText) throw err;
+        await navigator.clipboard.writeText(text);
+      }
+    } catch (err) {
+      copyError = `Could not copy the report: ${err}`;
+    } finally {
+      copying = false;
+    }
+  }
+
+  async function saveReport() {
+    if (saving || copying || printing || !report) return;
+    saving = true;
+    actionMessage = "";
+    actionIsError = false;
+    try {
+      const path = await ChooseReportFile();
+      if (!path) return;
+      const text = reportPlainText();
+      await SaveReportFile(path, text ? `${text}\n` : "");
+      actionMessage = `Report saved to ${path}.`;
+    } catch (err) {
+      actionMessage = `Could not save the report: ${err}`;
+      actionIsError = true;
+    } finally {
+      saving = false;
+    }
+  }
+
   async function printReport() {
-    if (printing || !report) return;
+    if (printing || saving || copying || !report) return;
     printing = true;
     try {
       const org = organizations.find((item) => item.index === selectedOrg);
@@ -212,12 +270,17 @@
   }
 
   function closeWindow() {
-    if (printing) return;
+    if (printing || saving) return;
     Window.Close();
   }
 
   function handleKeydown(event) {
     if (event.key !== "Escape") return;
+    if (copyError) {
+      event.preventDefault();
+      copyError = "";
+      return;
+    }
     if (calendarOpen) {
       event.preventDefault();
       calendarOpen = false;
@@ -387,6 +450,11 @@
     {#if previewError}
       <p class="message error" role="alert">{previewError}</p>
     {/if}
+    {#if actionMessage}
+      <p class="message" class:error={actionIsError} role="status">
+        {actionMessage}
+      </p>
+    {/if}
   </div>
 
   <div class="report-paper">
@@ -413,9 +481,25 @@
   <div class="button-group">
     <button
       type="button"
+      class="action-button"
+      onclick={copyReport}
+      disabled={printing || saving || copying || !report}
+    >
+      {copying ? "Copying…" : "Copy"}
+    </button>
+    <button
+      type="button"
+      class="action-button"
+      onclick={saveReport}
+      disabled={printing || saving || copying || !report}
+    >
+      {saving ? "Saving…" : "Save As"}
+    </button>
+    <button
+      type="button"
       class="print-button"
       onclick={printReport}
-      disabled={printing || !report}
+      disabled={printing || saving || copying || !report}
     >
       {printing ? "Printing…" : "Print"}
     </button>
@@ -423,12 +507,29 @@
       type="button"
       class="ok-button"
       onclick={closeWindow}
-      disabled={printing}
+      disabled={printing || saving || copying}
     >
       OK
     </button>
   </div>
 </div>
+
+{#if copyError}
+  <div class="dialog-backdrop">
+    <div
+      class="dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="copy-error-title"
+    >
+      <h2 id="copy-error-title">Warning</h2>
+      <p class="dialog-message">{copyError}</p>
+      <div class="dialog-buttons">
+        <button type="button" onclick={() => (copyError = "")}>OK</button>
+      </div>
+    </div>
+  </div>
+{/if}
 
 <style>
   :global(html),
@@ -536,17 +637,6 @@
   .date-wrap input {
     width: 100%;
     padding-right: 20px;
-  }
-
-  .generate-button {
-    height: 1.4rem;
-    padding: 0 12px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 0.8rem;
-    font-weight: 400;
-    white-space: nowrap;
-    transition: all 0.3s;
   }
 
   .calendar-toggle {
@@ -702,30 +792,46 @@
     gap: 10px;
   }
 
-  .print-button {
-    padding: 5px 13px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-weight: bold;
-    font-size: 14px;
-    transition: all 0.3s;
+  .dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.55);
   }
 
-  /* Matches the Import window's OK button. */
-  .ok-button {
-    padding: 8px 20px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-weight: bold;
+  .dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 320px;
+    max-width: 90vw;
+    padding: 16px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   }
 
-  .ok-button:disabled {
-    cursor: wait;
+  .dialog h2 {
+    margin: 0;
+    font-size: 13pt;
+    color: var(--accent);
   }
 
-  button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
+  .dialog-message {
+    margin: 0;
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+  }
+
+  .dialog-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 4px;
   }
 
   @media print {

@@ -1872,22 +1872,18 @@
     color: var(--accent);
   }
 
-  /* Attach/View and Load/Play sit on the QSL actions row beside the date
-     fields, so they use the same metrics as those inputs: 1.4rem tall with
-     0.8rem text. They only have a class for this rule; colours stay with the
-     shared button styling in theme.css. */
+  /* Attach/View, Load/Play and the delete actions sit on the compact QSL row
+     beside 0.8rem inputs. They keep that compact height and text size; the
+     shared button look in theme.css supplies colours, border, radius, weight
+     and hover paint. */
   .attach-button,
   .audio-button,
   .qsl-delete-button,
   .audio-delete-button {
-    box-sizing: border-box;
     height: 1.4rem;
     padding: 0 7px;
     font-size: 0.8rem;
-    font-weight: 400;
     line-height: 1.2;
-    border-radius: 4px;
-    cursor: pointer;
     white-space: nowrap;
   }
 
@@ -1947,13 +1943,6 @@
     justify-content: flex-end;
     gap: 8px;
     margin-top: 4px;
-  }
-
-  .qsl-dialog-buttons button {
-    padding: 8px 16px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-weight: bold;
   }
 
   .extra-fields {
@@ -2303,23 +2292,6 @@
     display: flex;
     gap: 6px;
     margin-left: auto;
-  }
-
-  button {
-    padding: 5px 13px;
-    border-radius: 4px;
-    font-weight: bold;
-    cursor: pointer;
-    transition: all 0.3s;
-    font-size: 14px;
-  }
-
-  button:hover:not(:disabled) {
-    transform: translateY(-1px);
-  }
-
-  button:disabled {
-    transform: none;
   }
 
   #state {

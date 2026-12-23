@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -376,5 +378,31 @@ func TestReportLastDateRoundTrip(t *testing.T) {
 	}
 	if err := app.MarkReportRun(1, "not-a-date"); err == nil {
 		t.Error("expected an error for an invalid date")
+	}
+}
+
+// TestSaveReportFile checks that the Reports Save As writer stores the report
+// text and rejects an empty path.
+func TestSaveReportFile(t *testing.T) {
+	app := &App{}
+	path := filepath.Join(t.TempDir(), "report.txt")
+	text := "770\tCHQR\t2027-01-01\n\n880\tCBK\t2027-01-02\n"
+
+	if err := app.SaveReportFile("  "+path+"  ", text); err != nil {
+		t.Fatalf("SaveReportFile returned an error: %v", err)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("could not read saved report: %v", err)
+	}
+	if string(got) != text {
+		t.Errorf("saved report = %q, want %q", string(got), text)
+	}
+
+	if err := app.SaveReportFile("", text); err == nil {
+		t.Error("expected an error for an empty path")
+	}
+	if err := app.SaveReportFile(filepath.Join(t.TempDir(), "missing", "report.txt"), text); err == nil {
+		t.Error("expected an error when the target directory does not exist")
 	}
 }

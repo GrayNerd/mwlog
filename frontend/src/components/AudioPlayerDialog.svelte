@@ -601,14 +601,6 @@
     margin-top: 8px;
   }
 
-  .delete-button,
-  .ok-button {
-    padding: 8px 20px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-weight: bold;
-  }
-
   .delete-button:disabled,
   .ok-button:disabled {
     cursor: wait;

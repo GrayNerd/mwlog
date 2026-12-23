@@ -127,11 +127,11 @@ app's own `rigctld` daemon.
   the logging form (hidden by default).
 - **Custom Logging Fields** – labels for **Extra 1–4**. A labelled field
   appears on the logging form.
-- **File Locations** – **QSL Attach**, **Audio Load**, **Import CSV** and
-  **Export CSV** are the directories the corresponding file dialogs start in.
-  Enter a path directly or press **Browse…** to pick the directory; leaving one
-  empty defaults to your home directory. An invalid path is rejected with a
-  warning dialog when saving.
+- **File Locations** – **QSL Attach**, **Audio Load**, **Import CSV**,
+  **Export CSV** and **Reports** are the directories the corresponding file
+  dialogs start in. Enter a path directly or press **Browse…** to pick the
+  directory; leaving one empty defaults to your home directory. An invalid path
+  is rejected with a warning dialog when saving.
 
 ### Reporting
 
@@ -224,9 +224,12 @@ Stored UTC dates and times are shown in the selected time zone, matching the
 logging form's Date and Time fields, and the date filter compares the
 converted local date. The first field sits in its own column and the rest in a
 second; `\c` in the format starts additional columns and the last column wraps,
-with a blank line between loggings. **Print** opens the print dialog and saves
-today as the organization's last report date; **OK** (or the window's close
-button) closes the window without saving anything.
+with a blank line between loggings. **Copy** copies the report box's contents
+to the clipboard. **Save As** opens a file dialog and saves the same text to a
+text file, starting in the Settings **Reports** location (or your home
+directory when blank). **Print** opens the print dialog and saves today as the
+organization's last report date; **OK** (or the window's close button) closes
+the window without saving anything.
 
 ## 10. Keyboard shortcuts
 

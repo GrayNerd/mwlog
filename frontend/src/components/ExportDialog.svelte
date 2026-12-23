@@ -623,12 +623,6 @@
   .choose-button,
   .export-button,
   .close-button {
-    padding: 5px 13px;
-    border-radius: 4px;
-    font-weight: bold;
-    font-size: 14px;
-    cursor: pointer;
-    transition: all 0.3s;
     white-space: nowrap;
   }
 
@@ -680,11 +674,6 @@
     justify-content: flex-end;
     gap: 10px;
     margin-top: auto;
-  }
-
-  button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
   }
 
   /* While writing the file the button is busy, not unavailable. */

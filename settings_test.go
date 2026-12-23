@@ -115,12 +115,21 @@ func TestValidateQSLLocation(t *testing.T) {
 	if err := validateExportCSVLocation(filepath.Join(dir, "missing")); err == nil {
 		t.Error("expected an error for a nonexistent export CSV directory")
 	}
+	if err := validateReportsLocation(dir); err != nil {
+		t.Errorf("existing reports directory should be valid: %v", err)
+	}
+	if err := validateReportsLocation(filepath.Join(dir, "missing")); err == nil {
+		t.Error("expected an error for a nonexistent reports directory")
+	}
 	settings := Settings{
 		ImportCSVLocation: " " + dir + " ",
 		ExportCSVLocation: " " + dir + " ",
+		ReportsLocation:   " " + dir + " ",
 	}.normalized()
-	if settings.ImportCSVLocation != dir || settings.ExportCSVLocation != dir {
-		t.Errorf("normalized CSV locations = %q, %q; want %q",
-			settings.ImportCSVLocation, settings.ExportCSVLocation, dir)
+	if settings.ImportCSVLocation != dir || settings.ExportCSVLocation != dir ||
+		settings.ReportsLocation != dir {
+		t.Errorf("normalized locations = %q, %q, %q; want %q",
+			settings.ImportCSVLocation, settings.ExportCSVLocation,
+			settings.ReportsLocation, dir)
 	}
 }

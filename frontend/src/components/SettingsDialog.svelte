@@ -24,7 +24,10 @@
   import { onMount, tick } from "svelte";
   import { applyTheme, DEFAULT_THEME, THEME_OPTIONS } from "../theme.js";
   import { DISTANCE_KM, DISTANCE_OPTIONS, formatCoordinate } from "../units.js";
-  import { DEFAULT_TIMEZONE, TIMEZONE_OPTIONS } from "../timezone.js";
+  import {
+    DEFAULT_TIMEZONE,
+    withCurrentTimeZone,
+  } from "../timezone.js";
   import {
     DATE_FORMAT_OPTIONS,
     DEFAULT_DATE_FORMAT,
@@ -1332,7 +1335,7 @@
                 class="input-field"
                 bind:value={settings.timeZone}
               >
-                {#each TIMEZONE_OPTIONS as option (option.value)}
+                {#each withCurrentTimeZone(settings.timeZone) as option (option.value)}
                   <option value={option.value}>{option.label}</option>
                 {/each}
               </select>
@@ -1774,7 +1777,7 @@
                   bind:value={settings.timeZone1}
                 >
                   <option value=""></option>
-                  {#each TIMEZONE_OPTIONS as option (option.value)}
+                  {#each withCurrentTimeZone(settings.timeZone1) as option (option.value)}
                     <option value={option.value}>{option.label}</option>
                   {/each}
                 </select>
@@ -1784,7 +1787,7 @@
                   bind:value={settings.timeZone2}
                 >
                   <option value=""></option>
-                  {#each TIMEZONE_OPTIONS as option (option.value)}
+                  {#each withCurrentTimeZone(settings.timeZone2) as option (option.value)}
                     <option value={option.value}>{option.label}</option>
                   {/each}
                 </select>
@@ -1794,7 +1797,7 @@
                   bind:value={settings.timeZone3}
                 >
                   <option value=""></option>
-                  {#each TIMEZONE_OPTIONS as option (option.value)}
+                  {#each withCurrentTimeZone(settings.timeZone3) as option (option.value)}
                     <option value={option.value}>{option.label}</option>
                   {/each}
                 </select>
@@ -1804,7 +1807,7 @@
                   bind:value={settings.timeZone4}
                 >
                   <option value=""></option>
-                  {#each TIMEZONE_OPTIONS as option (option.value)}
+                  {#each withCurrentTimeZone(settings.timeZone4) as option (option.value)}
                     <option value={option.value}>{option.label}</option>
                   {/each}
                 </select>
@@ -1814,7 +1817,7 @@
                   bind:value={settings.timeZone5}
                 >
                   <option value=""></option>
-                  {#each TIMEZONE_OPTIONS as option (option.value)}
+                  {#each withCurrentTimeZone(settings.timeZone5) as option (option.value)}
                     <option value={option.value}>{option.label}</option>
                   {/each}
                 </select>
@@ -1824,7 +1827,7 @@
                   bind:value={settings.timeZone6}
                 >
                   <option value=""></option>
-                  {#each TIMEZONE_OPTIONS as option (option.value)}
+                  {#each withCurrentTimeZone(settings.timeZone6) as option (option.value)}
                     <option value={option.value}>{option.label}</option>
                   {/each}
                 </select>

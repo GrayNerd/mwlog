@@ -141,11 +141,13 @@ executable are migrated into the active directory on first run.
   (`dark`). `themeVersion` marks the migrated key scheme; older files used
   `dark` for Blue Mode and `neutral` for Dark Mode.
 - `distanceUnit`: `km` | `mi`.
-- `timeZone`: `UTC`, `Newfoundland`, `Atlantic`, `Eastern`, `Central`,
-  `Mountain`, `Pacific`, `Alaska`, `Hawaii-Aleutian`, or a fixed zone
-  (`Saskatchewan` UTC-6, `Alberta` UTC-6 permanent daylight time,
-  `BritishColumbia` UTC-7 permanent daylight time, `Yukon` UTC-7, `Arizona`
-  UTC-7).
+- `timeZone`: any valid IANA time zone ID. The Settings dropdown uses a
+  curated 75-zone list (`CURATED_TIME_ZONES` in `frontend/src/timezone.js`)
+  covering all current UTC offsets, DST/non-DST variants, and unique
+  half/quarter-hour zones; `withCurrentTimeZone()` appends any already-saved
+  ID that is not in the list. Legacy keys (`Central`, `BritishColumbia`, etc.)
+  migrate to their IANA IDs when settings load. `timeZone1`–`timeZone6` use the
+  same IDs; blank remains blank.
 - `dateFormat`: `YYYY-MM-DD` | `MM-DD-YYYY` | `DD-MM-YYYY`. Stored dates are
   always ISO; this only controls display and manual date entry.
 - `loggingListMode`: `dynamic` (default; logging-list columns fit the table
@@ -222,13 +224,10 @@ executable are migrated into the active directory on first run.
   it stays stopped until they start it again.
 - The log table converts UTC → zone in its Date/Time formatters and redraws
   when the zone changes.
-- **Offsets follow daylight saving** – each zone key maps to an IANA zone
-  (e.g. Central → America/Chicago); both the frontend (`Intl`) and backend
-  (`time.LoadLocation` with embedded `time/tzdata`) apply DST for the date.
-  Saskatchewan, Alberta, British Columbia, Yukon and Arizona are fixed no-DST
-  zones (`timeZoneFixedOffsets` in `timezone.go`; `offsetMinutes` entries in
-  `timezone.js`). Alberta and British Columbia now stay on permanent daylight
-  time year-round (Alberta UTC-6, British Columbia UTC-7).
+- **Offsets follow IANA daylight saving rules** – settings accept any valid
+  IANA zone ID; both the frontend (`Intl`) and backend (`time.LoadLocation`
+  with embedded `time/tzdata`) apply DST for the date. There are no per-zone
+  fixed-offset overrides.
 - **Dates are stored ISO.** All logging date fields (main Date, Date Sent,
   Received) are text inputs showing the configured `dateFormat` with a
   built-in calendar popup (the WebKitGTK native date picker proved unreliable).

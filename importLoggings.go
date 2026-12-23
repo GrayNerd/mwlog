@@ -584,25 +584,6 @@ func loadCityLookupFromISEDData() map[string]cityCoordinate {
 	return cities
 }
 
-// timeZoneOffsets is the standard-time fallback used only if loading the
-// embedded IANA zone database fails for a configured time zone.
-var timeZoneOffsets = map[string]int{
-	"UTC":             0,
-	"Newfoundland":    -210,
-	"Atlantic":        -240,
-	"Eastern":         -300,
-	"Central":         -360,
-	"Mountain":        -420,
-	"Pacific":         -480,
-	"Alaska":          -540,
-	"Hawaii-Aleutian": -600,
-	"Saskatchewan":    -360,
-	"Alberta":         -360,
-	"BritishColumbia": -420,
-	"Yukon":           -420,
-	"Arizona":         -420,
-}
-
 // calculateSunriseSunset returns sunrise and sunset as HHMM in the given
 // display zone. It returns "N/A" when the value cannot be calculated.
 func calculateSunriseSunset(dateStr string, lat, lon float64, zone string) (string, string) {

@@ -46,34 +46,43 @@ func TestUTCToZoneDateTimeDST(t *testing.T) {
 	}
 }
 
-// TestNoDSTZones checks that the Saskatchewan/Alberta/BC/Yukon/Arizona choices
-// keep their standard offset in summer.
-func TestNoDSTZones(t *testing.T) {
+// TestIANAZoneOffsets checks that the fixed-offset and DST-observing zones all
+// resolve through IANA data (including Alberta and British Columbia in winter
+// and summer).
+func TestIANAZoneOffsets(t *testing.T) {
 	cases := []struct {
-		zone     string
-		wantTime string
+		zone       string
+		wantSummer string
+		wantWinter string
 	}{
-		{TimeZoneSaskatchewan, "1800"},
-		{TimeZoneAlberta, "1800"},
-		{TimeZoneBritishColumbia, "1900"},
-		{TimeZoneYukon, "1900"},
-		{TimeZoneArizona, "1900"},
+		{TimeZoneSaskatchewan, "1800", "1800"},
+		{TimeZoneAlberta, "1800", "1900"},
+		{TimeZoneBritishColumbia, "1900", "2000"},
+		{TimeZoneYukon, "1900", "1900"},
+		{TimeZoneArizona, "1900", "1900"},
 	}
 	for _, tc := range cases {
-		// Summer date: a DST-observing equivalent would be one hour earlier UTC.
-		gotDate, gotTime := convertImportDateTimeToUTC("2026-07-15", "1200", tc.zone)
-		if gotDate != "2026-07-15" || gotTime != tc.wantTime {
-			t.Errorf("%s summer to UTC = %s %s, want 2026-07-15 %s",
-				tc.zone, gotDate, gotTime, tc.wantTime)
-		}
-		if d, tm := utcToZoneDateTime("2026-07-15", tc.wantTime, tc.zone); d != "2026-07-15" || tm != "1200" {
-			t.Errorf("%s summer from UTC = %s %s, want 2026-07-15 1200", tc.zone, d, tm)
+		for _, season := range []struct {
+			name, date, want string
+		}{
+			{"summer", "2026-07-15", tc.wantSummer},
+			{"winter", "2026-01-15", tc.wantWinter},
+		} {
+			gotDate, gotTime := convertImportDateTimeToUTC(season.date, "1200", tc.zone)
+			if gotDate != season.date || gotTime != season.want {
+				t.Errorf("%s %s to UTC = %s %s, want %s %s",
+					tc.zone, season.name, gotDate, gotTime, season.date, season.want)
+			}
+			if d, tm := utcToZoneDateTime(season.date, season.want, tc.zone); d != season.date || tm != "1200" {
+				t.Errorf("%s %s from UTC = %s %s, want %s 1200",
+					tc.zone, season.name, d, tm, season.date)
+			}
 		}
 	}
 
-	// The Settings validator must accept the new zone keys.
+	// The Settings validator must accept the IANA zone IDs.
 	if got := (Settings{TimeZone: TimeZoneSaskatchewan}).normalized().TimeZone; got != TimeZoneSaskatchewan {
-		t.Errorf("normalized time zone = %q, want Saskatchewan", got)
+		t.Errorf("normalized time zone = %q, want %q", got, TimeZoneSaskatchewan)
 	}
 }
 

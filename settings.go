@@ -80,44 +80,27 @@ const (
 	LogbookPersistent = "persistent"
 )
 
-// Time zones accepted by Settings.TimeZone. Logging times are always stored in
-// UTC and converted to the selected zone for entry and display; each key maps
-// to an IANA zone so daylight saving time is applied.
+// Time zones accepted by Settings.TimeZone, stored as IANA time zone IDs.
+// Logging times are always stored in UTC and converted to the selected zone
+// for entry and display; IANA zones apply daylight saving rules from tzdata.
 const (
 	TimeZoneUTC            = "UTC"
-	TimeZoneNewfoundland   = "Newfoundland"
-	TimeZoneAtlantic       = "Atlantic"
-	TimeZoneEastern        = "Eastern"
-	TimeZoneCentral        = "Central"
-	TimeZoneMountain       = "Mountain"
-	TimeZonePacific        = "Pacific"
-	TimeZoneAlaska         = "Alaska"
-	TimeZoneHawaiiAleutian = "Hawaii-Aleutian"
-	// Places that do not observe daylight saving time.
-	TimeZoneSaskatchewan    = "Saskatchewan"
-	TimeZoneAlberta         = "Alberta"
-	TimeZoneBritishColumbia = "BritishColumbia"
-	TimeZoneYukon           = "Yukon"
-	TimeZoneArizona         = "Arizona"
+	TimeZoneNewfoundland   = "America/St_Johns"
+	TimeZoneAtlantic       = "America/Halifax"
+	TimeZoneEastern        = "America/New_York"
+	TimeZoneCentral        = "America/Chicago"
+	TimeZoneMountain       = "America/Denver"
+	TimeZonePacific        = "America/Los_Angeles"
+	TimeZoneAlaska         = "America/Anchorage"
+	TimeZoneHawaiiAleutian = "Pacific/Honolulu"
+	// Additional common North American zones; all are resolved through IANA
+	// time-zone data.
+	TimeZoneSaskatchewan    = "America/Regina"
+	TimeZoneAlberta         = "America/Edmonton"
+	TimeZoneBritishColumbia = "America/Vancouver"
+	TimeZoneYukon           = "America/Whitehorse"
+	TimeZoneArizona         = "America/Phoenix"
 )
-
-// timeZoneChoices lists the accepted TimeZone values.
-var timeZoneChoices = []string{
-	TimeZoneUTC,
-	TimeZoneNewfoundland,
-	TimeZoneAtlantic,
-	TimeZoneEastern,
-	TimeZoneCentral,
-	TimeZoneMountain,
-	TimeZonePacific,
-	TimeZoneAlaska,
-	TimeZoneHawaiiAleutian,
-	TimeZoneSaskatchewan,
-	TimeZoneAlberta,
-	TimeZoneBritishColumbia,
-	TimeZoneYukon,
-	TimeZoneArizona,
-}
 
 // Date formats accepted by Settings.DateFormat. Dates are stored in ISO form;
 // this only controls how the logging form and list display and accept them.
@@ -495,16 +478,17 @@ func (s Settings) normalized() Settings {
 	if s.DistanceUnit != DistanceKilometers && s.DistanceUnit != DistanceMiles {
 		s.DistanceUnit = DistanceKilometers
 	}
-	if !containsString(timeZoneChoices, s.TimeZone) {
+	if canonical := canonicalTimeZone(s.TimeZone); canonical != "" {
+		s.TimeZone = canonical
+	} else {
 		s.TimeZone = TimeZoneUTC
 	}
 	for _, zone := range []*string{
 		&s.TimeZone1, &s.TimeZone2, &s.TimeZone3,
 		&s.TimeZone4, &s.TimeZone5, &s.TimeZone6,
 	} {
-		trimmed := strings.TrimSpace(*zone)
-		if containsString(timeZoneChoices, trimmed) {
-			*zone = trimmed
+		if canonical := canonicalTimeZone(*zone); canonical != "" {
+			*zone = canonical
 		} else {
 			*zone = ""
 		}

@@ -113,7 +113,7 @@ Open **Settings** from the app menu (or press `Ctrl+S`). The tabs are General, R
 - **Shack Details** – saved **Location** (with latitude/longitude),
   **Receiver** and **Antenna** comboboxes. Use **+** to add entries.
 - **Miscellaneous** – frequency plans (10 kHz / 9 kHz), distance units,
-  date format, and time zone.
+  date format, and time zone (IANA time zone ID; the dropdown lists a compact worldwide selection).
 - **Appearance** – Light, Blue or Dark theme; **Logging List**, **Reference
   List** and **Logbook** modes (**Dynamic** fits the columns to the table width
   and locks them; **Persistent** allows column reordering and resizing and

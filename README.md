@@ -171,14 +171,13 @@ wails3 build DEV=true GOOS=windows  # Development cross-compile
   - **Date Format** — how dates are shown and entered in the logging form and
     logging list: **YYYY-MM-DD**, **MM-DD-YYYY**, or **DD-MM-YYYY**. Dates are
     always stored internally in ISO form.
-  - **Time Zone** — the zone used to enter and display logging times. Times are
-    always stored in UTC; choosing a zone only changes entry and display.
-    Sunrise and sunset are shown in the same zone. Choices: UTC, Newfoundland,
-    Atlantic, Eastern, Central, Mountain, Pacific, Alaska, and Hawaii–Aleutian
-    (which observe daylight saving time except UTC and Hawaii–Aleutian), plus
-    no-DST choices **Saskatchewan** (UTC-6), **Alberta** (UTC-6, permanent
-    daylight time), **British Columbia** (UTC-7, permanent daylight time),
-    **Yukon** (UTC-7), and **Arizona** (UTC-7).
+  - **Time Zone** — an IANA time zone ID. The dropdown offers a compact list
+    covering every current UTC offset (including half- and quarter-hour
+    offsets), DST variants, and non-changing zones such as Saskatchewan,
+    Yukon, Arizona, and `UTC`. Times are always stored in UTC; choosing a zone
+    only changes entry and display. Sunrise and sunset are shown in the same
+    zone. Old friendly names migrate when settings load; all zones follow their
+    IANA daylight saving rules.
 - **Appearance**
   - **Theme** — Light Mode, Blue Mode, or Dark Mode.
   - **Logging List** — **Dynamic** (default) fits the logging-list columns to
@@ -533,11 +532,12 @@ Example `settings.json`:
 ```
 
 `theme` is one of `light` (Light Mode), `blue` (Blue Mode), or `dark` (Dark Mode).
-`distanceUnit` is `km` or `mi`. `timeZone` is one of the zone keys listed in
-Settings (`UTC`, `Newfoundland`, `Atlantic`, `Eastern`, `Central`, `Mountain`,
-`Pacific`, `Alaska`, `Hawaii-Aleutian`, `Saskatchewan`, `Alberta`,
-`BritishColumbia`, `Yukon`, `Arizona`); conversions to and from stored UTC
-follow the zone's daylight saving rules (the last five are fixed no-DST zones). `dateFormat` is `YYYY-MM-DD`, `MM-DD-YYYY`, or
+`distanceUnit` is `km` or `mi`. `timeZone` is any valid IANA time zone ID
+(for example `America/Chicago`, `Europe/London`, or `Asia/Tokyo`); conversions
+to and from stored UTC follow the zone's IANA daylight saving rules. The
+Settings dropdown shows the curated list, and automatically adds an already
+saved zone if it is not in that list.
+`dateFormat` is `YYYY-MM-DD`, `MM-DD-YYYY`, or
 `DD-MM-YYYY`; stored dates remain ISO. `loggingListMode`, `referenceListMode`
 and `logbookMode` are `dynamic` (default; columns fit the table width and are
 locked) or `persistent` (columns can be reordered and resized). Their order and

@@ -1,116 +1,156 @@
-// Time-zone helpers shared by every window. Logging times are always stored
-// in UTC; the Settings window chooses the zone used to enter and display them.
-// Each zone key maps to an IANA time zone, so conversions to and from UTC
-// honour daylight saving time.
+// Time-zone helpers shared by every window. Logging times are always stored in
+// UTC; the Settings window chooses the IANA time zone used to enter and display
+// them, and timezone conversions follow that zone's daylight saving rules.
 import { writable } from "svelte/store";
 import { GetSettings } from "../bindings/mwlog/app.js";
 
-export const TIMEZONE_OPTIONS = [
-  { value: "UTC", label: "UTC", zone: "UTC" },
-  {
-    value: "Newfoundland",
-    label: "Newfoundland (UTC-3:30 / UTC-2:30)",
-    zone: "America/St_Johns",
-  },
-  {
-    value: "Atlantic",
-    label: "Atlantic (UTC-4 / UTC-3)",
-    zone: "America/Halifax",
-  },
-  {
-    value: "Eastern",
-    label: "Eastern (UTC-5 / UTC-4)",
-    zone: "America/New_York",
-  },
-  {
-    value: "Central",
-    label: "Central (UTC-6 / UTC-5)",
-    zone: "America/Chicago",
-  },
-  {
-    value: "Mountain",
-    label: "Mountain (UTC-7 / UTC-6)",
-    zone: "America/Denver",
-  },
-  {
-    value: "Pacific",
-    label: "Pacific (UTC-8 / UTC-7)",
-    zone: "America/Los_Angeles",
-  },
-  {
-    value: "Alaska",
-    label: "Alaska (UTC-9 / UTC-8)",
-    zone: "America/Anchorage",
-  },
-  {
-    value: "Hawaii-Aleutian",
-    label: "Hawaii-Aleutian (UTC-10)",
-    zone: "Pacific/Honolulu",
-  },
-  {
-    value: "Saskatchewan",
-    label: "Saskatchewan (UTC-6, no DST)",
-    offsetMinutes: -360,
-  },
-  {
-    value: "Alberta",
-    label: "Alberta (UTC-6, no DST)",
-    offsetMinutes: -360,
-  },
-  {
-    value: "BritishColumbia",
-    label: "British Columbia (UTC-7, no DST)",
-    offsetMinutes: -420,
-  },
-  {
-    value: "Yukon",
-    label: "Yukon (UTC-7, no DST)",
-    offsetMinutes: -420,
-  },
-  {
-    value: "Arizona",
-    label: "Arizona (UTC-7, no DST)",
-    offsetMinutes: -420,
-  },
+// Curated IANA zones covering every current UTC offset, DST and non-DST
+// variants, and the unique half/quarter-hour and fixed-offset zones. Settings
+// still accept any other valid IANA zone if one is already saved.
+const CURATED_TIME_ZONES = [
+  "UTC",
+  "Africa/Abidjan",
+  "Africa/Cairo",
+  "Africa/Johannesburg",
+  "Africa/Lagos",
+  "Africa/Nairobi",
+  "America/Anchorage",
+  "America/Argentina/Buenos_Aires",
+  "America/Asuncion",
+  "America/Bogota",
+  "America/Cancun",
+  "America/Caracas",
+  "America/Chicago",
+  "America/Denver",
+  "America/Edmonton",
+  "America/Guatemala",
+  "America/Halifax",
+  "America/La_Paz",
+  "America/Los_Angeles",
+  "America/New_York",
+  "America/Noronha",
+  "America/Phoenix",
+  "America/Regina",
+  "America/Santiago",
+  "America/Sao_Paulo",
+  "America/St_Johns",
+  "America/Vancouver",
+  "America/Whitehorse",
+  "Asia/Almaty",
+  "Asia/Bangkok",
+  "Asia/Dhaka",
+  "Asia/Dubai",
+  "Asia/Kabul",
+  "Asia/Kamchatka",
+  "Asia/Karachi",
+  "Asia/Kathmandu",
+  "Asia/Kolkata",
+  "Asia/Novosibirsk",
+  "Asia/Riyadh",
+  "Asia/Seoul",
+  "Asia/Shanghai",
+  "Asia/Singapore",
+  "Asia/Tehran",
+  "Asia/Tokyo",
+  "Asia/Ulaanbaatar",
+  "Asia/Yangon",
+  "Asia/Yekaterinburg",
+  "Atlantic/Azores",
+  "Atlantic/Cape_Verde",
+  "Australia/Adelaide",
+  "Australia/Brisbane",
+  "Australia/Darwin",
+  "Australia/Eucla",
+  "Australia/Lord_Howe",
+  "Australia/Perth",
+  "Australia/Sydney",
+  "Etc/GMT+12",
+  "Europe/Athens",
+  "Europe/London",
+  "Europe/Moscow",
+  "Europe/Paris",
+  "Indian/Mauritius",
+  "Pacific/Apia",
+  "Pacific/Auckland",
+  "Pacific/Chatham",
+  "Pacific/Guadalcanal",
+  "Pacific/Guam",
+  "Pacific/Honolulu",
+  "Pacific/Kiritimati",
+  "Pacific/Marquesas",
+  "Pacific/Noumea",
+  "Pacific/Pago_Pago",
+  "Pacific/Pitcairn",
+  "Pacific/Tarawa",
+  "Pacific/Tongatapu",
 ];
+
+export const TIMEZONE_OPTIONS = CURATED_TIME_ZONES.map((value) => ({
+  value,
+  label: value,
+}));
 
 export const DEFAULT_TIMEZONE = "UTC";
 
-const zoneByValue = new Map(
-  TIMEZONE_OPTIONS.filter((option) => option.zone).map((option) => [option.value, option.zone])
-);
-const fixedOffsetByValue = new Map(
-  TIMEZONE_OPTIONS.filter((option) => option.offsetMinutes !== undefined).map((option) => [
-    option.value,
-    option.offsetMinutes,
-  ])
-);
+// Older settings stored friendly keys; normalize them to IANA IDs.
+const legacyTimeZoneAliases = new Map([
+  ["Newfoundland", "America/St_Johns"],
+  ["Atlantic", "America/Halifax"],
+  ["Eastern", "America/New_York"],
+  ["Central", "America/Chicago"],
+  ["Mountain", "America/Denver"],
+  ["Pacific", "America/Los_Angeles"],
+  ["Alaska", "America/Anchorage"],
+  ["Hawaii-Aleutian", "Pacific/Honolulu"],
+  ["Saskatchewan", "America/Regina"],
+  ["Alberta", "America/Edmonton"],
+  ["BritishColumbia", "America/Vancouver"],
+  ["Yukon", "America/Whitehorse"],
+  ["Arizona", "America/Phoenix"],
+]);
 
-// Standard-time offsets used only if Intl has no data for the IANA zone.
+// Fallback UTC offsets used only if Intl has no data for the IANA zone.
 const fallbackOffsets = new Map([
   ["UTC", 0],
-  ["Newfoundland", -210],
-  ["Atlantic", -240],
-  ["Eastern", -300],
-  ["Central", -360],
-  ["Mountain", -420],
-  ["Pacific", -480],
-  ["Alaska", -540],
-  ["Hawaii-Aleutian", -600],
-  ["Saskatchewan", -360],
-  ["Alberta", -360],
-  ["BritishColumbia", -420],
-  ["Yukon", -420],
-  ["Arizona", -420],
+  ["America/St_Johns", -210],
+  ["America/Halifax", -240],
+  ["America/New_York", -300],
+  ["America/Chicago", -360],
+  ["America/Denver", -420],
+  ["America/Los_Angeles", -480],
+  ["America/Anchorage", -540],
+  ["Pacific/Honolulu", -600],
+  ["America/Regina", -360],
+  ["America/Edmonton", -420],
+  ["America/Vancouver", -480],
+  ["America/Whitehorse", -420],
+  ["America/Phoenix", -420],
 ]);
 
 const MINUTES = 60 * 1000;
 const formatters = new Map();
 
 export function normalizeTimeZone(value) {
-  return zoneByValue.has(value) || fixedOffsetByValue.has(value)
-    ? value
-    : DEFAULT_TIMEZONE;
+  const trimmed = String(value ?? "").trim();
+  const mapped = legacyTimeZoneAliases.get(trimmed) || trimmed || DEFAULT_TIMEZONE;
+  if (mapped === "UTC") return "UTC";
+  return formatterFor(mapped) ? mapped : DEFAULT_TIMEZONE;
+}
+
+// Dropdown options including an already-saved IANA zone that is not in the
+// curated list, so old/custom selections remain visible and selectable.
+export function withCurrentTimeZone(current) {
+  const trimmed = String(current ?? "").trim();
+  if (!trimmed) return TIMEZONE_OPTIONS;
+  if (TIMEZONE_OPTIONS.some((option) => option.value === trimmed)) {
+    return TIMEZONE_OPTIONS;
+  }
+  if (!formatterFor(trimmed)) return TIMEZONE_OPTIONS;
+  return [...TIMEZONE_OPTIONS, { value: trimmed, label: trimmed }].sort((a, b) => {
+    if (a.value === "UTC") return -1;
+    if (b.value === "UTC") return 1;
+    return a.value < b.value ? -1 : a.value > b.value ? 1 : 0;
+  });
 }
 
 function pad2(n) {
@@ -153,34 +193,25 @@ function formatterFor(zone) {
   return formatter;
 }
 
+function shiftedParts(ms, offsetMinutes) {
+  const shifted = new Date(ms + offsetMinutes * MINUTES);
+  return {
+    year: shifted.getUTCFullYear(),
+    month: shifted.getUTCMonth() + 1,
+    day: shifted.getUTCDate(),
+    hour: shifted.getUTCHours(),
+    minute: shifted.getUTCMinutes(),
+    second: shifted.getUTCSeconds(),
+  };
+}
+
 // zonePartsAt returns the wall-clock parts of a UTC instant (epoch ms) in the
-// selected zone, with daylight saving applied by Intl.
+// selected IANA zone, with daylight saving applied by Intl.
 function zonePartsAt(ms, zoneValue) {
   const value = normalizeTimeZone(zoneValue);
-  const fixed = fixedOffsetByValue.get(value);
-  if (fixed !== undefined) {
-    const shifted = new Date(ms + fixed * MINUTES);
-    return {
-      year: shifted.getUTCFullYear(),
-      month: shifted.getUTCMonth() + 1,
-      day: shifted.getUTCDate(),
-      hour: shifted.getUTCHours(),
-      minute: shifted.getUTCMinutes(),
-      second: shifted.getUTCSeconds(),
-    };
-  }
-  const zone = zoneByValue.get(value) || "UTC";
-  const formatter = formatterFor(zone);
+  const formatter = formatterFor(value);
   if (!formatter) {
-    const shifted = new Date(ms + (fallbackOffsets.get(value) || 0) * MINUTES);
-    return {
-      year: shifted.getUTCFullYear(),
-      month: shifted.getUTCMonth() + 1,
-      day: shifted.getUTCDate(),
-      hour: shifted.getUTCHours(),
-      minute: shifted.getUTCMinutes(),
-      second: shifted.getUTCSeconds(),
-    };
+    return shiftedParts(ms, fallbackOffsets.get(value) || 0);
   }
   const values = {};
   for (const part of formatter.formatToParts(new Date(ms))) {
@@ -202,8 +233,6 @@ function zonePartsAt(ms, zoneValue) {
 // UTC; negative in the Americas), including daylight saving when in effect.
 function offsetMsAt(ms, zoneValue) {
   const value = normalizeTimeZone(zoneValue);
-  const fixed = fixedOffsetByValue.get(value);
-  if (fixed !== undefined) return fixed * MINUTES;
   const parts = zonePartsAt(ms, value);
   const asUTC = Date.UTC(
     parts.year,

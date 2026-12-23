@@ -196,3 +196,32 @@ func TestLogbookModeDefaultAndNormalization(t *testing.T) {
 		}
 	}
 }
+
+// TestLegacyTimeZoneMigration checks that old friendly zone keys migrate to
+// IANA IDs while valid IANA IDs remain unchanged.
+func TestLegacyTimeZoneMigration(t *testing.T) {
+	s := Settings{
+		TimeZone:  "Central",
+		TimeZone1: "Alberta",
+		TimeZone2: "BritishColumbia",
+		TimeZone3: "America/New_York",
+		TimeZone4: "UTC",
+		TimeZone5: "Bogus",
+	}.normalized()
+	if s.TimeZone != "America/Chicago" {
+		t.Errorf("legacy global time zone = %q, want America/Chicago", s.TimeZone)
+	}
+	want := []string{"America/Edmonton", "America/Vancouver", "America/New_York", "UTC", ""}
+	got := []string{s.TimeZone1, s.TimeZone2, s.TimeZone3, s.TimeZone4, s.TimeZone5}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("TimeZone%d = %q, want %q", i+1, got[i], want[i])
+		}
+	}
+
+	// Any valid IANA zone is accepted, not just the old curated list.
+	global := Settings{TimeZone: "Europe/London", TimeZone1: "Asia/Tokyo", TimeZone2: "Africa/Nairobi"}.normalized()
+	if global.TimeZone != "Europe/London" || global.TimeZone1 != "Asia/Tokyo" || global.TimeZone2 != "Africa/Nairobi" {
+		t.Errorf("IANA zones not preserved: %q, %q, %q", global.TimeZone, global.TimeZone1, global.TimeZone2)
+	}
+}

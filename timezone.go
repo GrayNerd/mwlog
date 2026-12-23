@@ -9,45 +9,74 @@ import (
 	_ "time/tzdata"
 )
 
-// timeZoneLocations maps each Settings time zone key to an IANA zone, so
-// wall-clock <-> UTC conversions follow daylight saving time.
-var timeZoneLocations = map[string]string{
-	TimeZoneUTC:            "UTC",
-	TimeZoneNewfoundland:   "America/St_Johns",
-	TimeZoneAtlantic:       "America/Halifax",
-	TimeZoneEastern:        "America/New_York",
-	TimeZoneCentral:        "America/Chicago",
-	TimeZoneMountain:       "America/Denver",
-	TimeZonePacific:        "America/Los_Angeles",
-	TimeZoneAlaska:         "America/Anchorage",
-	TimeZoneHawaiiAleutian: "Pacific/Honolulu",
+// legacyTimeZoneAliases maps the old friendly Settings keys to the IANA IDs
+// now stored in settings.json, so existing files migrate on load.
+var legacyTimeZoneAliases = map[string]string{
+	"Newfoundland":    TimeZoneNewfoundland,
+	"Atlantic":        TimeZoneAtlantic,
+	"Eastern":         TimeZoneEastern,
+	"Central":         TimeZoneCentral,
+	"Mountain":        TimeZoneMountain,
+	"Pacific":         TimeZonePacific,
+	"Alaska":          TimeZoneAlaska,
+	"Hawaii-Aleutian": TimeZoneHawaiiAleutian,
+	"Saskatchewan":    TimeZoneSaskatchewan,
+	"Alberta":         TimeZoneAlberta,
+	"BritishColumbia": TimeZoneBritishColumbia,
+	"Yukon":           TimeZoneYukon,
+	"Arizona":         TimeZoneArizona,
 }
 
-// timeZoneFixedOffsets maps zones that never observe daylight saving time to
-// their fixed standard offset in minutes east of UTC.
-var timeZoneFixedOffsets = map[string]int{
-	TimeZoneSaskatchewan:    -360, // CST year-round
-	TimeZoneAlberta:         -360, // Alberta Time (permanent DST) year-round
-	TimeZoneBritishColumbia: -420, // Pacific Time (permanent DST) year-round
-	TimeZoneYukon:           -420, // MST year-round
-	TimeZoneArizona:         -420, // MST year-round
-}
-
-// timeZoneLocation resolves a Settings time zone key to its IANA Location.
-// An empty or unknown key falls back to UTC.
-func timeZoneLocation(zone string) *time.Location {
-	if minutes, ok := timeZoneFixedOffsets[zone]; ok {
-		return time.FixedZone(zone, minutes*60)
+// canonicalTimeZone returns the canonical IANA ID for a stored or legacy
+// time-zone value, or "" when the value is not a valid IANA zone.
+func canonicalTimeZone(value string) string {
+	trimmed := strings.TrimSpace(value)
+	if trimmed == "" {
+		return ""
 	}
-	name, ok := timeZoneLocations[zone]
-	if !ok {
+	if mapped, ok := legacyTimeZoneAliases[trimmed]; ok {
+		return mapped
+	}
+	if strings.EqualFold(trimmed, "Local") {
+		return ""
+	}
+	if _, err := time.LoadLocation(trimmed); err != nil {
+		return ""
+	}
+	return trimmed
+}
+
+// timeZoneFallbackOffsets is used only if loading the embedded IANA database
+// fails for a configured zone.
+var timeZoneFallbackOffsets = map[string]int{
+	TimeZoneUTC:             0,
+	TimeZoneNewfoundland:    -210,
+	TimeZoneAtlantic:        -240,
+	TimeZoneEastern:         -300,
+	TimeZoneCentral:         -360,
+	TimeZoneMountain:        -420,
+	TimeZonePacific:         -480,
+	TimeZoneAlaska:          -540,
+	TimeZoneHawaiiAleutian:  -600,
+	TimeZoneSaskatchewan:    -360,
+	TimeZoneAlberta:         -360,
+	TimeZoneBritishColumbia: -420,
+	TimeZoneYukon:           -420,
+	TimeZoneArizona:         -420,
+}
+
+// timeZoneLocation resolves a Settings time-zone value to its IANA Location.
+// An empty or unknown value falls back to UTC.
+func timeZoneLocation(zone string) *time.Location {
+	canonical := canonicalTimeZone(zone)
+	if canonical == "" {
 		return time.UTC
 	}
-	loc, err := time.LoadLocation(name)
+	loc, err := time.LoadLocation(canonical)
 	if err != nil {
 		// Should not happen with time/tzdata embedded, but keep working.
-		if minutes, ok := timeZoneOffsets[zone]; ok {
-			return time.FixedZone(zone, minutes*60)
+		if minutes, ok := timeZoneFallbackOffsets[canonical]; ok {
+			return time.FixedZone(canonical, minutes*60)
 		}
 		return time.UTC
 	}

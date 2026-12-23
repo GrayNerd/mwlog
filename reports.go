@@ -296,12 +296,11 @@ func reportOrganizationTimeZone(s Settings, organization int) string {
 	case 6:
 		zone = s.TimeZone6
 	}
-	zone = strings.TrimSpace(zone)
-	if containsString(timeZoneChoices, zone) {
-		return zone
+	if canonical := canonicalTimeZone(zone); canonical != "" {
+		return canonical
 	}
-	if containsString(timeZoneChoices, s.TimeZone) {
-		return s.TimeZone
+	if canonical := canonicalTimeZone(s.TimeZone); canonical != "" {
+		return canonical
 	}
 	return TimeZoneUTC
 }

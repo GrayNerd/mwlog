@@ -359,8 +359,9 @@ Choose **Reports** (`Ctrl+R`) from the app menu to open the Reports window:
   writes the same report text to a `.txt` file; the dialog starts in the
   Settings **Reports** file location (or the home directory when blank).
 - **Print** opens the system print dialog and records today as the
-  organization's last report date (then clears the report); **OK** (or the
-  window's close button) closes the window without saving anything.
+  organization's last report date; the report stays visible in the box.
+  **OK** (or the window's close button) closes the window without saving
+  anything.
 
 ## Keyboard shortcuts
 

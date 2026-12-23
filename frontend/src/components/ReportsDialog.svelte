@@ -257,11 +257,6 @@
       const today = nowInZone(org?.timeZone || $timeZone).date;
       await MarkReportRun(selectedOrg, today);
       await PrintReports();
-      // Today becomes the organization's last report date; clear the report
-      // so the next one is generated explicitly with Generate.
-      dateISO = today;
-      dateEditing = false;
-      clearReport();
     } catch (err) {
       previewError = `Could not print the report: ${err}`;
     } finally {
@@ -867,10 +862,12 @@
       color: #000 !important;
       border: none !important;
       border-radius: 0 !important;
+      font-size: 10pt !important;
     }
 
     .report-cell {
       color: #000 !important;
+      font-size: 10pt !important;
     }
   }
 </style>

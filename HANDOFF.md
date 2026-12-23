@@ -369,8 +369,9 @@ objects fail to link with undefined `__ubsan_handle_*` symbols). Without
       Reports box; add a Format in the Formats box and choose it for that
       organization → Reports (`Ctrl+R`) previews one formatted line per ticked
       logging dated on or after the chosen date, ordered by the format's first
-      `{field}`, with `{credit}` filled in; Print opens the print dialog and
-      saves today as the organization's last report date.
+      `{field}`, with `{credit}` filled in; Print opens the print dialog, saves
+      today as the organization's last report date and leaves the report in
+      the box.
 - [ ] Attach a QSL file and an audio clip → Attach becomes View, Load becomes
       Play, and Play opens the separate Audio window (nothing on the form).
 - [ ] Delete next to Attach/View or Load/Play → Warning dialog; No (or Escape)

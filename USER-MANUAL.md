@@ -228,8 +228,8 @@ with a blank line between loggings. **Copy** copies the report box's contents
 to the clipboard. **Save As** opens a file dialog and saves the same text to a
 text file, starting in the Settings **Reports** location (or your home
 directory when blank). **Print** opens the print dialog and saves today as the
-organization's last report date; **OK** (or the window's close button) closes
-the window without saving anything.
+organization's last report date; the report stays visible in the box. **OK**
+(or the window's close button) closes the window without saving anything.
 
 ## 10. Keyboard shortcuts
 

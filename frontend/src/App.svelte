@@ -872,7 +872,7 @@
 
     if (!shouldUppercaseCallsign(callSign)) {
       throw new Error(
-        "Call sign must be 6 characters or less, contain only letters and numbers, and no spaces"
+        "Call sign must be 12 characters or less, contain only letters, numbers, and hyphens, and include at least one letter"
       );
     }
 
@@ -964,9 +964,10 @@
 
     if (trimmed.includes(" ")) return false;
 
-    if (trimmed.length > 6) return false;
+    // International callsigns may mix letters, numbers, and hyphens.
+    if (trimmed.length > 12) return false;
 
-    const validPattern = /^[A-Za-z]+[0-9]*$/;
+    const validPattern = /^(?=.*[A-Za-z])[A-Za-z0-9-]+$/;
     if (!validPattern.test(trimmed)) return false;
 
     return true;

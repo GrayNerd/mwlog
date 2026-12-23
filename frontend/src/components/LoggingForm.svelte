@@ -466,6 +466,19 @@
     return !isNaN(freq) && freq >= 530 && freq <= 1700;
   }
 
+  // The submit buttons stay disabled until every required field has a valid
+  // value: Date, Time, Frequency, and Callsign.
+  let requiredFieldsComplete = $derived.by(() => {
+    const callSign = String(formData.callSign ?? "").trim();
+    return Boolean(
+      formData.date &&
+        isTimeValid &&
+        validateFrequency() &&
+        callSign &&
+        shouldUppercaseCallsign(callSign)
+    );
+  });
+
   function shouldUppercaseCallsign(callsign) {
     if (!callsign || callsign.trim() === "") return false;
 
@@ -474,12 +487,10 @@
     // Check if it's a single word (no spaces)
     if (trimmed.includes(" ")) return false;
 
-    // Check length (6 or less characters)
-    if (trimmed.length > 6) return false;
+    // International callsigns may mix letters, numbers, and hyphens.
+    if (trimmed.length > 12) return false;
 
-    // Check pattern: letters only, possibly followed by numbers
-    // Pattern: ^[A-Za-z]+[0-9]*$ - starts with letters, ends with optional numbers
-    const validPattern = /^[A-Za-z]+[0-9]*$/;
+    const validPattern = /^(?=.*[A-Za-z])[A-Za-z0-9-]+$/;
     if (!validPattern.test(trimmed)) return false;
 
     return true;
@@ -1329,7 +1340,11 @@
         >
           Clear
         </button>
-        <button type="submit" class="update-btn" disabled={loading}>
+        <button
+          type="submit"
+          class="update-btn"
+          disabled={loading || !requiredFieldsComplete}
+        >
           {#if loading}Updating...{:else}Update Logging{/if}
         </button>
       {:else}
@@ -1341,7 +1356,10 @@
         >
           Clear
         </button>
-        <button type="submit" disabled={loading}>
+        <button
+          type="submit"
+          disabled={loading || !requiredFieldsComplete}
+        >
           {#if loading}Adding...{:else}Add Logging{/if}
         </button>
       {/if}

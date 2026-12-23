@@ -53,10 +53,11 @@ screen captures) and the source.
 | `exportLoggings.go`      | Logging CSV export: date range, separator, save-file dialog, quoted fields |
 | `reports.go`             | Report generation (formats, credits, ordering), last-run dates, printing |
 | `windowgeometry.go`      | Per-window saved size/position (`WindowGeometry.json`), Save Now / on-exit |
+| `logginglistlayout.go`   | Saved logging-list column order/widths (`LoggingListLayout.json`)     |
 | `attachments.go`         | QSL/audio attachment pickers, blob storage/view/delete, audio player window |
 | `filedialog.go`          | File picker helper (zenity on Linux, Wails dialog fallback)            |
 | `process_alive_*.go`     | Platform-specific process liveness checks                             |
-| `*_test.go`              | Go unit tests (`app_test.go`, `appdata_test.go`, `importFCC_test.go`, `importISED_test.go`) |
+| `*_test.go`              | Go unit tests (`app_test.go`, `appdata_test.go`, `importFCC_test.go`, `importISED_test.go`, `logginglistlayout_test.go`) |
 | `build/docker/Dockerfile.cross` | Zig-based cross-compile image (`wails-cross`) for Windows CGO builds |
 
 ### Frontend (`frontend/src`)
@@ -71,6 +72,7 @@ screen captures) and the source.
 | `units.js`                        | Distance unit store, distance/coordinate/bearing formatting       |
 | `timezone.js`                     | Time-zone list/store and UTC ↔ zone conversions                    |
 | `dateformat.js`                   | Date-format store, formatting, and typed-date parsing              |
+| `logginglist.js`                  | Logging-list mode store/options and Dynamic/Persistent helpers      |
 | `city.js`                         | FCC-compatible city title-casing for manual entry                 |
 | `countries.js`                    | Country reference list and matching                           |
 | `frontend/bindings/`              | **Generated** Wails bindings — do not hand-edit                   |
@@ -103,6 +105,7 @@ executable are migrated into the active directory on first run.
   "distanceUnit": "km",
   "timeZone": "UTC",
   "dateFormat": "YYYY-MM-DD",
+  "loggingListMode": "dynamic",
   "frequency10kHz": true,
   "frequency9kHz": false,
   "location": { "description": "", "latitude": "", "longitude": "" },
@@ -138,6 +141,12 @@ executable are migrated into the active directory on first run.
   UTC-7).
 - `dateFormat`: `YYYY-MM-DD` | `MM-DD-YYYY` | `DD-MM-YYYY`. Stored dates are
   always ISO; this only controls display and manual date entry.
+- `loggingListMode`: `dynamic` (default; logging-list columns fit the table
+  width and are locked) or `persistent` (movable and resizable columns). Saved
+  order and widths live in `LoggingListLayout.json`; the order is used in both
+  modes, while the saved widths are used only in Persistent mode. Save emits
+  `loggingListModeChanged`; switching Persistent → Dynamic keeps the field
+  order but recalculates widths for the current table width.
 - `frequency10kHz` / `frequency9kHz`: channel plans shown in the main list
   (at least one always enabled).
 - `locations` is an array of `{ name, latitude, longitude }` for the Location
@@ -248,10 +257,11 @@ Notes:
 
 ## Events
 
-Registered in `main.go` (16 total): `frequencyUpdate`, `modeUpdate`,
+Registered in `main.go` (17 total): `frequencyUpdate`, `modeUpdate`,
 `connectionStatus`, `radioRestarted`, `themeChanged`, `distanceUnitChanged`,
 `timeZoneChanged`, `locationChanged`, `dateFormatChanged`,
-`frequencyStepsChanged`, `customFieldsChanged` (`CustomFields`),
+`loggingListModeChanged`, `frequencyStepsChanged`, `customFieldsChanged`
+(`CustomFields`),
 `shackChoicesChanged` (`ShackChoices`), `audioAttachmentChanged`
 (`AudioAttachmentChange`), `qslAttachmentChanged` (`QSLAttachmentChange`),
 `audioPlayerTarget` (`int`), `audioPlayerStop` (`struct{}`).

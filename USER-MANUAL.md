@@ -38,7 +38,10 @@ The main window has three areas:
    Click a frequency to show the stations broadcasting on it and to tune the
    radio. The button above the list shows the radio connection state.
 2. **Logging list** (top right) – your saved loggings. It is filtered by the
-   frequency or call sign currently in the logging form.
+   frequency or call sign currently in the logging form. By default its columns
+   resize to fit the table width; choose **Persistent** in Settings → Appearance
+   to reorder columns by dragging their headers and resize them by dragging the
+   column edges. That order and the widths are remembered across restarts.
 3. **Logging form** (middle right) – where you enter a contact.
 4. **Station list** (bottom right) – FCC/ISED stations for the selected
    frequency. Double-click a row to pre-fill the form.
@@ -107,9 +110,12 @@ Open **Settings** from the app menu (or press `Ctrl+S`). There are three tabs.
   **Receiver** and **Antenna** comboboxes. Use **+** to add entries.
 - **Miscellaneous** – frequency plans (10 kHz / 9 kHz), distance units,
   date format, and time zone.
-- **Appearance** – Light, Blue or Dark theme; **Save Window Size/Position on
-  Exit** and **Save Now** for saving the size and position of all open windows
-  (restored when windows open again).
+- **Appearance** – Light, Blue or Dark theme; **Logging List** mode (**Dynamic**
+  fits the columns to the table width and locks them; **Persistent** allows
+  column reordering and resizing and remembers the layout across restarts;
+  switching back to Dynamic keeps the reordered fields but resets widths to fit
+  the table); **Save Window Size/Position on Exit** and **Save Now** for saving
+  the size and position of all open windows (restored when windows open again).
 
 ### Radio
 
@@ -255,6 +261,8 @@ Everything is stored per user:
 | `FCCImportTime.txt` / `ISEDImportTime.txt` / `LoggingImportTime.txt` | Last import timestamps |
 | `FCCListSource.txt` | Last station-list source |
 | `ReportDates.json` | Last report date per organization |
+| `WindowGeometry.json` | Saved window sizes and positions |
+| `LoggingListLayout.json` | Saved logging-list column order and widths |
 
 On Linux these live in `~/.local/share/mwlog/` (production) or
 `~/.local/share/mwlog-dev/` (development builds). Back up

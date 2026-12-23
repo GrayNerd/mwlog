@@ -66,6 +66,18 @@ import * as $models from "./models.js";
  */
 
 /**
+ * LoggingListColumn is one column in the persisted logging list layout.
+ * @typedef {$models.LoggingListColumn} LoggingListColumn
+ */
+
+/**
+ * LoggingListLayout is the saved order and widths of the logging list
+ * columns. Columns are ordered left to right; Width is in pixels and 0 means
+ * no width was saved for that field.
+ * @typedef {$models.LoggingListLayout} LoggingListLayout
+ */
+
+/**
  * QSLAttachmentChange is the payload of qslAttachmentChangedEvent.
  * @typedef {$models.QSLAttachmentChange} QSLAttachmentChange
  */

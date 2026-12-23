@@ -172,6 +172,11 @@ wails3 build DEV=true GOOS=windows  # Development cross-compile
     **Yukon** (UTC-7), and **Arizona** (UTC-7).
 - **Appearance**
   - **Theme** — Light Mode, Blue Mode, or Dark Mode.
+  - **Logging List** — **Dynamic** (default) fits the logging-list columns to
+    the table width and keeps them fixed. **Persistent** lets you drag columns
+    into a new order and resize them; that layout is saved and restored across
+    restarts. Switching from Persistent back to Dynamic keeps the reordered
+    fields but recalculates their widths for the current table width.
   - **Save Window Size/Position on Exit** — when ticked, the size and position
     of every open window are saved when the application exits. **Save Now**
     saves the currently open windows immediately. Closed windows keep their
@@ -396,6 +401,7 @@ versions are migrated into the active directory.
 | `FCCListSource.txt`     | Last selected station-list source             |
 | `ReportDates.json`      | Last date a report was run for each organization |
 | `WindowGeometry.json`   | Saved size and position for each window name  |
+| `LoggingListLayout.json` | Saved logging-list column order and widths   |
 
 Example `settings.json`:
 
@@ -417,6 +423,7 @@ Example `settings.json`:
   "distanceUnit": "km",
   "timeZone": "UTC",
   "dateFormat": "YYYY-MM-DD",
+  "loggingListMode": "dynamic",
   "frequency10kHz": true,
   "frequency9kHz": false,
   "location": {
@@ -476,7 +483,10 @@ Settings (`UTC`, `Newfoundland`, `Atlantic`, `Eastern`, `Central`, `Mountain`,
 `Pacific`, `Alaska`, `Hawaii-Aleutian`, `Saskatchewan`, `Alberta`,
 `BritishColumbia`, `Yukon`, `Arizona`); conversions to and from stored UTC
 follow the zone's daylight saving rules (the last five are fixed no-DST zones). `dateFormat` is `YYYY-MM-DD`, `MM-DD-YYYY`, or
-`DD-MM-YYYY`; stored dates remain ISO. `frequency10kHz` and `frequency9kHz`
+`DD-MM-YYYY`; stored dates remain ISO. `loggingListMode` is `dynamic` (default;
+columns fit the table width and are locked) or `persistent` (columns can be
+reordered and resized, with order and widths saved in `LoggingListLayout.json`).
+`frequency10kHz` and `frequency9kHz`
 select the channel plans shown in the main frequency list; the default is the
 10 kHz plan, and at least one is always enabled. `extra1`–`extra4` hold the
 custom labels for the logging form's extra fields (empty hides the field);

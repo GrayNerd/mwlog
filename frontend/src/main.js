@@ -14,6 +14,7 @@ import { loadTheme } from './theme.js'
 import { loadPrefs } from './units.js'
 import { loadTimeZone } from './timezone.js'
 import { loadDateFormat } from './dateformat.js'
+import { loadLoggingListMode } from './logginglist.js'
 
 // The Go backend opens the settings, map and import dialogs in separate
 // windows using URL fragments (see app.go). All windows load this same app
@@ -54,5 +55,6 @@ loadTheme()
 loadPrefs()
 loadTimeZone()
 loadDateFormat()
+loadLoggingListMode()
 
 export default app

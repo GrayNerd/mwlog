@@ -57,6 +57,11 @@ export const FrequencyUpdate = "frequencyUpdate";
 export const LocationChanged = "locationChanged";
 
 /**
+ * Name of the custom event "loggingListModeChanged".
+ */
+export const LoggingListModeChanged = "loggingListModeChanged";
+
+/**
  * Name of the custom event "modeUpdate".
  */
 export const ModeUpdate = "modeUpdate";

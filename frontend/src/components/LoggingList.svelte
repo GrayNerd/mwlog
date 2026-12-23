@@ -1,10 +1,21 @@
 <script>
-  import { onMount, tick } from "svelte";
-  import { GetAllLoggings } from "../../bindings/mwlog/app.js";
+  import { onMount, onDestroy, tick } from "svelte";
+  import {
+    GetAllLoggings,
+    GetLoggingListLayout,
+    SaveLoggingListLayout,
+  } from "../../bindings/mwlog/app.js";
   import { TabulatorFull as Tabulator } from "tabulator-tables";
   import { distanceUnit, formatDistance, formatCoordinate, formatBearing } from "../units.js";
   import { timeZone, toZone } from "../timezone.js";
   import { dateFormat, formatDate } from "../dateformat.js";
+  import {
+    loggingListMode,
+    loadLoggingListMode,
+    normalizeLoggingListMode,
+    LOGGING_LIST_DYNAMIC,
+    LOGGING_LIST_PERSISTENT,
+  } from "../logginglist.js";
 
   // Props
   let {
@@ -23,6 +34,231 @@
   let pendingDelete = $state(null);
   let cancelDeleteButton = $state();
 
+  // The column definitions used in Dynamic mode. Persistent mode clones these
+  // and replaces the flexible widths with explicit, resizable widths.
+  const baseColumns = [
+    {
+      title: "Date",
+      field: "dateHeard",
+      width: 100,
+      minWidth: 100,
+      maxWidth: 100,
+      headerHozAlign: "center",
+      hozAlign: "center",
+      formatter: function (cell) {
+        const row = cell.getRow().getData();
+        return formatDate(
+          toZone(row.dateHeard, row.timeHeard, $timeZone).date,
+          $dateFormat
+        );
+      },
+    },
+    {
+      title: "Time",
+      field: "timeHeard",
+      width: 80,
+      minWidth: 80,
+      maxWidth: 80,
+      headerHozAlign: "center",
+      hozAlign: "center",
+      formatter: function (cell) {
+        const row = cell.getRow().getData();
+        return toZone(row.dateHeard, row.timeHeard, $timeZone).time;
+      },
+    },
+    {
+      title: "Freq",
+      field: "frequency",
+      width: 80,
+      minWidth: 80,
+      maxWidth: 80,
+      headerHozAlign: "center",
+      hozAlign: "right",
+    },
+    {
+      title: "Callsign",
+      field: "callSign",
+      widthGrow: 1,
+      minWidth: 90,
+      maxWidth: 120,
+      headerHozAlign: "center",
+      hozAlign: "left",
+    },
+    {
+      title: "City",
+      field: "city",
+      widthGrow: 1,
+      minWidth: 120,
+      maxWidth: 200,
+      headerHozAlign: "center",
+      hozAlign: "left",
+    },
+    {
+      title: "State",
+      field: "state",
+      widthGrow: 1,
+      minWidth: 70,
+      maxWidth: 120,
+      headerHozAlign: "center",
+      hozAlign: "center",
+    },
+    {
+      title: "Country",
+      field: "country",
+      widthGrow: 1,
+      minWidth: 120,
+      maxWidth: 150,
+      headerHozAlign: "center",
+      hozAlign: "left",
+    },
+    {
+      title: "Power",
+      field: "power",
+      widthGrow: 1,
+      minWidth: 70,
+      maxWidth: 100,
+      headerHozAlign: "center",
+      hozAlign: "right",
+    },
+    {
+      title: "Latitude",
+      field: "latitude",
+      width: 100,
+      minWidth: 100,
+      maxWidth: 100,
+      headerHozAlign: "center",
+      hozAlign: "center",
+      visible: false,
+      formatter: function (cell) {
+        return formatCoordinate(cell.getValue());
+      },
+    },
+    {
+      title: "Longitude",
+      field: "longitude",
+      width: 100,
+      minWidth: 100,
+      maxWidth: 100,
+      headerHozAlign: "center",
+      hozAlign: "center",
+      visible: false,
+      formatter: function (cell) {
+        return formatCoordinate(cell.getValue());
+      },
+    },
+    {
+      title: "Distance",
+      field: "distance",
+      widthGrow: 1,
+      minWidth: 90,
+      maxWidth: 120,
+      headerHozAlign: "center",
+      hozAlign: "right",
+      formatter: function (cell) {
+        return formatDistance(cell.getValue(), $distanceUnit);
+      },
+    },
+    {
+      title: "Bearing",
+      field: "bearing",
+      width: 80,
+      minWidth: 80,
+      maxWidth: 80,
+      headerHozAlign: "center",
+      hozAlign: "center",
+      visible: false,
+      formatter: function (cell) {
+        return formatBearing(cell.getValue());
+      },
+    },
+    {
+      title: "Sunrise",
+      field: "sunrise",
+      width: 80,
+      minWidth: 80,
+      maxWidth: 80,
+      headerHozAlign: "center",
+      hozAlign: "center",
+      visible: false,
+    },
+    {
+      title: "Sunset",
+      field: "sunset",
+      width: 80,
+      minWidth: 80,
+      maxWidth: 80,
+      headerHozAlign: "center",
+      hozAlign: "center",
+      visible: false,
+    },
+    {
+      title: "Notes",
+      field: "notes",
+      widthGrow: 1,
+      minWidth: 100,
+      headerHozAlign: "center",
+      hozAlign: "left",
+      headerSort: false,
+    },
+    {
+      title: "Actions",
+      field: "actions",
+      width: 120,
+      minWidth: 120,
+      maxWidth: 120,
+      resizable: false,
+      headerHozAlign: "center",
+      hozAlign: "center",
+      headerSort: false,
+      formatter: function (cell) {
+        const data = cell.getRow().getData();
+        return (
+          '<button class="edit-btn" data-id="' +
+          data.id +
+          '">Edit</button><button class="delete-btn" data-id="' +
+          data.id +
+          '">Delete</button>'
+        );
+      },
+      cellClick: (e, cell) => {
+        e.stopPropagation();
+
+        const row = cell.getRow();
+        const data = row.getData();
+
+        if (
+          e.target instanceof HTMLElement &&
+          e.target.classList.contains("delete-btn")
+        ) {
+          e.stopImmediatePropagation();
+          const id = parseInt(e.target.getAttribute("data-id"));
+          requestDelete(id, data);
+        } else if (
+          e.target instanceof HTMLElement &&
+          e.target.classList.contains("edit-btn")
+        ) {
+          e.stopImmediatePropagation();
+          onEditLogging?.(data);
+        }
+      },
+    },
+  ];
+  const baseColumnByField = new Map(baseColumns.map((column) => [column.field, column]));
+  const defaultFieldOrder = baseColumns.map((column) => column.field);
+
+  // Persisted order and widths. The order is used in both modes; widths are
+  // used in Persistent mode and ignored while Dynamic fits the table.
+  let savedColumns = [];
+
+  let desiredMode = null;
+  let appliedMode = null;
+  let modeReady = false;
+  let reconciling = null;
+  let tableGeneration = 0;
+  let destroyed = false;
+  let currentData = null;
+  let saveChain = Promise.resolve();
+
   // Re-render formatted cells when the display unit, time zone, or date
   // format changes.
   $effect(() => {
@@ -37,288 +273,306 @@
     }
   });
 
-  // Function to refresh the table - to be called by parent
+  // Follow Settings changes to the logging list mode without a restart.
+  $effect(() => {
+    const next = normalizeLoggingListMode($loggingListMode);
+    if (!modeReady || destroyed || next === desiredMode) return;
+    desiredMode = next;
+    requestReconcile();
+  });
 
-  // Function to refresh the table - to be called by parent
+  function orderFields(columns) {
+    const known = new Set(defaultFieldOrder);
+    const seen = new Set();
+    const order = [];
+    for (const column of columns || []) {
+      const field = String(column?.field || "").trim();
+      if (!field || !known.has(field) || seen.has(field)) continue;
+      seen.add(field);
+      order.push(field);
+    }
+    for (const field of defaultFieldOrder) {
+      if (!seen.has(field)) order.push(field);
+    }
+    return order;
+  }
 
-  function enableActionsColumn() {
-    if (!table || !localTableInitialized) return;
+  function buildColumns(mode, columns, fallbackWidths) {
+    const persistent = mode === LOGGING_LIST_PERSISTENT;
+    const savedWidths = new Map();
+    for (const column of columns || []) {
+      const field = String(column?.field || "").trim();
+      const width = Number(column?.width) || 0;
+      if (field && width > 0) savedWidths.set(field, Math.round(width));
+    }
 
-    try {
-      console.log("🔧 Enabling Actions column...");
+    return orderFields(columns).map((field) => {
+      const base = baseColumnByField.get(field);
+      const definition = { ...base };
+      if (!persistent) return definition;
 
-      const actionsColumn = table.getColumn("actions");
-      if (actionsColumn) {
-        actionsColumn.updateDefinition({
-          formatter: function (cell, formatterParams, onRendered) {
-            return '<button class="edit-btn">Edit</button><button class="delete-btn">Delete</button>';
-          },
-          cellClick: function (e, cell) {
-            const row = cell.getRow();
-            const data = row.getData();
-
-            if (e.target.classList?.contains("delete-btn")) {
-              requestDelete(data.id, data);
-            } else if (e.target.classList?.contains("edit-btn")) {
-              onEditLogging?.(data);
-            }
-          },
-        });
-
-        console.log("✅ Actions column enabled");
+      delete definition.widthGrow;
+      if (base.resizable === false) {
+        // Actions stays a fixed-size column even in Persistent mode.
+        definition.resizable = false;
+        definition.width = base.width || base.minWidth || 120;
+        definition.minWidth = definition.width;
+        definition.maxWidth = definition.width;
+        return definition;
       }
-    } catch (err) {
-      console.error("❌ Error enabling Actions column:", err);
+
+      definition.resizable = true;
+      // A saved Persistent width should not be capped by Dynamic's maxWidth.
+      delete definition.maxWidth;
+      const fallback = Math.round(Number(fallbackWidths?.[field]) || 0);
+      const width =
+        savedWidths.get(field) ||
+        fallback ||
+        base.width ||
+        base.minWidth ||
+        80;
+      definition.width = Math.max(definition.minWidth || 40, width);
+      return definition;
+    });
+  }
+
+  function captureWidths(tabulator) {
+    const widths = {};
+    if (!tabulator) return widths;
+    for (const column of tabulator.getColumns()) {
+      const field = column.getField();
+      if (!baseColumnByField.has(field)) continue;
+      const width = Math.round(Number(column.getWidth()) || 0);
+      if (width > 0) widths[field] = width;
+    }
+    return widths;
+  }
+
+  function captureLayout(tabulator) {
+    if (!tabulator) return { columns: [] };
+    const columns = [];
+    for (const column of tabulator.getColumns()) {
+      const field = column.getField();
+      if (!baseColumnByField.has(field)) continue;
+      const width = Math.round(Number(column.getWidth()) || 0);
+      columns.push({ field, width: width > 0 ? width : 0 });
+    }
+    return { columns };
+  }
+
+  function persistColumns(columns) {
+    const snapshot = (columns || [])
+      .filter((column) => baseColumnByField.has(column.field))
+      .map((column) => ({
+        field: column.field,
+        width: Math.max(0, Math.round(Number(column.width) || 0)),
+      }));
+    savedColumns = snapshot;
+    saveChain = saveChain.then(async () => {
+      try {
+        await SaveLoggingListLayout({ columns: snapshot });
+      } catch (err) {
+        console.error("Could not save logging list layout:", err);
+      }
+    });
+    return saveChain;
+  }
+
+  function handlePersistentLayoutChange(tabulator) {
+    if (
+      destroyed ||
+      table !== tabulator ||
+      desiredMode !== LOGGING_LIST_PERSISTENT
+    ) {
+      return;
+    }
+    const layout = captureLayout(tabulator);
+    persistColumns(layout.columns);
+  }
+
+  function requestReconcile() {
+    if (reconciling) return reconciling;
+    let failed = false;
+    reconciling = reconcileModes()
+      .catch((err) => {
+        failed = true;
+        console.error("Could not switch logging list mode:", err);
+        error = "Error switching logging list mode: " + (err?.message || err);
+      })
+      .finally(() => {
+        reconciling = null;
+        // If the mode changed while the previous reconciliation was
+        // finishing, the effect may have joined that run. Start another so
+        // the table always ends up in the latest mode.
+        if (
+          !failed &&
+          !destroyed &&
+          modeReady &&
+          desiredMode &&
+          appliedMode !== desiredMode
+        ) {
+          requestReconcile();
+        }
+      });
+    return reconciling;
+  }
+
+  async function reconcileModes() {
+    while (!destroyed && modeReady && desiredMode && appliedMode !== desiredMode) {
+      const next = desiredMode;
+      let fallbackWidths = null;
+
+      if (appliedMode === LOGGING_LIST_PERSISTENT && table) {
+        // Leaving Persistent mode keeps the field order and records the
+        // current Persistent widths for a later return to Persistent mode.
+        const layout = captureLayout(table);
+        persistColumns(layout.columns);
+      } else if (
+        appliedMode === LOGGING_LIST_DYNAMIC &&
+        next === LOGGING_LIST_PERSISTENT &&
+        table
+      ) {
+        // Starting Persistent mode from Dynamic keeps the current widths as
+        // the initial widths for columns without a saved Persistent width.
+        fallbackWidths = captureWidths(table);
+      }
+
+      const built = await buildTable(next, fallbackWidths);
+      if (!built) break;
+
+      appliedMode = next;
+      if (next === LOGGING_LIST_PERSISTENT) {
+        // Ensure the initial Persistent layout (and any newly added columns)
+        // is stored so it survives a restart.
+        const layout = captureLayout(built);
+        persistColumns(layout.columns);
+      }
     }
   }
 
-  // Function to initialize the table
-  async function initTable() {
-    try {
-      console.log("Initializing logging list table...");
-
-      const tableElement = document.getElementById("logging-table");
-      if (!tableElement) {
-        console.error("Table element #logging-table not found in DOM");
-        throw new Error("Table element #logging-table not found in DOM");
+  async function buildTable(mode, fallbackWidths) {
+    const generation = ++tableGeneration;
+    if (table) {
+      try {
+        table.destroy();
+      } catch (err) {
+        console.error("Error destroying previous logging table:", err);
       }
-
-      console.log("Table element found, initializing Tabulator...");
-
-      table = new Tabulator("#logging-table", {
-        data: [],
-        layout: "fitColumns",
-        responsiveLayout: "hide",
-        rowHeight: 35,
-        height: "100%",
-        columnDefaults: {
-          resizable: false,
-        },
-        columns: [
-          {
-            title: "Date",
-            field: "dateHeard",
-            width: 100,
-            minWidth: 100,
-            maxWidth: 100,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            formatter: function (cell) {
-              const row = cell.getRow().getData();
-              return formatDate(
-                toZone(row.dateHeard, row.timeHeard, $timeZone).date,
-                $dateFormat
-              );
-            },
-          },
-          {
-            title: "Time",
-            field: "timeHeard",
-            width: 80,
-            minWidth: 80,
-            maxWidth: 80,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            formatter: function (cell) {
-              const row = cell.getRow().getData();
-              return toZone(row.dateHeard, row.timeHeard, $timeZone).time;
-            },
-          },
-          {
-            title: "Freq",
-            field: "frequency",
-            width: 80,
-            minWidth: 80,
-            maxWidth: 80,
-            headerHozAlign: "center",
-            hozAlign: "right",
-          },
-          {
-            title: "Callsign",
-            field: "callSign",
-            widthGrow: 1,
-            minWidth: 90,
-            maxWidth: 120,
-            headerHozAlign: "center",
-            hozAlign: "left",
-          },
-          {
-            title: "City",
-            field: "city",
-            widthGrow: 1,
-            minWidth: 120,
-            maxWidth: 200,
-            headerHozAlign: "center",
-            hozAlign: "left",
-          },
-          {
-            title: "State",
-            field: "state",
-            widthGrow: 1,
-            minWidth: 70,
-            maxWidth: 120,
-            headerHozAlign: "center",
-            hozAlign: "center",
-          },
-          {
-            title: "Country",
-            field: "country",
-            widthGrow: 1,
-            minWidth: 120,
-            maxWidth: 150,
-            headerHozAlign: "center",
-            hozAlign: "left",
-          },
-          {
-            title: "Power",
-            field: "power",
-            widthGrow: 1,
-            minWidth: 70,
-            maxWidth: 100,
-            headerHozAlign: "center",
-            hozAlign: "right",
-          },
-          {
-            title: "Latitude",
-            field: "latitude",
-            width: 100,
-            minWidth: 100,
-            maxWidth: 100,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            visible: false,
-            formatter: function (cell) {
-              return formatCoordinate(cell.getValue());
-            },
-          },
-          {
-            title: "Longitude",
-            field: "longitude",
-            width: 100,
-            minWidth: 100,
-            maxWidth: 100,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            visible: false,
-            formatter: function (cell) {
-              return formatCoordinate(cell.getValue());
-            },
-          },
-          {
-            title: "Distance",
-            field: "distance",
-            widthGrow: 1,
-            minWidth: 90,
-            maxWidth: 120,
-            headerHozAlign: "center",
-            hozAlign: "right",
-            formatter: function (cell) {
-              return formatDistance(cell.getValue(), $distanceUnit);
-            },
-          },
-          {
-            title: "Bearing",
-            field: "bearing",
-            width: 80,
-            minWidth: 80,
-            maxWidth: 80,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            visible: false,
-            formatter: function (cell) {
-              return formatBearing(cell.getValue());
-            },
-          },
-          {
-            title: "Sunrise",
-            field: "sunrise",
-            width: 80,
-            minWidth: 80,
-            maxWidth: 80,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            visible: false,
-          },
-          {
-            title: "Sunset",
-            field: "sunset",
-            width: 80,
-            minWidth: 80,
-            maxWidth: 80,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            visible: false,
-          },
-          {
-            title: "Notes",
-            field: "notes",
-            widthGrow: 1,
-            minWidth: 100,
-            headerHozAlign: "center",
-            hozAlign: "left",
-            headerSort: false,
-          },
-          {
-            title: "Actions",
-            field: "actions",
-            width: 120,
-            minWidth: 120,
-            maxWidth: 120,
-            resizable: false,
-            headerHozAlign: "center",
-            hozAlign: "center",
-            headerSort: false,
-            formatter: function (cell, formatterParams, onRendered) {
-              const data = cell.getRow().getData();
-              return (
-                '<button class="edit-btn" data-id="' +
-                data.id +
-                '">Edit</button><button class="delete-btn" data-id="' +
-                data.id +
-                '">Delete</button>'
-              );
-            },
-            cellClick: (e, cell) => {
-              e.stopPropagation();
-
-              const row = cell.getRow();
-              const data = row.getData();
-
-              if (
-                e.target instanceof HTMLElement &&
-                e.target.classList.contains("delete-btn")
-              ) {
-                e.stopImmediatePropagation();
-                const id = parseInt(e.target.getAttribute("data-id"));
-                requestDelete(id, data);
-              } else if (
-                e.target instanceof HTMLElement &&
-                e.target.classList.contains("edit-btn")
-              ) {
-                e.stopImmediatePropagation();
-                onEditLogging?.(data);
-              }
-            },
-          },
-        ],
-      });
-
-      table.on("tableBuilt", function () {
-        console.log("✅ Table built successfully");
-        localTableInitialized = true;
-
-        // Notify parent that table is ready
-        onTableInitialized?.({ tableInitialized: true });
-        onTableRef?.({ tableRef: table });
-
-        setTimeout(() => {
-          table.redraw(true);
-        }, 100);
-      });
-    } catch (err) {
-      console.error("❌ Error initializing table:", err);
-      error = "Error initializing table: " + (err.message || "Unknown error");
+      table = null;
     }
+    localTableInitialized = false;
+
+    const tableElement = document.getElementById("logging-table");
+    if (!tableElement) {
+      throw new Error("Table element #logging-table not found in DOM");
+    }
+
+    const persistent = mode === LOGGING_LIST_PERSISTENT;
+    const tabulator = new Tabulator("#logging-table", {
+      data: [],
+      layout: "fitColumns",
+      responsiveLayout: persistent ? false : "hide",
+      movableColumns: persistent,
+      rowHeight: 35,
+      height: "100%",
+      columnDefaults: {
+        resizable: false,
+      },
+      columns: buildColumns(mode, savedColumns, fallbackWidths),
+    });
+
+    tabulator.on("columnMoved", () => {
+      handlePersistentLayoutChange(tabulator);
+    });
+    tabulator.on("columnResized", () => {
+      handlePersistentLayoutChange(tabulator);
+    });
+
+    await new Promise((resolve) => tabulator.on("tableBuilt", resolve));
+
+    if (destroyed || generation !== tableGeneration) {
+      try {
+        tabulator.destroy();
+      } catch (err) {
+        console.error("Error discarding stale logging table:", err);
+      }
+      return null;
+    }
+
+    table = tabulator;
+    localTableInitialized = true;
+    onTableInitialized?.({ tableInitialized: true });
+    onTableRef?.({ tableRef: tabulator });
+
+    if (currentData !== null) {
+      await applyTableData(tabulator, currentData);
+    }
+
+    setTimeout(() => {
+      if (!destroyed && table === tabulator) {
+        tabulator.redraw(true);
+      }
+    }, 100);
+    return tabulator;
+  }
+
+  async function applyTableData(tabulator, rows) {
+    if (!tabulator || destroyed) return;
+    try {
+      await tabulator.setData(rows);
+      if (!destroyed && table === tabulator) {
+        tabulator.redraw(true);
+      }
+    } catch (err) {
+      console.error("Error applying data to logging table:", err);
+      error = "Error loading loggings: " + (err?.message || err);
+    }
+  }
+
+  // Apply the current form filters and sort newest first.
+  function prepareRows(allLoggings) {
+    let filteredData = [...(allLoggings || [])];
+
+    if (formData?.callSign && formData.callSign.trim() !== "") {
+      const callSignUpper = formData.callSign.toUpperCase().trim();
+      filteredData = filteredData.filter(
+        (log) => log.callSign.toUpperCase() === callSignUpper
+      );
+      console.log(
+        `🔍 Filtered to ${filteredData.length} loggings for callsign: ${callSignUpper}`
+      );
+    } else if (
+      selectedFrequency !== null &&
+      selectedFrequency !== undefined
+    ) {
+      const freq = selectedFrequency;
+      if (freq) {
+        filteredData = filteredData.filter(
+          (log) => parseFloat(log.frequency) === parseFloat(freq)
+        );
+        console.log(
+          `🔍 Filtered to ${filteredData.length} loggings for frequency: ${freq} kHz`
+        );
+      }
+    } else if (formData?.frequency && formData.frequency.trim() !== "") {
+      const freq = parseFloat(formData.frequency);
+      if (!isNaN(freq)) {
+        filteredData = filteredData.filter(
+          (log) => parseFloat(log.frequency) === freq
+        );
+        console.log(
+          `🔍 Filtered to ${filteredData.length} loggings for frequency: ${freq} kHz`
+        );
+      }
+    } else {
+      console.log("📋 Showing all loggings (no filters applied)");
+    }
+
+    return filteredData.sort((a, b) => {
+      const dateCompare = b.dateHeard.localeCompare(a.dateHeard);
+      if (dateCompare !== 0) return dateCompare;
+      return b.timeHeard.localeCompare(a.timeHeard);
+    });
   }
 
   // Function to load and display all loggings
@@ -332,70 +586,25 @@
       console.log("📡 Fetching all loggings from backend...");
       const loggings = await GetAllLoggings();
       console.log(`📦 Received ${loggings.length} loggings from backend`);
-
-      // Apply any current filters
-      let filteredData = [...loggings];
-      if (formData.callSign && formData.callSign.trim() !== "") {
-        const callSignUpper = formData.callSign.toUpperCase().trim();
-        filteredData = loggings.filter(
-          (log) => log.callSign.toUpperCase() === callSignUpper
-        );
-        console.log(
-          `🔍 Filtered to ${filteredData.length} loggings for callsign: ${callSignUpper}`
-        );
-      } else if (
-        selectedFrequency ||
-        (formData.frequency && formData.frequency.trim() !== "")
-      ) {
-        // Use selectedFrequency if available, otherwise use formData.frequency
-        const freq =
-          selectedFrequency !== null && selectedFrequency !== undefined
-            ? selectedFrequency
-            : parseFloat(formData.frequency);
-        if (freq) {
-          filteredData = loggings.filter(
-            (log) => parseFloat(log.frequency) === parseFloat(freq)
-          );
-          console.log(
-            `🔍 Filtered to ${filteredData.length} loggings for frequency: ${freq} kHz`
-          );
-        }
-      }
-
-      // Sort the data by date (newest first) then by time (newest first)
-      filteredData = filteredData.sort((a, b) => {
-        const dateCompare = b.dateHeard.localeCompare(a.dateHeard);
-        if (dateCompare !== 0) return dateCompare;
-        return b.timeHeard.localeCompare(a.timeHeard);
-      });
-
-      console.log("📊 Setting data to table...");
-      table.setData(filteredData);
-      console.log(`✅ Table updated with ${filteredData.length} records`);
-      enableActionsColumn();
-
-      setTimeout(() => {
-        table.redraw(true);
-      }, 50);
+      currentData = prepareRows(loggings);
+      await applyTableData(table, currentData);
     } catch (err) {
       console.error("❌ Error loading loggings:", err);
       error = "Error loading loggings: " + (err.message || "Unknown error");
-
-      // Show error in table if possible
+      currentData = [
+        {
+          callSign: "Error loading data",
+          frequency: "",
+          city: "",
+          state: "",
+          country: "",
+          dateHeard: "",
+          timeHeard: "",
+          notes: err.message || "Unknown error occurred",
+        },
+      ];
       if (table && localTableInitialized) {
-        table.setData([
-          {
-            callSign: "Error loading data",
-            frequency: "",
-            city: "",
-            state: "",
-            country: "",
-            dateHeard: "",
-            timeHeard: "",
-            notes: err.message || "Unknown error occurred",
-          },
-        ]);
-        enableActionsColumn();
+        await applyTableData(table, currentData);
       }
     }
   }
@@ -403,74 +612,15 @@
   // Function to refresh the table data - to be called by parent
   async function refreshTable(allLoggings) {
     try {
+      console.log("🔄 Refreshing table data...");
+      const rows = prepareRows(allLoggings);
+      currentData = rows;
       if (!table || !localTableInitialized) {
-        console.warn("⚠️ Table not ready, skipping refresh");
+        console.warn("⚠️ Table not ready, refresh will apply once built");
         return;
       }
-
-      console.log("🔄 Refreshing table data...");
-
-      // Apply filtering based on current form data
-      let filteredData = [...allLoggings];
-
-      // IMPORTANT: Check if formData exists and has callsign/frequency
-      if (formData && formData.callSign && formData.callSign.trim() !== "") {
-        const callSignUpper = formData.callSign.toUpperCase().trim();
-        filteredData = allLoggings.filter(
-          (log) => log.callSign.toUpperCase() === callSignUpper
-        );
-        console.log(
-          `🔍 Filtered to ${filteredData.length} loggings for callsign: ${callSignUpper}`
-        );
-      } else if (
-        selectedFrequency !== null &&
-        selectedFrequency !== undefined
-      ) {
-        // Use selectedFrequency if it's explicitly set
-        const freq = selectedFrequency;
-        if (freq) {
-          filteredData = allLoggings.filter(
-            (log) => parseFloat(log.frequency) === parseFloat(freq)
-          );
-          console.log(
-            `🔍 Filtered to ${filteredData.length} loggings for frequency: ${freq} kHz`
-          );
-        }
-      } else if (
-        formData &&
-        formData.frequency &&
-        formData.frequency.trim() !== ""
-      ) {
-        // Fallback to formData.frequency if selectedFrequency is not set
-        const freq = parseFloat(formData.frequency);
-        if (!isNaN(freq)) {
-          filteredData = allLoggings.filter(
-            (log) => parseFloat(log.frequency) === freq
-          );
-          console.log(
-            `🔍 Filtered to ${filteredData.length} loggings for frequency: ${freq} kHz`
-          );
-        }
-      } else {
-        // No filters - show all loggings
-        console.log("📋 Showing all loggings (no filters applied)");
-      }
-
-      // Sort the data by date (newest first) then by time (newest first)
-      filteredData = filteredData.sort((a, b) => {
-        const dateCompare = b.dateHeard.localeCompare(a.dateHeard);
-        if (dateCompare !== 0) return dateCompare;
-        return b.timeHeard.localeCompare(a.timeHeard);
-      });
-
-      table.clearData();
-      table.setData(filteredData);
-      console.log(`✅ Table refreshed with ${filteredData.length} records`);
-      enableActionsColumn();
-
-      setTimeout(() => {
-        table.redraw(true);
-      }, 50);
+      await applyTableData(table, rows);
+      console.log(`✅ Table refreshed with ${rows.length} records`);
     } catch (err) {
       console.error("❌ Error refreshing table:", err);
       error = "Error refreshing table: " + (err.message || "Unknown error");
@@ -514,12 +664,45 @@
   }
 
   onMount(async () => {
-    initTable();
+    try {
+      const [layout, mode] = await Promise.all([
+        GetLoggingListLayout(),
+        loadLoggingListMode(),
+      ]);
+      if (destroyed) return;
 
-    // Load the loggings data after a short delay to ensure table is ready
-    setTimeout(async () => {
-      await loadLoggings();
-    }, 200);
+      savedColumns = Array.isArray(layout?.columns)
+        ? layout.columns.map((column) => ({
+            field: String(column?.field || "").trim(),
+            width: Math.max(0, Math.round(Number(column?.width) || 0)),
+          }))
+        : [];
+      desiredMode = normalizeLoggingListMode(mode);
+      modeReady = true;
+      await requestReconcile();
+      while (reconciling) await reconciling;
+      if (destroyed) return;
+      if (currentData === null) {
+        await loadLoggings();
+      }
+    } catch (err) {
+      console.error("❌ Error initializing logging list:", err);
+      error = "Error initializing table: " + (err.message || "Unknown error");
+    }
+  });
+
+  onDestroy(() => {
+    destroyed = true;
+    tableGeneration++;
+    if (table) {
+      try {
+        table.destroy();
+      } catch (err) {
+        console.error("Error destroying logging table:", err);
+      }
+      table = null;
+    }
+    localTableInitialized = false;
   });
 </script>
 
@@ -545,7 +728,7 @@
     {#if !localTableInitialized}
       <div class="loading">
         <div>Loading logging data...</div>
-        <div class="loading-details">Initializing table</div>
+        <div class="loading-details">{error || "Initializing table"}</div>
       </div>
     {/if}
   </div>

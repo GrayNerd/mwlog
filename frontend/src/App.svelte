@@ -18,6 +18,7 @@
   import { applyTheme } from "./theme.js";
   import { setDistanceUnit } from "./units.js";
   import { loadDateFormat, setDateFormat } from "./dateformat.js";
+  import { setLoggingListMode } from "./logginglist.js";
   import { formatCityName } from "./city.js";
   import { canonicalCountry } from "./countries.js";
   import {
@@ -52,6 +53,7 @@
   let unsubscribeTimeZone = null;
   let unsubscribeLocation = null;
   let unsubscribeDateFormat = null;
+  let unsubscribeLoggingListMode = null;
   let unsubscribeFCCImported = null;
   let unsubscribeISEDImported = null;
   let unsubscribeLoggingsImported = null;
@@ -555,6 +557,13 @@
       setDateFormat(event.data);
     });
 
+    unsubscribeLoggingListMode = Events.On(
+      "loggingListModeChanged",
+      (event) => {
+        setLoggingListMode(event.data);
+      }
+    );
+
     // The FCC import dialog tells the main window when it replaced the stored
     // FCC data, so the station list refreshes without a restart.
     unsubscribeFCCImported = Events.On("fccDataImported", async () => {
@@ -705,6 +714,10 @@
     if (unsubscribeDateFormat) {
       unsubscribeDateFormat();
       unsubscribeDateFormat = null;
+    }
+    if (unsubscribeLoggingListMode) {
+      unsubscribeLoggingListMode();
+      unsubscribeLoggingListMode = null;
     }
     if (unsubscribeFCCImported) {
       unsubscribeFCCImported();

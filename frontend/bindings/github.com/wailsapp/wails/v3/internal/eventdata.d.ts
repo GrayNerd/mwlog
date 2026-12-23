@@ -22,6 +22,7 @@ declare module "@wailsio/runtime" {
             "frequencyStepsChanged": main$0.FrequencySteps;
             "frequencyUpdate": number;
             "locationChanged": main$0.LocationConfig;
+            "loggingListModeChanged": string;
             "modeUpdate": string;
             "qslAttachmentChanged": main$0.QSLAttachmentChange;
             "radioRestarted": boolean;

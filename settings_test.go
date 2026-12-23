@@ -133,3 +133,24 @@ func TestValidateQSLLocation(t *testing.T) {
 			settings.ReportsLocation, dir)
 	}
 }
+
+// TestLoggingListModeDefaultAndNormalization checks that Dynamic is the
+// default logging list mode and invalid values fall back to it.
+func TestLoggingListModeDefaultAndNormalization(t *testing.T) {
+	if got := defaultSettings().LoggingListMode; got != LoggingListDynamic {
+		t.Errorf("default LoggingListMode = %q, want %q", got, LoggingListDynamic)
+	}
+	for _, tc := range []struct {
+		in   string
+		want string
+	}{
+		{"", LoggingListDynamic},
+		{"bogus", LoggingListDynamic},
+		{LoggingListPersistent, LoggingListPersistent},
+		{LoggingListDynamic, LoggingListDynamic},
+	} {
+		if got := (Settings{LoggingListMode: tc.in}).normalized().LoggingListMode; got != tc.want {
+			t.Errorf("normalized LoggingListMode(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}

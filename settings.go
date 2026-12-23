@@ -55,6 +55,14 @@ const (
 	DistanceMiles      = "mi"
 )
 
+// Logging list layout modes accepted by Settings.LoggingListMode. Dynamic fits
+// the columns to the table width and locks them; Persistent lets the user drag
+// and resize columns and remembers the layout.
+const (
+	LoggingListDynamic    = "dynamic"
+	LoggingListPersistent = "persistent"
+)
+
 // Time zones accepted by Settings.TimeZone. Logging times are always stored in
 // UTC and converted to the selected zone for entry and display; each key maps
 // to an IANA zone so daylight saving time is applied.
@@ -186,6 +194,11 @@ type Settings struct {
 	// DateFormat controls how dates are shown and accepted in the logging
 	// form and list. Dates are stored in ISO form regardless of this value.
 	DateFormat string `json:"dateFormat"`
+
+	// LoggingListMode controls the logging list table: "dynamic" fits the
+	// columns to the table width and locks them (the default); "persistent"
+	// lets the user reorder and resize columns and keeps that layout.
+	LoggingListMode string `json:"loggingListMode"`
 
 	// Frequency10kHz and Frequency9kHz choose which MW channel spacings the
 	// main frequency list shows. The Americas 10 kHz plan is on by default;
@@ -359,18 +372,19 @@ type legacyConfig struct {
 // for values missing from the file.
 func defaultSettings() Settings {
 	return Settings{
-		RadioAddress:   defaultRadioAddress,
-		RigModel:       0,
-		RemoteAddress:  defaultRemoteAddress,
-		BaudRate:       defaultBaudRate,
-		PollIntervalMs: defaultPollIntervalMs,
-		Theme:          ThemeBlue,
-		ThemeVersion:   currentThemeVersion,
-		DistanceUnit:   DistanceKilometers,
-		TimeZone:       TimeZoneUTC,
-		DateFormat:     DateFormatISO,
-		Frequency10kHz: true,
-		Frequency9kHz:  false,
+		RadioAddress:    defaultRadioAddress,
+		RigModel:        0,
+		RemoteAddress:   defaultRemoteAddress,
+		BaudRate:        defaultBaudRate,
+		PollIntervalMs:  defaultPollIntervalMs,
+		Theme:           ThemeBlue,
+		ThemeVersion:    currentThemeVersion,
+		DistanceUnit:    DistanceKilometers,
+		TimeZone:        TimeZoneUTC,
+		DateFormat:      DateFormatISO,
+		LoggingListMode: LoggingListDynamic,
+		Frequency10kHz:  true,
+		Frequency9kHz:   false,
 		Location: LocationConfig{
 			// Empty coordinates mean "not set"; the logging features treat
 			// them accordingly.
@@ -450,6 +464,9 @@ func (s Settings) normalized() Settings {
 	}
 	if !containsString(dateFormatChoices, s.DateFormat) {
 		s.DateFormat = DateFormatISO
+	}
+	if s.LoggingListMode != LoggingListDynamic && s.LoggingListMode != LoggingListPersistent {
+		s.LoggingListMode = LoggingListDynamic
 	}
 	if !s.Frequency10kHz && !s.Frequency9kHz {
 		s.Frequency10kHz = true
@@ -857,6 +874,11 @@ func (a *App) SaveSettings(s Settings) error {
 	if previous.DateFormat != s.DateFormat {
 		// Tell the open main window to switch date formats immediately.
 		emitEvent("dateFormatChanged", s.DateFormat)
+	}
+	if previous.LoggingListMode != s.LoggingListMode {
+		// Tell the open main window to switch the logging list between the
+		// dynamic and persistent column layouts immediately.
+		emitEvent("loggingListModeChanged", s.LoggingListMode)
 	}
 	if previous.Frequency10kHz != s.Frequency10kHz ||
 		previous.Frequency9kHz != s.Frequency9kHz {

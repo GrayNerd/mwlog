@@ -179,6 +179,21 @@
  */
 
 /**
+ * LoggingListColumn is one column in the persisted logging list layout.
+ * @typedef {Object} LoggingListColumn
+ * @property {string} field
+ * @property {number} width
+ */
+
+/**
+ * LoggingListLayout is the saved order and widths of the logging list
+ * columns. Columns are ordered left to right; Width is in pixels and 0 means
+ * no width was saved for that field.
+ * @typedef {Object} LoggingListLayout
+ * @property {LoggingListColumn[] | null} columns
+ */
+
+/**
  * QSLAttachmentChange is the payload of qslAttachmentChangedEvent.
  * @typedef {Object} QSLAttachmentChange
  * @property {number} loggingId - LoggingID identifies the logging that changed; 0 is an unsaved logging.
@@ -256,6 +271,7 @@
  * @property {string} distanceUnit - DistanceUnit is how distances are shown in the main window: "km" or "mi". Distances are stored in kilometres and converted for display.
  * @property {string} timeZone - TimeZone is the zone used to enter and display logging times. Times are always stored in UTC; this only affects entry and display.
  * @property {string} dateFormat - DateFormat controls how dates are shown and accepted in the logging form and list. Dates are stored in ISO form regardless of this value.
+ * @property {string} loggingListMode - LoggingListMode controls the logging list table: "dynamic" fits the columns to the table width and locks them (the default); "persistent" lets the user reorder and resize columns and keeps that layout.
  * @property {boolean} frequency10kHz - Frequency10kHz and Frequency9kHz choose which MW channel spacings the main frequency list shows. The Americas 10 kHz plan is on by default; at least one spacing is always enabled.
  * @property {boolean} frequency9kHz
  * @property {LocationConfig} location - MW Log's own settings sections.

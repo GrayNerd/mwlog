@@ -323,6 +323,15 @@ export function GetLoggingImportTime() {
 }
 
 /**
+ * GetLoggingListLayout returns the persisted logging list column order and
+ * widths. It is empty until a Persistent layout has been saved.
+ * @returns {$CancellablePromise<$models.LoggingListLayout>}
+ */
+export function GetLoggingListLayout() {
+    return $Call.ByID(1727633086);
+}
+
+/**
  * GetMode returns the current radio mode
  * @returns {$CancellablePromise<string>}
  */
@@ -492,6 +501,16 @@ export function ReloadLoggingImportSelection(delimiter) {
  */
 export function SaveFCCList(stations) {
     return $Call.ByID(429234808, stations);
+}
+
+/**
+ * SaveLoggingListLayout records the logging list column order and widths so a
+ * Persistent layout (and any reordering) survives a restart.
+ * @param {$models.LoggingListLayout} layout
+ * @returns {$CancellablePromise<void>}
+ */
+export function SaveLoggingListLayout(layout) {
+    return $Call.ByID(2227960335, layout);
 }
 
 /**

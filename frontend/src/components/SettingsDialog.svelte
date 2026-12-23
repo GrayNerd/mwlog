@@ -29,6 +29,11 @@
     DATE_FORMAT_OPTIONS,
     DEFAULT_DATE_FORMAT,
   } from "../dateformat.js";
+  import {
+    DEFAULT_LOGGING_LIST_MODE,
+    LOGGING_LIST_MODE_OPTIONS,
+    normalizeLoggingListMode,
+  } from "../logginglist.js";
 
   const DEFAULT_REMOTE_ADDRESS = "localhost:4532";
   const pollChoices = [250, 500, 1000, 2000, 5000];
@@ -65,6 +70,7 @@
     distanceUnit: DISTANCE_KM,
     timeZone: DEFAULT_TIMEZONE,
     dateFormat: DEFAULT_DATE_FORMAT,
+    loggingListMode: DEFAULT_LOGGING_LIST_MODE,
     frequency10kHz: true,
     frequency9kHz: false,
     location: { description: "", latitude: "", longitude: "" },
@@ -662,6 +668,9 @@
       settings.timeZone4 = settings.timeZone4 || "";
       settings.timeZone5 = settings.timeZone5 || "";
       settings.timeZone6 = settings.timeZone6 || "";
+      settings.loggingListMode = normalizeLoggingListMode(
+        settings.loggingListMode
+      );
       settings.qslAttachLocation = settings.qslAttachLocation || "";
       settings.audioLoadLocation = settings.audioLoadLocation || "";
       settings.importCsvLocation = settings.importCsvLocation || "";
@@ -1229,6 +1238,22 @@
             <p class="hint appearance-hint">
               Applies to the main window when the settings are saved.
             </p>
+            <div class="input-group">
+              <span class="input-label">Logging List:</span>
+              <div class="radio-row">
+                {#each LOGGING_LIST_MODE_OPTIONS as option (option.value)}
+                  <label>
+                    <input
+                      type="radio"
+                      name="logging-list-mode"
+                      value={option.value}
+                      bind:group={settings.loggingListMode}
+                    />
+                    <span>{option.label}</span>
+                  </label>
+                {/each}
+              </div>
+            </div>
             <div class="input-group geometry-row">
               <label class="checkbox-line geometry-checkbox">
                 <input

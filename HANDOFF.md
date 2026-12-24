@@ -20,6 +20,8 @@ screen captures) and the source.
 
 | Commit    | Summary                                                                  |
 | --------- | ------------------------------------------------------------------------ |
+| `0d9e2e3` | Tick-box columns marked `tickBox`, header-filter wiring testable, Space-key fix |
+| `03ab211` | `filterMode: 'local'` on the LoggingList/ReferenceList tables             |
 | `d60f9b6` | Map Filter/Legend, proof-based colours, PR fix, ol.css; Logbook cleanup   |
 | `0402adc` | Update README/handoff; report legend, tab order, QSL field width          |
 | `b4feb94` | Custom date calendars, balanced list heights, form layout, 768px minimum |
@@ -60,6 +62,7 @@ screen captures) and the source.
 | `tablesort.go`           | Shared persisted Tabulator sorter model and normalization            |
 | `logbookreport.go`       | Logbook format lookup, row formatting in table order, and printing   |
 | `attachments.go`         | QSL/audio attachment pickers, blob storage/view/delete, audio player window |
+| `licence.go`             | Embedded MIT licence (`LICENSE` via `//go:embed`), `LicenceInfo` and the About window |
 | `filedialog.go`          | File picker helper (zenity on Linux, Wails dialog fallback)            |
 | `process_alive_*.go`     | Platform-specific process liveness checks                             |
 | `*_test.go`              | Go unit tests (`app_test.go`, `appdata_test.go`, `importFCC_test.go`, `importISED_test.go`, `logginglistlayout_test.go`, `referencelistlayout_test.go`, `logbooklayout_test.go`) |
@@ -69,7 +72,7 @@ screen captures) and the source.
 
 | File                              | Responsibility                                                   |
 | --------------------------------- | ---------------------------------------------------------------- |
-| `main.js`                         | Entry point; `mount()`s the root for `#settings`, `#map`, `#fccimport`, `#loggingimport`, `#export`, `#reports`, `#logbook`, `#audioplayer` or the main window |
+| `main.js`                         | Entry point; `mount()`s the root for `#settings`, `#map`, `#fccimport`, `#loggingimport`, `#export`, `#reports`, `#logbook`, `#audioplayer`, `#about` or the main window |
 | `App.svelte`                      | Main window: form wiring, log CRUD, sun times, power, events      |
 | `Map.svelte`                      | Map window (OpenLayers) with logged country/state shapes and station markers |
 | `mapfilter.js`                    | Map colour categories plus Filter/Legend option and styling helpers |
@@ -432,6 +435,16 @@ objects fail to link with undefined `__ubsan_handle_*` symbols). Without
     scratch output (`build/linux/appimage/build`, `*.AppImage`, and the copied
     binary/icon) are gitignored. The built binary and `bin/settings.json` are
     local artifacts, not source.
+13. **Licence and About.** `LICENSE` is the MIT text and is the single source of
+    truth: `licence.go` embeds it with `//go:embed` and hands it to the About
+    window (`#about`, menu item **About MW Log**), so the permission notice
+    travels inside the binary. `appVersion`/`appCopyright` in `licence.go` mirror
+    `info.version`/`info.copyright` in `build/config.yml`; `licence_test.go` fails
+    if they drift or if the embedded text stops looking like a complete MIT
+    licence. Third-party licences (Hamlib LGPL via `rigctld`, OpenLayers
+    BSD-2-Clause, OSM ODbL and the rest) are listed in `thirdPartyCredits` and
+    shown in the same window. Editing `frontend/package.json` metadata needs a
+    matching `npm install --package-lock-only` so the lockfile root agrees.
 
 ## Possible next steps
 
@@ -446,6 +459,8 @@ objects fail to link with undefined `__ubsan_handle_*` symbols). Without
 ## Quick manual checklist
 
 - [ ] Change theme in Settings → all windows update (buttons share one style).
+- [ ] Open **About MW Log** from the menu: version and copyright show, and the
+      full MIT text and third-party credits are listed.
 - [ ] Open Logbook (`Ctrl+L`): start/end dates default to earliest/latest,
       date and header filters update live, sorting works, the Columns list stays
       open across checkbox clicks and closes on Esc/Tab, and Dynamic/Persistent

@@ -10,6 +10,7 @@ import LoggingImportWindow from './components/LoggingImportMapping.svelte'
 import ExportWindow from './components/ExportDialog.svelte'
 import ReportsWindow from './components/ReportsDialog.svelte'
 import LogbookWindow from './components/Logbook.svelte'
+import AboutWindow from './components/AboutDialog.svelte'
 import MapWindow from './Map.svelte'
 import { loadTheme } from './theme.js'
 import { loadPrefs } from './units.js'
@@ -30,6 +31,7 @@ const isExportWindow = window.location.hash === '#export'
 const isReportsWindow = window.location.hash === '#reports'
 const isLogbookWindow = window.location.hash === '#logbook'
 const isAudioPlayerWindow = window.location.hash === '#audioplayer'
+const isAboutWindow = window.location.hash === '#about'
 
 const target = document.getElementById('app')
 if (!target) {
@@ -52,7 +54,9 @@ const Root = isSettingsWindow
               ? MapWindow
               : isAudioPlayerWindow
                 ? AudioPlayerWindow
-                : App
+                : isAboutWindow
+                  ? AboutWindow
+                  : App
 
 const app = mount(Root, { target })
 

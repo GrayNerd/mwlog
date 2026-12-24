@@ -28,7 +28,7 @@ bin/mwlog
 ```
 
 On first start the app creates its database and settings in the per-user data
-directory (see [section 10](#10-data-storage)).
+directory (see [section 13](#13-data-storage)).
 
 ## 2. The main window
 
@@ -319,7 +319,14 @@ are printed in the Tabulator's current sort order; the format's field order
 does not change the row order. Use `|` in the format to start a new printed
 column.
 
-## 11. Keyboard shortcuts
+## 11. About and licence
+
+Choose **About MW Log** from the menu (it sits just above **Exit**) to open the
+About window. It shows the application version, the copyright line, the full
+text of the MIT License this copy of MW Log is released under, and the
+third-party software and data the program is built from, with each one's licence.
+
+## 12. Keyboard shortcuts
 
 | Shortcut | Action |
 | --- | --- |
@@ -331,7 +338,7 @@ column.
 | `Ctrl+E` | Open the Export dialog |
 | `Ctrl+Q` | Exit |
 
-## 12. Data storage
+## 13. Data storage
 
 Everything is stored per user:
 

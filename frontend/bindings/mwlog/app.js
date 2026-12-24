@@ -321,6 +321,16 @@ export function GetLastReportDate(organization) {
 }
 
 /**
+ * GetLicenceInfo returns the copyright and licence details for the About
+ * window. The licence text is the embedded LICENSE file, so the MIT permission
+ * notice travels with the binary as the licence requires.
+ * @returns {$CancellablePromise<$models.LicenceInfo>}
+ */
+export function GetLicenceInfo() {
+    return $Call.ByID(1817769558);
+}
+
+/**
  * GetLogbookLayout returns the persisted logbook column order and
  * widths. It is empty until a Persistent layout has been saved.
  * @returns {$CancellablePromise<$models.LogbookLayout>}
@@ -665,6 +675,16 @@ export function SetFrequency(frequencykHz) {
  */
 export function SetReferenceListSource(source) {
     return $Call.ByID(3756764413, source);
+}
+
+/**
+ * ShowAboutDialog opens the About window (or focuses it if already open). It
+ * shows the version, the copyright and the full MIT licence text, so the
+ * required permission notice is reachable from inside the application.
+ * @returns {$CancellablePromise<void>}
+ */
+export function ShowAboutDialog() {
+    return $Call.ByID(1840484077);
 }
 
 /**

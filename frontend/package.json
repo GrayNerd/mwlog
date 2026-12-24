@@ -1,7 +1,9 @@
 {
-  "name": "frontend",
+  "name": "mwlog-frontend",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
+  "description": "MW Log frontend: AM/MW Radio DX Logger",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",

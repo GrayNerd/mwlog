@@ -40,6 +40,12 @@ import * as $models from "./models.js";
  */
 
 /**
+ * LicenceInfo is everything the About window displays: what the application is,
+ * who holds the copyright, the full licence text and the third-party credits.
+ * @typedef {$models.LicenceInfo} LicenceInfo
+ */
+
+/**
  * @typedef {$models.LocationConfig} LocationConfig
  */
 

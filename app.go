@@ -1123,6 +1123,10 @@ func (a *App) setupMenu() *application.Menu {
 			a.ShowSettingsDialog()
 		})
 	appMenu.AddSeparator()
+	appMenu.Add("About MW Log").
+		OnClick(func(ctx *application.Context) {
+			a.ShowAboutDialog()
+		})
 	appMenu.Add("Exit").
 		SetAccelerator("CmdOrCtrl+q").
 		OnClick(func(ctx *application.Context) {

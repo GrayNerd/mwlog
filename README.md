@@ -666,7 +666,15 @@ mwlog/
 
 ## License
 
-Licensed under the MIT License.
+MW Log is released under the MIT License. The full text is in
+[LICENSE](LICENSE), and the same text is shown inside the application under
+**About MW Log** in the menu.
+
+Bundled and linked components keep their own licences: Wails, Svelte,
+Tabulator, go-sqlite3 and SunCalc are MIT or BSD-licensed; Hamlib is LGPL-2.1
+and is used through its `rigctld` daemon; OpenLayers is BSD-2-Clause; map data
+is © OpenStreetMap contributors under the ODbL. The **About** window lists them
+all.
 
 ## Acknowledgments
 

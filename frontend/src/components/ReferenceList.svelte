@@ -125,6 +125,7 @@
     {
       title: "Distance",
       field: "distance",
+      sorter: "number",
       widthGrow: 1,
       minWidth: 90,
       maxWidth: 120,

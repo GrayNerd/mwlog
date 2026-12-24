@@ -459,6 +459,7 @@
       columnDefaults: {
         resizable: false,
       },
+      filterMode: "local",
       columns: buildColumns(mode, savedColumns, fallbackWidths),
     });
 

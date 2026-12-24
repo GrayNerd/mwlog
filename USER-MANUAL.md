@@ -299,7 +299,9 @@ Each column header has its own filter field and can sort the table. Columns that
 hold a tick box (QSL Sent, Paper QSL, Electronic QSL, the QSL and audio
 attachment indicators, and the report checkboxes) show a **checkbox** in the
 header instead of a text field: tick it to keep only the rows with that box
-ticked, and untick it to show every row again. The
+ticked, and untick it to show every row again. Clicking the checkbox changes the
+filter without changing the sort order. Header filters are not remembered when
+the program restarts. The
 **Columns** combobox opens a checkbox list of every logging database field,
 including QSL fields, attachment indicators, location/receiver/antenna, and
 the extra/report fields whose labels are defined in Settings. Checked fields

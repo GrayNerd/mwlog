@@ -82,7 +82,7 @@ screen captures) and the source.
 | `logginglist.js`                  | Logging-list mode store/options and Dynamic/Persistent helpers      |
 | `referencelist.js`                | Reference-list mode store/options and Dynamic/Persistent helpers    |
 | `logbook.js`                      | Logbook mode store/options and Dynamic/Persistent helpers           |
-| `logbookfilter.js`                | Logbook tick-box column filter rule and checkbox detection          |
+| `logbookfilter.js`                | Logbook tick-box filter rule, tick-box detection and header-filter wiring |
 | `city.js`                         | FCC-compatible city title-casing for manual entry                 |
 | `countries.js`                    | Country reference list and matching                           |
 | `frontend/bindings/`              | **Generated** Wails bindings — do not hand-edit                   |
@@ -383,8 +383,26 @@ objects fail to link with undefined `__ubsan_handle_*` symbols). Without
    render and apply the filter by calling `success(value)`, with `success("")` to
    clear it — calling `onRendered` with the value does nothing. Ticked stores
    `"checked"`, which `boolHeaderFilter` turns into "row value is non-zero".
-   The rule and the column detection live in `logbookfilter.js` so
-   `logbookfilter.test.js` can cover them.
+   The rule, the column detection and the wiring all live in `logbookfilter.js`
+   (`boolHeaderFilter`, `isBooleanColumn`, `withHeaderFilters`) so
+   `logbookfilter.test.js` can cover them without a DOM.
+   - **A tick box is marked with `tickBox: true`.** Do not detect it by
+     comparing `headerFilterFunc` to `boolHeaderFilter`: commit 711740a did that
+     and a local wrapper around the imported function failed the identity check,
+     so every tick box silently got a text filter. `withHeaderFilters` consumes
+     and deletes the marker, because `tickBox` is our own flag and not a
+     Tabulator column option (Tabulator drops unknown keys without warning).
+   - The checkbox element sets `headerFilterLiveFilter: false`. Tabulator's live
+     filter reads `element.value` on every `keyup`, which is always `"on"` for a
+     checkbox, so pressing Space with the box focused applied the filter `"on"`
+     and emptied the table. The element also stops `mousedown`/`click` so the
+     box does not toggle the sort or start a column move in Persistent mode.
+   - Header filters are **not persisted**. `LogbookLayout.json` holds columns and
+     sorters only; a checkbox is re-ticked after a table rebuild (mode switch or
+     column-chooser change) purely from `captureHeaderFilters`/
+     `restoreHeaderFilters`/`setHeaderFilterValue` in the same session. Adding a
+     "clear filters" command later means clearing these boxes too, since nothing
+     calls `clearHeaderFilter` today.
 9. **Map colours and the Filter** live in `frontend/src/mapfilter.js`, not in
    `Map.svelte`, so they can be unit-tested (`npm test`). A shape's colour is
    the strongest proof still ticked: heard (green) → audio (blue) → eQSL
@@ -432,6 +450,9 @@ objects fail to link with undefined `__ubsan_handle_*` symbols). Without
       date and header filters update live, sorting works, the Columns list stays
       open across checkbox clicks and closes on Esc/Tab, and Dynamic/Persistent
       switching preserves order/hidden columns while resetting widths in Dynamic.
+- [ ] In the Logbook header, tick and untick a **QSL Sent** checkbox: only ticked
+      rows show, unticking restores every row, clicking it does not re-sort, and
+      pressing Space (or typing) with the box focused leaves the table intact.
 - [ ] Switch Logging List and Reference List between Dynamic and Persistent;
       reorder/resize in Persistent, restart, then switch back to Dynamic.
 - [ ] Switch distance km/mi → form and tables update, whole numbers.

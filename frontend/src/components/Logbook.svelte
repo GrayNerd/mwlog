@@ -36,8 +36,8 @@
   import { applyTheme } from "../theme.js";
   import {
     CHECKED_FILTER,
-    boolHeaderFilter as filterBooleanCell,
-    isBooleanColumn,
+    boolHeaderFilter,
+    withHeaderFilters,
   } from "../logbookfilter.js";
   import {
     logbookMode,
@@ -265,19 +265,28 @@
     const input = document.createElement("input");
     input.type = "checkbox";
     input.className = "logbook-boolean-filter";
-    input.title = "Show only rows with this box ticked";
-    input.setAttribute("aria-label", "Show only rows with this box ticked");
-    // Reflect a filter that was already applied (e.g. restored on restart).
+    // Name the field this box filters, so the six identical boxes in the header
+    // row are distinguishable when read aloud or hovered.
+    const title = String(cell.getColumn?.()?.getDefinition?.()?.title ?? "").trim();
+    const label = title
+      ? `Show only rows with ${title} ticked`
+      : "Show only rows with this box ticked";
+    input.title = label;
+    input.setAttribute("aria-label", label);
+    // Reflect a filter that is already applied in this session: switching mode
+    // or the column chooser tears the table down and runs this again with the
+    // filter value Tabulator restored.
     input.checked = String(cell.getValue() ?? "") === CHECKED_FILTER;
     input.addEventListener("change", () => {
       success(input.checked ? CHECKED_FILTER : "");
     });
+    // The header is also a sort target and, in Persistent mode, a column-move
+    // handle. A click on the box is a filter change, not a sort or a drag.
+    const stop = (event) => event.stopPropagation();
+    input.addEventListener("click", stop);
+    input.addEventListener("mousedown", stop);
     wrapper.appendChild(input);
     return wrapper;
-  }
-
-  function boolHeaderFilter(filterVal, rowVal) {
-    return filterBooleanCell(filterVal, rowVal);
   }
 
   function storedDateFormatter(cell) {
@@ -310,6 +319,7 @@
         hozAlign: "center",
         formatter: boolFormatter,
         headerFilterFunc: boolHeaderFilter,
+        tickBox: true,
       },
       {
         title: "QSL Sent Date",
@@ -332,6 +342,7 @@
         hozAlign: "center",
         formatter: boolFormatter,
         headerFilterFunc: boolHeaderFilter,
+        tickBox: true,
       },
       {
         title: "Electronic QSL",
@@ -344,6 +355,7 @@
         hozAlign: "center",
         formatter: boolFormatter,
         headerFilterFunc: boolHeaderFilter,
+        tickBox: true,
       },
       {
         title: "Date Received",
@@ -366,6 +378,7 @@
         hozAlign: "center",
         formatter: boolFormatter,
         headerFilterFunc: boolHeaderFilter,
+        tickBox: true,
       },
       {
         title: "Audio Attachment",
@@ -378,6 +391,7 @@
         hozAlign: "center",
         formatter: boolFormatter,
         headerFilterFunc: boolHeaderFilter,
+        tickBox: true,
       },
       {
         title: "Location",
@@ -438,19 +452,14 @@
         hozAlign: "center",
         formatter: boolFormatter,
         headerFilterFunc: boolHeaderFilter,
+        tickBox: true,
       });
     }
 
-    // Every column gets a header filter. Boolean columns get a checkbox (no
-    // text field); the rest get the usual text input.
-    return columns.map((column) => {
-      const isBoolean = isBooleanColumn(column);
-      return {
-        ...column,
-        headerFilter: isBoolean ? boolHeaderFilterElement : "input",
-        ...(isBoolean ? {} : { headerFilterPlaceholder: "Filter" }),
-      };
-    });
+    // Every column gets a header filter. Tick-box columns (the ones marked
+    // tickBox above) get a checkbox instead of a text field; the rest get the
+    // usual text input. The wiring lives in logbookfilter.js so it can be tested.
+    return withHeaderFilters(columns, boolHeaderFilterElement);
   }
 
   let customLabels = $state({

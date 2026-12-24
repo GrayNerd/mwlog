@@ -781,11 +781,18 @@ export function Shutdown() {
 }
 
 /**
- * TestConnection reports whether the rigctld daemon answers a command.
+ * TestConnection tests the Radio tab settings passed in from the form,
+ * without saving them or disturbing the daemon the app is using. When the
+ * selected Radio fields match the running daemon it asks that daemon for the
+ * frequency; otherwise a throwaway rigctld is started on a free loopback port
+ * with the selected rig and serial/network options, queried, and stopped. This
+ * makes the Test button reflect unsaved edits instead of always reporting the
+ * health of the old connection.
+ * @param {$models.Settings} s
  * @returns {$CancellablePromise<boolean>}
  */
-export function TestConnection() {
-    return $Call.ByID(1257240193);
+export function TestConnection(s) {
+    return $Call.ByID(1257240193, s);
 }
 
 /**

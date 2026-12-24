@@ -11,6 +11,7 @@
     GetSerialPorts,
     GetDaemonStatus,
     GetRigctlVersion,
+    TestConnection,
     ChooseDirectory,
     ValidateQSLLocation,
     ValidateAudioLoadLocation,
@@ -70,6 +71,10 @@
   let fitAttempts = 0;
   let message = $state("");
   let messageIsError = $state(false);
+  let testResult = $state(""); // "" | "ok" | "fail"
+  let testError = $state("");
+  let testingConnection = $state(false);
+  let testSequence = 0;
   let activeTab = $state("general"); // Default to General tab
 
   // The settings as last loaded or saved; the form edits `settings` and Save
@@ -834,6 +839,72 @@
     };
   }
 
+  let testTitle = $derived(
+    testingConnection
+      ? "Testing connection to the radio..."
+      : testResult === "ok"
+        ? "Connection successful"
+        : testResult === "fail"
+          ? (testError ? `Connection failed: ${testError}` : "Connection failed")
+          : "Test the connection to the radio"
+  );
+
+  // Changing any CAT control makes an earlier test result stale. Bumping the
+  // sequence also ignores a test that was still in flight when a field changed.
+  let previousCatKey = "";
+  $effect(() => {
+    const key = JSON.stringify([
+      settings.rigModel,
+      settings.remoteAddress,
+      settings.serialPort,
+      settings.baudRate,
+      settings.dataBits,
+      settings.stopBits,
+      settings.handshake,
+      settings.dtr,
+      settings.rts,
+    ]);
+    if (key === previousCatKey) return;
+    const hadPrevious = previousCatKey !== "";
+    previousCatKey = key;
+    if (!hadPrevious || loading) return;
+    testSequence += 1;
+    testResult = "";
+    testError = "";
+    testingConnection = false;
+  });
+
+  // Tests the CAT settings currently shown in the Radio tab, without saving
+  // them. The button turns green when that rig answers and red when it does
+  // not. Any previous result message is cleared before the new test starts.
+  async function testCatConnection() {
+    if (testingConnection) return;
+    const sequence = ++testSequence;
+    show("", false);
+    testResult = "";
+    testError = "";
+    testingConnection = true;
+    try {
+      const ok = await TestConnection(collect());
+      if (sequence !== testSequence) return;
+      if (ok) {
+        testResult = "ok";
+        show("CAT control test successful: connected to the radio.", false);
+      } else {
+        testResult = "fail";
+        show("CAT control test failed: the radio did not respond.", true);
+      }
+    } catch (err) {
+      if (sequence !== testSequence) return;
+      testResult = "fail";
+      const detail = (err && err.message) || String(err) || "connection failed";
+      testError = detail;
+      show(`CAT control test failed: ${detail}`, true);
+    } finally {
+      if (sequence === testSequence) testingConnection = false;
+    }
+  }
+
   // Preview the selected distance unit in the open logging windows as soon
   // as the radio button changes. Cancel reverts to the saved unit.
   function previewDistanceUnit(unit) {
@@ -1204,6 +1275,22 @@
                 </fieldset>
               </fieldset>
             {/if}
+
+            <div class="cat-test-row">
+              <button
+                type="button"
+                id="test-connection"
+                class="cat-test-button"
+                class:test-ok={testResult === "ok"}
+                class:test-fail={testResult === "fail"}
+                disabled={testingConnection}
+                aria-busy={testingConnection ? "true" : "false"}
+                title={testTitle}
+                onclick={testCatConnection}
+              >
+                Test
+              </button>
+            </div>
           </fieldset>
 
           <p class="hint hamlib-version" title="Hamlib (rigctl) version">
@@ -2695,6 +2782,36 @@
 
   .hamlib-version {
     margin: 2px 0 0 0;
+  }
+
+  /* Test button sits at the lower left of the CAT control box. Its green/red
+   * result state is applied after the test finishes. */
+  .cat-test-row {
+    display: flex;
+    justify-content: flex-start;
+  }
+
+  .cat-test-button {
+    padding: 4px 14px;
+    font-size: 0.8rem;
+  }
+
+  .cat-test-button:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+
+  .cat-test-button.test-ok,
+  .cat-test-button.test-ok:hover:not(:disabled) {
+    background: var(--success);
+    border-color: var(--success);
+    color: #fff;
+  }
+
+  .cat-test-button.test-fail,
+  .cat-test-button.test-fail:hover:not(:disabled) {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: #fff;
   }
 
   .message {

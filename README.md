@@ -44,8 +44,14 @@ A step-by-step guide with screen captures is in
   data for the rest. Double-click a station row to pre-fill the logging form;
   typing a call sign in the logging form looks it up in whichever list source
   is selected.
-- **Map view** — colour logged countries red and US states/Canadian provinces
-  green, with markers and hover labels for logged stations.
+- **Map view** — colour logged countries and US states/Canadian provinces by
+  the best proof held for them: green for **Heard Only**, blue for an **Audio
+  Recording**, yellow for **eQSL** and red for **Paper QSL**. A **Filter**
+  dropdown in the map's upper-right corner ticks the categories to show, and a
+  **Legend** dropdown below it keys the colours. Ticking **Domestic** highlights
+  individual US states and Canadian provinces; clearing it treats each country
+  as a single shape. **Stations** shows or hides the station markers, and
+  **Countries** shows or hides the country/state shading.
 - **Logbook** — open a separate Logbook window (`Ctrl+L`) showing every logging
   in a filterable, sortable table. Filter by start/end date or by any column,
   choose which columns are visible, use Dynamic or Persistent column layout,
@@ -140,7 +146,12 @@ wails3 build DEV=true GOOS=windows  # Development cross-compile
 6. **Review logs** — every logged contact appears in the main table. An empty
    filter result leaves the table blank.
 7. **Open the map** — choose **Map** (`Ctrl+M`) to see logged countries/states
-   and station markers. Hover a marker to see its callsign, frequency, and city.
+   and station markers, coloured by the best proof held (green heard, blue with
+   a recording, yellow eQSL, red paper QSL). The **Filter** dropdown in the
+   upper-right corner picks which categories to show and whether US states and
+   Canadian provinces are highlighted individually; **Legend** below it keys the
+   colours. Station markers share the colours. Hover a marker to see its
+   callsign, frequency, and city.
 8. **Print a report** — choose **Reports** (`Ctrl+R`), pick an organization
    and the starting date, then **Print**.
 9. **Open the logbook** — choose **Logbook** (`Ctrl+L`) for a separate window
@@ -624,6 +635,7 @@ mwlog/
 │   ├── src/
 │   │   ├── App.svelte            # Main window
 │   │   ├── Map.svelte            # Map window: coverage and station markers
+│   │   ├── mapfilter.js          # Map categories, colours, Filter/Legend options
 │   │   ├── main.js               # Entry point (main vs. settings/map window)
 │   │   ├── countries.js          # Country reference list and matching helpers
 │   │   ├── theme.js / theme.css  # Shared theme palettes and helpers

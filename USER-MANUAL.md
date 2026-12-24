@@ -227,10 +227,45 @@ file:
 
 ![Map window](docs/manual/map-window.png)
 
-Open it with `Ctrl+M` or from the menu. Countries with a logging are shaded
-red; logged US states and Canadian provinces are green. Yellow markers show
-individual logged stations – hover one to see its call sign, frequency and
-city.
+Open it with `Ctrl+M` or from the menu. Countries, US states and Canadian
+provinces are shaded with the best proof you hold for them:
+
+| Colour | Meaning |
+| --- | --- |
+| Green | **Heard Only**: a logging with nothing else attached |
+| Blue | **Audio Recording**: a logging with an audio recording attached |
+| Yellow | **eQSL**: a logging with Electronic QSL ticked |
+| Red | **Paper QSL**: a logging with Paper QSL ticked |
+
+A shape takes its strongest proof, so a state with both a paper QSL and a plain
+logging is red while Paper QSL is being shown. Small circle markers show
+individual logged stations, filled with the same colour as their own logging
+and outlined in black – hover one to see its call sign, frequency and city.
+
+**Filter** sits in the map's upper-right corner and looks like a closed
+combobox. Click it (or its triangle) to expand its box over the list of
+checkboxes, and click the triangle again to close it:
+
+- **Heard Only**, **Audio Recording**, **eQSL**, **Paper QSL** – untick a
+  category to leave those loggings (and their station markers) off the map. All
+  four start ticked. A shape with several loggings falls back to the strongest
+  category still ticked, so unticking Paper QSL after logging the same state
+  twice keeps it green rather than erasing it.
+- **Domestic** – ticked (the default) highlights each logged US state and
+  Canadian province separately, as before. Unticked, the United States and
+  Canada are each highlighted as a single country, so every state or province
+  takes the country's own colour. Only applies while **Countries** is ticked.
+- **Stations** – ticked (the default) shows the station markers; unticked hides
+  them, leaving only the shaded countries and states.
+- **Countries** – ticked (the default) colours the countries, states and
+  provinces; unticked leaves every shape plain (its normal grey world-map
+  look), so only the station markers are coloured. The category boxes above
+  still decide which markers and shades appear.
+
+**Legend** sits directly below the Filter box. Its box expands the same way and
+shows a colour sample with the name of each category. The two boxes open
+independently, so the Filter list and the Legend can be visible at the same
+time.
 
 ## 9. Reports window
 

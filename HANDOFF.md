@@ -71,6 +71,7 @@ screen captures) and the source.
 | `main.js`                         | Entry point; `mount()`s the root for `#settings`, `#map`, `#fccimport`, `#loggingimport`, `#export`, `#reports`, `#logbook`, `#audioplayer` or the main window |
 | `App.svelte`                      | Main window: form wiring, log CRUD, sun times, power, events      |
 | `Map.svelte`                      | Map window (OpenLayers) with logged country/state shapes and station markers |
+| `mapfilter.js`                    | Map colour categories plus Filter/Legend option and styling helpers |
 | `components/*.svelte`             | Logging form/list, reference list, Logbook, frequency list, settings, import and mapping dialogs |
 | `theme.js` / `theme.css`           | Themes, shared base button styling, apply helpers                  |
 | `units.js`                        | Distance unit store, distance/coordinate/bearing formatting       |
@@ -292,6 +293,11 @@ Registered in `main.go` (20 total): `frequencyUpdate`, `modeUpdate`,
 `audioPlayerTarget` (`int`), `audioPlayerStop` (`struct{}`).
 
 `App.SaveSettings` emits the display-related events when those values change.
+Every window that shows themed chrome (`App`, Settings, Logbook, Reports,
+Export, both import dialogs, the audio player and the Map) subscribes to
+`themeChanged` and calls `applyTheme`; the Map window needs that subscription
+too, since its Filter/Legend boxes and zoom control are styled entirely from the
+CSS theme variables.
 The main window subscribes and updates live. If you add a new display
 preference, follow the same pattern (register in `main.go`, emit in
 `settings.go`, subscribe in `App.svelte`).
@@ -304,6 +310,7 @@ go build ./...                     # backend compile (development variant)
 go build -tags production ./...   # production variant
 wails3 task generate:bindings      # after Go model/service changes
 cd frontend && npm run build      # Svelte/Vite build
+cd frontend && npm test           # frontend unit tests (node --test)
 wails3 dev                        # run with hot reload (development data)
 wails3 build                      # production binary in bin/
 ```
@@ -367,16 +374,41 @@ objects fail to link with undefined `__ubsan_handle_*` symbols). Without
    nothing). A close from the window manager stops playback via
    `audioPlayerStop` plus the page's own `pagehide`/`visibilitychange` guards.
 7. **CSV import** skips rows without a call sign or frequency.
-8. All Go files are `gofmt`-clean; run `gofmt -w .` after editing.
-9. `bin/`, `frontend/dist/`, `node_modules/`, and the linuxdeploy/AppImage
-   scratch output (`build/linux/appimage/build`, `*.AppImage`, and the copied
-   binary/icon) are gitignored. The built binary and `bin/settings.json` are
-   local artifacts, not source.
+8. **Map colours and the Filter** live in `frontend/src/mapfilter.js`, not in
+   `Map.svelte`, so they can be unit-tested (`npm test`). A shape's colour is
+   the strongest proof still ticked: heard (green) → audio (blue) → eQSL
+   (yellow) → paper (red). With **Domestic** ticked, US states and Canadian
+   provinces are painted individually and the two country polygons only when a
+   logging has no state; with it cleared, the subdivision shapes are not drawn
+   and each country polygon carries the highlight. Adding a category means
+   touching `CATEGORY_COLORS`, `FILTER_OPTIONS` and (if it is a new proof)
+   `loggingFlags`; station markers read their fill from `CATEGORY_MARKER_FILLS`
+   (same hues, near-opaque) and keep the fixed black outline, so a new category
+   needs an entry there too.
+   Every shape in the two subdivision GeoJSONs needs an entry in
+   `US_STATE_CODES` / `CA_PROVINCE_CODES`. A missing one makes the shape's code
+   fall back to its upper-cased name, which never matches the code saved in a
+   logging — Puerto Rico was uncoloured for exactly this reason (the GeoJSON has
+   a Puerto Rico shape, loggings save `PR`). `mapfilter.test.js` asserts every
+   shape name has a mapping, so add the list entry when the GeoJSON gains one.
+10. `Map.svelte` imports `ol/ol.css`. OpenLayers' stylesheet is the only source
+    of `.ol-control { position: absolute }` and the zoom/attribution placement;
+    without it the zoom control stays `position: static`, stretches to the full
+    width of the map and any background on `.ol-zoom` paints a band across the
+    top of the window. The component's `<style>` block extends `ol-zoom` with the
+    app palette (panel background, themed buttons), which only works because
+    `ol.css` supplies the geometry.
+11. All Go files are `gofmt`-clean; run `gofmt -w .` after editing.
+12. `bin/`, `frontend/dist/`, `node_modules/`, and the linuxdeploy/AppImage
+    scratch output (`build/linux/appimage/build`, `*.AppImage`, and the copied
+    binary/icon) are gitignored. The built binary and `bin/settings.json` are
+    local artifacts, not source.
 
 ## Possible next steps
 
 - Store sunrise/sunset as UTC and convert on display, like logging times.
-- Add JS tests for `timezone.js` and `dateformat.js`.
+- Add JS tests for `timezone.js` and `dateformat.js` (the map helpers already
+  have `mapfilter.test.js`).
 - Migrate old loggings saved in host-local time (needs a decision on how to
   infer the original zone).
 - Consider a configurable default report/label set in Settings.

@@ -44,6 +44,12 @@ tasks:
     cmds:
       - task: common:generate:bindings
 
+  test:frontend:
+    summary: Runs the frontend unit tests (Node's built-in test runner)
+    dir: frontend
+    cmds:
+      - npm test
+
   generate:icons:
     summary: Generates Windows `.ico` and Mac `.icns` from build/appicon.png
     cmds:

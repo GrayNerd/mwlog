@@ -1311,13 +1311,6 @@
     }
   }
 
-  function printTest() {
-    if (!logbookTable || !tableInitialized) return;
-    // Tabulator's built-in print: "active" prints every row left after the
-    // date range and column header filters, in the table's current order.
-    logbookTable.print("active", true);
-  }
-
   async function printLogbook() {
     if (printing || !logbookTable || !tableInitialized) return;
     if (!selectedFormatName) {
@@ -1656,13 +1649,6 @@
     </div>
   </fieldset>
 
-  <fieldset class="print-group blash-group">
-    <legend>blash</legend>
-    <button type="button" class="print-button" onclick={printTest}>
-      Test
-    </button>
-  </fieldset>
-
   <fieldset class="print-group">
     <legend>Print</legend>
     <div class="print-row">
@@ -1846,9 +1832,12 @@
     max-width: 100%;
   }
 
+  /* The Filter box is only as wide as its fields, and sits at the left. It may
+     still shrink (never grow) when the window gets narrow, so the fields wrap
+     instead of overflowing. */
   .filter-group {
     display: block;
-    flex: 1 1 520px;
+    flex: 0 1 auto;
     min-width: 0;
     max-width: 100%;
     margin: 0;
@@ -1878,10 +1867,6 @@
     border: 1px solid var(--border-strong);
     border-radius: 6px;
     box-sizing: border-box;
-  }
-
-  .blash-group {
-    justify-content: flex-start;
   }
 
   .print-row {

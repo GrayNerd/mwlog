@@ -468,6 +468,10 @@ objects fail to link with undefined `__ubsan_handle_*` symbols). Without
     BSD-2-Clause, OSM ODbL and the rest) are listed in `thirdPartyCredits` and
     shown in the same window. Editing `frontend/package.json` metadata needs a
     matching `npm install --package-lock-only` so the lockfile root agrees.
+    The project address (`appHomepage`, `https://github.com/GrayNerd/mwlog`) is
+    also shown there. It is **not** an anchor: `OpenProjectHomepage` passes it to
+    `Browser.OpenURL` so it opens in the system browser. A plain link would
+    navigate the webview away from the app with no way back.
 14. **The bundle identifier is `com.graynerd.mwlog`** (`info.productIdentifier`
     in `build/config.yml`). It reaches four places: `CFBundleIdentifier` in
     `build/darwin/Info.plist` and `Info.dev.plist`, the `assemblyIdentity` in

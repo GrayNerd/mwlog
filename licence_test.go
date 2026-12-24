@@ -97,3 +97,25 @@ func readBuildConfig() (string, error) {
 	}
 	return string(data), nil
 }
+
+// The About window shows the repository address and opens it in the browser, so
+// the value has to be a real, absolute https URL on the project, not a leftover
+// placeholder that a user would find but could not usefully follow.
+func TestLicenceInfoHomepageIsTheProjectURL(t *testing.T) {
+	info := (&App{}).GetLicenceInfo()
+
+	if info.Homepage != appHomepage {
+		t.Errorf("Homepage = %q, want %q", info.Homepage, appHomepage)
+	}
+	if !strings.HasPrefix(info.Homepage, "https://") {
+		t.Errorf("Homepage = %q, want an absolute https URL", info.Homepage)
+	}
+	if info.Homepage != "https://github.com/GrayNerd/mwlog" {
+		t.Errorf("Homepage = %q, want the MW Log repository (it is what OpenProjectHomepage opens)", info.Homepage)
+	}
+	// A trailing slash or whitespace would show oddly in the window and could
+	// make the opened URL differ from the one displayed.
+	if strings.TrimSpace(info.Homepage) != info.Homepage || strings.HasSuffix(info.Homepage, "/") {
+		t.Errorf("Homepage = %q, want no surrounding space or trailing slash", info.Homepage)
+	}
+}

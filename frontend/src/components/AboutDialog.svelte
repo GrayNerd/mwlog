@@ -1,7 +1,7 @@
 <script>
   import { onMount } from "svelte";
   import { Events } from "@wailsio/runtime";
-  import { GetLicenceInfo } from "../../bindings/mwlog/app.js";
+  import { GetLicenceInfo, OpenProjectHomepage } from "../../bindings/mwlog/app.js";
   import { applyTheme } from "../theme.js";
 
   // What the backend reports about this build. The licence text is the embedded
@@ -11,12 +11,24 @@
     version: "",
     description: "",
     copyright: "",
+    homepage: "",
     licenseName: "MIT License",
     licenseText: "",
     credits: [],
   });
   let error = $state("");
   let unsubscribeTheme = null;
+
+  // The homepage is opened by the backend in the system browser: a plain link
+  // would navigate this webview away from the app and there is no way back.
+  async function openHomepage(event) {
+    event.preventDefault();
+    try {
+      await OpenProjectHomepage();
+    } catch (err) {
+      error = "Could not open the project page: " + (err?.message || err);
+    }
+  }
 
   onMount(async () => {
     unsubscribeTheme = Events.On("themeChanged", (event) => {
@@ -43,6 +55,17 @@
       {#if info.version}<span class="about-version">Version {info.version}</span>{/if}
     </p>
     <p class="about-copyright">{info.copyright}</p>
+    {#if info.homepage}
+      <!-- A button, not an anchor: the click is handed to the system browser. -->
+      <p class="about-homepage">
+        <button
+          type="button"
+          class="homepage-link"
+          title="Open {info.homepage} in your browser"
+          onclick={openHomepage}
+        >{info.homepage}</button>
+      </p>
+    {/if}
   </header>
 
   {#if error}
@@ -121,6 +144,35 @@
     margin: 6px 0 0;
     font-size: 10pt;
     color: var(--fg-muted);
+  }
+
+  .about-homepage {
+    margin: 8px 0 0;
+  }
+
+  /* Styled to read as a link, but it is a button so the click can be passed to
+     the system browser instead of navigating this window. */
+  .homepage-link {
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    font-size: 10pt;
+    text-decoration: underline;
+    cursor: pointer;
+    word-break: break-all;
+  }
+
+  .homepage-link:hover,
+  .homepage-link:focus-visible {
+    color: var(--accent-strong);
+  }
+
+  .homepage-link:focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: 2px;
   }
 
   .about-section h2 {

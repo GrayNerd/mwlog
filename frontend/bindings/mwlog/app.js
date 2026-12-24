@@ -516,6 +516,17 @@ export function MarkReportRun(organization, date) {
 }
 
 /**
+ * OpenProjectHomepage opens the project's repository in the user's web browser.
+ * The About window calls this instead of the URL being a plain link, because a
+ * link would otherwise navigate the webview away from the application with no
+ * way back. It reuses the same browser helper as the attachment viewer.
+ * @returns {$CancellablePromise<void>}
+ */
+export function OpenProjectHomepage() {
+    return $Call.ByID(3591074262);
+}
+
+/**
  * PickAudioAttachment opens a file dialog for an audio file. When loggingID > 0
  * the file is stored in that logging's audio_attach column; otherwise it is
  * held for the next AddLogging call. It reports whether a file was selected.

@@ -322,9 +322,11 @@ column.
 ## 11. About and licence
 
 Choose **About MW Log** from the menu (it sits just above **Exit**) to open the
-About window. It shows the application version, the copyright line, the full
-text of the MIT License this copy of MW Log is released under, and the
-third-party software and data the program is built from, with each one's licence.
+About window. It shows the application version, the copyright line, a link to the
+project page at <https://github.com/GrayNerd/mwlog> (clicking it opens your web
+browser), the full text of the MIT License this copy of MW Log is released under,
+and the third-party software and data the program is built from, with each one's
+licence.
 
 ## 12. Keyboard shortcuts
 

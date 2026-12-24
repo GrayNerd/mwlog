@@ -70,12 +70,14 @@
 
 /**
  * LicenceInfo is everything the About window displays: what the application is,
- * who holds the copyright, the full licence text and the third-party credits.
+ * who holds the copyright, where its source lives, the full licence text and the
+ * third-party credits.
  * @typedef {Object} LicenceInfo
  * @property {string} name
  * @property {string} version
  * @property {string} description
  * @property {string} copyright
+ * @property {string} homepage
  * @property {string} licenseName
  * @property {string} licenseText
  * @property {string[] | null} credits

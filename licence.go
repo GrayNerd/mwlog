@@ -17,6 +17,10 @@ const appVersion = "0.1.0"
 // two drift apart.
 const appCopyright = "(c) 2026, Kenneth W. Boyd"
 
+// appHomepage is the project's repository. The About window shows it so a reader
+// of an installed copy can find the source, the issues and the manual.
+const appHomepage = "https://github.com/GrayNerd/mwlog"
+
 // licenceText is the full MIT licence, embedded so the About window shows
 // exactly the file shipped in the repository rather than a copy that can drift.
 //
@@ -39,12 +43,14 @@ var thirdPartyCredits = []string{
 }
 
 // LicenceInfo is everything the About window displays: what the application is,
-// who holds the copyright, the full licence text and the third-party credits.
+// who holds the copyright, where its source lives, the full licence text and the
+// third-party credits.
 type LicenceInfo struct {
 	Name        string   `json:"name"`
 	Version     string   `json:"version"`
 	Description string   `json:"description"`
 	Copyright   string   `json:"copyright"`
+	Homepage    string   `json:"homepage"`
 	LicenseName string   `json:"licenseName"`
 	LicenseText string   `json:"licenseText"`
 	Credits     []string `json:"credits"`
@@ -59,10 +65,19 @@ func (a *App) GetLicenceInfo() LicenceInfo {
 		Version:     appVersion,
 		Description: "AM/MW Radio DX Logger",
 		Copyright:   appCopyright,
+		Homepage:    appHomepage,
 		LicenseName: "MIT License",
 		LicenseText: strings.TrimSpace(licenceText),
 		Credits:     append([]string(nil), thirdPartyCredits...),
 	}
+}
+
+// OpenProjectHomepage opens the project's repository in the user's web browser.
+// The About window calls this instead of the URL being a plain link, because a
+// link would otherwise navigate the webview away from the application with no
+// way back. It reuses the same browser helper as the attachment viewer.
+func (a *App) OpenProjectHomepage() error {
+	return application.Get().Browser.OpenURL(appHomepage)
 }
 
 // ShowAboutDialog opens the About window (or focuses it if already open). It

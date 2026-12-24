@@ -88,9 +88,14 @@ jobs:
           DEB=$(dpkg-deb -f bin/mwlog.deb Version)
           RPM=$(rpm -qp --qf '%{VERSION}-%{RELEASE}' bin/mwlog.rpm 2>/dev/null || echo "${V}~alpha-1")
           ARCH=$(tar --zstd -xOf bin/mwlog.pkg.tar.zst .PKGINFO | sed -n 's/^pkgver = //p')
+          # The Arch pkgver carries the epoch as "0:0.1.0alpha-1". Arch's own file
+          # naming omits the epoch, and a colon is illegal in an uploaded artifact
+          # name anyway, so drop it (and guard the rest).
+          ARCH_FILE="${ARCH#*:}"
+          ARCH_FILE="${ARCH_FILE//:/_}"
           cp bin/mwlog.deb "dist/mwlog_${DEB}_amd64.deb"
           cp bin/mwlog.rpm "dist/mwlog-${RPM}.x86_64.rpm"
-          cp bin/mwlog.pkg.tar.zst "dist/mwlog-${ARCH}-x86_64.pkg.tar.zst"
+          cp bin/mwlog.pkg.tar.zst "dist/mwlog-${ARCH_FILE}-x86_64.pkg.tar.zst"
           cp bin/*.AppImage "dist/mwlog-${V}-x86_64.AppImage"
           cp bin/mwlog "dist/mwlog-${V}-linux-amd64"
           cp USER-MANUAL.md dist/USER-MANUAL.md

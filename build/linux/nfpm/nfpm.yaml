@@ -9,7 +9,7 @@ platform: "linux"
 version: "0.1.0"
 section: "default"
 priority: "extra"
-maintainer: ${GIT_COMMITTER_NAME} <${GIT_COMMITTER_EMAIL}>
+maintainer: "Kenneth W. Boyd <the.other.ken@gmail.com>"
 description: "AM/MW Radio DX Logger"
 vendor: "GrayNerd"
 homepage: "https://github.com/GrayNerd/mwlog"
@@ -42,6 +42,13 @@ overrides:
     depends:
       - gtk4
       - webkitgtk-6.0
+
+# Arch-specific metadata. .PKGINFO's packager comes from here; the top-level
+# maintainer only feeds the deb and rpm fields, so leaving this out produces
+# "Unknown Packager" in the Arch package.
+archlinux:
+  pkgbase: mwlog
+  packager: "Kenneth W. Boyd <the.other.ken@gmail.com>"
 
 # scripts section to ensure desktop database is updated after install
 scripts:

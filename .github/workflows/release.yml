@@ -1,0 +1,161 @@
+# Build the release artifacts and attach them to a GitHub Release.
+#
+# Windows cannot be produced on Linux: go-sqlite3 and the Wails Linux/Windows
+# backends are cgo, and the Windows binary needs the wails-cross image (Zig +
+# bundled mingw). Trying `GOOS=windows go build` without cgo "succeeds" but
+# produces a binary with no SQLite, so it would look fine and fail at run time.
+#
+# Trigger it by pushing a tag (v0.1.0) or from the Actions tab. The Linux jobs run
+# on ubuntu-24.04 because the Wails v3 backend wants GTK >= 4.14 / webkitgtk-6.0.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to create/publish (e.g. v0.1.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  version:
+    name: Resolve version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          if [ -n "${{ inputs.tag }}" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+  # Linux: the .deb, .rpm, .pkg.tar.zst and AppImage all build natively here.
+  linux:
+    name: Linux packages
+    needs: version
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: arduino/setup-task@v2
+        with:
+          version: 3.x
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc libc6-dev pkg-config \
+            libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev \
+            libfuse2 file
+      - name: Install wails3
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+      - name: Build binary and frontend
+        run: wails3 build
+      - name: Build deb, rpm and Arch packages
+        run: |
+          wails3 task linux:generate:dotdesktop
+          wails3 task linux:generate:deb
+          wails3 task linux:generate:rpm
+          wails3 task linux:generate:aur
+      - name: Build AppImage
+        run: wails3 task linux:create:appimage
+      - name: Collect artifacts
+        run: |
+          mkdir -p dist
+          cp bin/mwlog.deb dist/mwlog_${{ needs.version.outputs.version }}_amd64.deb
+          cp bin/mwlog.rpm dist/mwlog-${{ needs.version.outputs.version }}-1.x86_64.rpm
+          cp bin/mwlog.pkg.tar.zst dist/mwlog-${{ needs.version.outputs.version }}-1-x86_64.pkg.tar.zst
+          cp bin/*.AppImage dist/mwlog-${{ needs.version.outputs.version }}-x86_64.AppImage
+          cp bin/mwlog dist/mwlog-${{ needs.version.outputs.version }}-linux-amd64
+          cp USER-MANUAL.md dist/USER-MANUAL.md
+          (cd dist && sha256sum * > SHA256SUMS)
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/*
+
+  # Windows: needs cgo, so it runs on a Windows runner with nsiss and the
+  # wails3 toolchain rather than cross-compiling.
+  windows:
+    name: Windows installer
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: arduino/setup-task@v2
+        with:
+          version: 3.x
+      - name: Install wails3
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+      - name: Install NSIS
+        run: choco install nsis -y --no-progress
+      - name: Build with cgo enabled
+        run: wails3 build CGO_ENABLED=1
+        env:
+          CGO_ENABLED: "1"
+      - name: Create NSIS installer
+        run: wails3 task windows:create:nsis:installer
+        env:
+          CGO_ENABLED: "1"
+      - name: Collect artifacts
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item bin/mwlog.exe "dist/mwlog-${{ needs.version.outputs.version }}-windows-amd64.exe"
+          Get-ChildItem bin -Filter *installer*.exe | Copy-Item -Destination "dist/mwlog-${{ needs.version.outputs.version }}-windows-amd64-setup.exe"
+          Copy-Item USER-MANUAL.md dist/USER-MANUAL.md
+          Get-ChildItem dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*
+
+  release:
+    name: Publish release
+    needs: [version, linux, windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Recompute checksums over everything that will be published, so the
+          # Windows files are covered too.
+          (cd dist && rm -f SHA256SUMS && sha256sum *)
+          gh release create "${{ needs.version.outputs.tag }}" dist/* \
+            --title "MW Log ${{ needs.version.outputs.version }}" \
+            --generate-notes \
+            ${{ github.event_name == 'workflow_dispatch' && '--draft' || '' }}

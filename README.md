@@ -53,8 +53,9 @@ A step-by-step guide with screen captures is in
   as a single shape. **Stations** shows or hides the station markers, and
   **Countries** shows or hides the country/state shading.
 - **Logbook** — open a separate Logbook window (`Ctrl+L`) showing every logging
-  in a filterable, sortable table. Filter by start/end date or by any column,
-  choose which columns are visible, use Dynamic or Persistent column layout,
+  in a filterable, sortable table. Filter by start/end date or by any column
+  (tick-box columns get a checkbox filter), choose which columns are visible, use
+  Dynamic or Persistent column layout,
   and print the currently filtered rows with a Logbook format defined in
   Settings → Logbook.
 - **Location information** — automatic distance, bearing, sunrise and sunset

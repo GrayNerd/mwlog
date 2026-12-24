@@ -82,6 +82,7 @@ screen captures) and the source.
 | `logginglist.js`                  | Logging-list mode store/options and Dynamic/Persistent helpers      |
 | `referencelist.js`                | Reference-list mode store/options and Dynamic/Persistent helpers    |
 | `logbook.js`                      | Logbook mode store/options and Dynamic/Persistent helpers           |
+| `logbookfilter.js`                | Logbook tick-box column filter rule and checkbox detection          |
 | `city.js`                         | FCC-compatible city title-casing for manual entry                 |
 | `countries.js`                    | Country reference list and matching                           |
 | `frontend/bindings/`              | **Generated** Wails bindings — do not hand-edit                   |
@@ -375,7 +376,16 @@ objects fail to link with undefined `__ubsan_handle_*` symbols). Without
    nothing). A close from the window manager stops playback via
    `audioPlayerStop` plus the page's own `pagehide`/`visibilitychange` guards.
 7. **CSV import** skips rows without a call sign or frequency.
-8. **Map colours and the Filter** live in `frontend/src/mapfilter.js`, not in
+8. **Logbook tick-box columns** (QSL Sent, Paper QSL, Electronic QSL, the QSL and
+   audio attachment indicators, the report checkboxes) show a checkbox in their
+   header filter instead of a text field. Tabulator calls a header-filter
+   function as `(cell, onRendered, success, cancel)`: return the element to
+   render and apply the filter by calling `success(value)`, with `success("")` to
+   clear it — calling `onRendered` with the value does nothing. Ticked stores
+   `"checked"`, which `boolHeaderFilter` turns into "row value is non-zero".
+   The rule and the column detection live in `logbookfilter.js` so
+   `logbookfilter.test.js` can cover them.
+9. **Map colours and the Filter** live in `frontend/src/mapfilter.js`, not in
    `Map.svelte`, so they can be unit-tested (`npm test`). A shape's colour is
    the strongest proof still ticked: heard (green) → audio (blue) → eQSL
    (yellow) → paper (red). With **Domestic** ticked, US states and Canadian

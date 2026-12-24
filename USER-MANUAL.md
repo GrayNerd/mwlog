@@ -295,7 +295,11 @@ Open it with `Ctrl+L` or choose **Logbook** from the menu. The window shows
 every logging in a Tabulator table. **Start Date** and **End Date** use the same
 date fields and calendar popup as the logging form and default to the earliest
 and latest logging dates; the table updates as you type with a short debounce.
-Each column header has its own filter field and can sort the table. The
+Each column header has its own filter field and can sort the table. Columns that
+hold a tick box (QSL Sent, Paper QSL, Electronic QSL, the QSL and audio
+attachment indicators, and the report checkboxes) show a **checkbox** in the
+header instead of a text field: tick it to keep only the rows with that box
+ticked, and untick it to show every row again. The
 **Columns** combobox opens a checkbox list of every logging database field,
 including QSL fields, attachment indicators, location/receiver/antenna, and
 the extra/report fields whose labels are defined in Settings. Checked fields

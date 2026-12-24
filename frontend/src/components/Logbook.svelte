@@ -35,6 +35,11 @@
   } from "../tablesort.js";
   import { applyTheme } from "../theme.js";
   import {
+    CHECKED_FILTER,
+    boolHeaderFilter as filterBooleanCell,
+    isBooleanColumn,
+  } from "../logbookfilter.js";
+  import {
     logbookMode,
     loadLogbookMode,
     setLogbookMode,
@@ -244,13 +249,35 @@
     return `<input type="checkbox" class="logbook-boolean" disabled${checked} />`;
   }
 
+  // Boolean columns (QSL Sent, Paper QSL, the attachment indicators and the
+  // report checkboxes) are ticked or not, so a text filter makes no sense.
+  // Their header filter is a single checkbox: ticked keeps only the rows whose
+  // box is ticked, unticked shows everything. The rule itself (and the
+  // CHECKED_FILTER value) lives in logbookfilter.js so it can be unit tested.
+  // Builds the checkbox a boolean column shows in its header, styled like the
+  // disabled boxes in the cells. Tabulator calls a header-filter function as
+  // (cell, onRendered, success, cancel): the element is returned for it to
+  // render, and calling success(value) applies the filter. success("") clears
+  // it, so unticking the box brings every row back.
+  function boolHeaderFilterElement(cell, onRendered, success) {
+    const wrapper = document.createElement("span");
+    wrapper.className = "logbook-bool-filter";
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.className = "logbook-boolean-filter";
+    input.title = "Show only rows with this box ticked";
+    input.setAttribute("aria-label", "Show only rows with this box ticked");
+    // Reflect a filter that was already applied (e.g. restored on restart).
+    input.checked = String(cell.getValue() ?? "") === CHECKED_FILTER;
+    input.addEventListener("change", () => {
+      success(input.checked ? CHECKED_FILTER : "");
+    });
+    wrapper.appendChild(input);
+    return wrapper;
+  }
+
   function boolHeaderFilter(filterVal, rowVal) {
-    const search = String(filterVal ?? "").trim().toLowerCase();
-    if (!search) return true;
-    const value = Number(rowVal)
-      ? "checked yes true 1"
-      : "unchecked no false 0";
-    return value.includes(search);
+    return filterBooleanCell(filterVal, rowVal);
   }
 
   function storedDateFormatter(cell) {
@@ -414,11 +441,16 @@
       });
     }
 
-    return columns.map((column) => ({
-      ...column,
-      headerFilter: "input",
-      headerFilterPlaceholder: "Filter",
-    }));
+    // Every column gets a header filter. Boolean columns get a checkbox (no
+    // text field); the rest get the usual text input.
+    return columns.map((column) => {
+      const isBoolean = isBooleanColumn(column);
+      return {
+        ...column,
+        headerFilter: isBoolean ? boolHeaderFilterElement : "input",
+        ...(isBoolean ? {} : { headerFilterPlaceholder: "Filter" }),
+      };
+    });
   }
 
   let customLabels = $state({
@@ -2268,6 +2300,26 @@
     accent-color: var(--accent);
     opacity: 1;
     cursor: default;
+  }
+
+  /* The header filter for a boolean column: one checkbox in place of a text
+     field, centred in the header and sized like the boxes in the cells. */
+  :global(.logbook-bool-filter) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    min-height: 1.4rem;
+  }
+
+  :global(.logbook-boolean-filter) {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
   }
 
   :global(.tabulator-col:first-child),

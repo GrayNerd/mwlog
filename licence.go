@@ -15,7 +15,7 @@ const appVersion = "0.1.0"
 // appCopyright is the copyright line printed above the licence text. It
 // matches `info.copyright` in build/config.yml, and licence_test.go fails if the
 // two drift apart.
-const appCopyright = "(c) 2026, ken"
+const appCopyright = "(c) 2026, Kenneth W. Boyd"
 
 // licenceText is the full MIT licence, embedded so the About window shows
 // exactly the file shipped in the repository rather than a copy that can drift.

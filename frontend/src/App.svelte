@@ -13,6 +13,7 @@
     ShowFCCImportDialog,
     CalculateSunTimes,
     ClearPendingAttachments,
+    LookupCityCoordinates,
   } from "../bindings/mwlog/app.js";
   import { Events } from "@wailsio/runtime";
   import { applyTheme } from "./theme.js";
@@ -265,6 +266,10 @@
     ) {
       formData.country = stateCountry;
     }
+
+    if (stateValid && stateCountry) {
+      void fillCoordinatesFromCity();
+    }
   }
 
   function handleCountryInput(value) {
@@ -285,6 +290,7 @@
 
     if (value && stateToCountry[value]) {
       formData.country = stateToCountry[value];
+      void fillCoordinatesFromCity();
 
       setTimeout(() => {
         document.getElementById("notes").focus();
@@ -1659,8 +1665,40 @@
 
   // handleCityBlur applies the same title-casing rules as the FCC import once
   // the operator leaves the city field.
-  function handleCityBlur() {
+  async function handleCityBlur() {
     formData.city = formatCityName(formData.city);
+    await fillCoordinatesFromCity();
+  }
+
+  // fillCoordinatesFromCity fills missing lat/long from the cached ISED city
+  // table when the city and state/province are known. Distance, bearing and
+  // sun times are recalculated from the filled coordinates.
+  async function fillCoordinatesFromCity() {
+    const city = String(formData.city || "").trim();
+    const state = String(formData.state || "").trim();
+    const lat = String(formData.latitude || "").trim();
+    const lon = String(formData.longitude || "").trim();
+    if (!city || !state || lat || lon) return;
+
+    try {
+      const result = await LookupCityCoordinates(state, city);
+      if (!result) return;
+      if (
+        String(formData.latitude || "").trim() ||
+        String(formData.longitude || "").trim()
+      ) {
+        return;
+      }
+      const latitude = Number(result.latitude);
+      const longitude = Number(result.longitude);
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+      if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return;
+      formData.latitude = latitude.toFixed(3);
+      formData.longitude = longitude.toFixed(3);
+      updateStationGeometry();
+    } catch (err) {
+      console.warn("Could not look up city coordinates:", err);
+    }
   }
 
   function handleCallsignInput(event) {

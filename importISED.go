@@ -255,6 +255,30 @@ func saveISEDCities(cities map[string]cityCoordinate) error {
 	return os.WriteFile(path, data, 0o644)
 }
 
+// LookupCityCoordinates returns the cached ISED city coordinates for a
+// province/state and city. It returns nil when no match is found.
+func (a *App) LookupCityCoordinates(state, city string) (map[string]float64, error) {
+	state = strings.TrimSpace(state)
+	city = strings.TrimSpace(city)
+	if state == "" || city == "" {
+		return nil, nil
+	}
+
+	cities, err := loadISEDCities()
+	if err != nil {
+		return nil, err
+	}
+	key := isedCityKey(state, city)
+	coord, ok := cities[key]
+	if !ok || coord.latitude == 0 || coord.longitude == 0 {
+		return nil, nil
+	}
+	return map[string]float64{
+		"latitude":  coord.latitude,
+		"longitude": coord.longitude,
+	}, nil
+}
+
 // loadISEDCities loads the cached city.dbf coordinate table. It returns an
 // empty map when the cache does not exist yet.
 func loadISEDCities() (map[string]cityCoordinate, error) {

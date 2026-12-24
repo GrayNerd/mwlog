@@ -484,6 +484,17 @@ export function LoadReferenceList() {
 }
 
 /**
+ * LookupCityCoordinates returns the cached ISED city coordinates for a
+ * province/state and city. It returns nil when no match is found.
+ * @param {string} state
+ * @param {string} city
+ * @returns {$CancellablePromise<{ [_ in string]?: number } | null>}
+ */
+export function LookupCityCoordinates(state, city) {
+    return $Call.ByID(4259701251, state, city);
+}
+
+/**
  * MarkReportRun records date (ISO YYYY-MM-DD) as the last date a report was
  * run for organization (1–6).
  * @param {number} organization
@@ -515,6 +526,17 @@ export function PickAudioAttachment(loggingID) {
  */
 export function PickQSLAttachment(loggingID) {
     return $Call.ByID(2199687809, loggingID);
+}
+
+/**
+ * PreviewDistanceUnit broadcasts a live distance-unit choice to the open
+ * windows while the Settings radio button is being changed. It does not
+ * modify or persist the saved settings.
+ * @param {string} unit
+ * @returns {$CancellablePromise<void>}
+ */
+export function PreviewDistanceUnit(unit) {
+    return $Call.ByID(273741990, unit);
 }
 
 /**

@@ -205,7 +205,7 @@
   // Re-render distance and coordinate cells when the display unit changes.
   $effect(() => {
     if (referenceTableInitialized && referenceTable && $distanceUnit) {
-      referenceTable.redraw();
+      referenceTable.redraw(true);
     }
   });
 

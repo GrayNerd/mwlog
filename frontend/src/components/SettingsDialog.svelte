@@ -19,11 +19,17 @@
     ValidateReportsLocation,
     SaveWindowGeometryNow,
     HasSavedWindowGeometry,
+    PreviewDistanceUnit,
   } from "../../bindings/mwlog/app.js";
   import { Window } from "@wailsio/runtime";
-  import { onMount, tick } from "svelte";
+  import { onMount, onDestroy, tick } from "svelte";
   import { applyTheme, DEFAULT_THEME, THEME_OPTIONS } from "../theme.js";
-  import { DISTANCE_KM, DISTANCE_OPTIONS, formatCoordinate } from "../units.js";
+  import {
+    DISTANCE_KM,
+    DISTANCE_MILES,
+    DISTANCE_OPTIONS,
+    formatCoordinate,
+  } from "../units.js";
   import {
     DEFAULT_TIMEZONE,
     withCurrentTimeZone,
@@ -56,6 +62,8 @@
 
   let loading = $state(true);
   let saving = $state(false);
+  let savedDistanceUnit = DISTANCE_KM;
+  let savedSettings = false;
   let settingsWindow = $state();
   let layoutReady = false;
   let windowSized = false;
@@ -782,6 +790,11 @@
         settings.referenceListMode
       );
       settings.logbookMode = normalizeLogbookMode(settings.logbookMode);
+      savedDistanceUnit =
+        settings.distanceUnit === DISTANCE_MILES
+          ? DISTANCE_MILES
+          : DISTANCE_KM;
+      settings.distanceUnit = savedDistanceUnit;
       settings.qslAttachLocation = settings.qslAttachLocation || "";
       settings.audioLoadLocation = settings.audioLoadLocation || "";
       settings.importCsvLocation = settings.importCsvLocation || "";
@@ -821,6 +834,21 @@
     };
   }
 
+  // Preview the selected distance unit in the open logging windows as soon
+  // as the radio button changes. Cancel reverts to the saved unit.
+  function previewDistanceUnit(unit) {
+    const value = unit === DISTANCE_MILES ? DISTANCE_MILES : DISTANCE_KM;
+    PreviewDistanceUnit(value).catch((err) => {
+      console.error("Could not preview distance unit:", err);
+    });
+  }
+
+  function revertDistancePreview() {
+    if (!loading && settings.distanceUnit !== savedDistanceUnit) {
+      previewDistanceUnit(savedDistanceUnit);
+    }
+  }
+
   // SaveSettings restarts the daemon and reverts everything when it cannot
   // start, so hamlib's own explanation can be shown as-is.
   async function saveSettings() {
@@ -851,8 +879,10 @@
     try {
       const saved = collect();
       await SaveSettings(saved);
+      savedSettings = true;
       closeWindow();
     } catch (err) {
+      previewDistanceUnit(savedDistanceUnit);
       show(err.message || String(err), true);
       refreshDaemonStatus();
     } finally {
@@ -880,6 +910,11 @@
   // Close the native window this component is running in
   function closeWindow() {
     Window.Close();
+  }
+
+  function cancelWindow() {
+    revertDistancePreview();
+    closeWindow();
   }
 
   // Size the window once to the Radio tab, the longest tab, so there is no
@@ -955,7 +990,7 @@
       } else if (entryDialog) {
         closeEntryDialog();
       } else {
-        closeWindow();
+        cancelWindow();
       }
     }
   }
@@ -978,6 +1013,10 @@
         settingsWindow.style.opacity = "1";
       }
     }, 3000);
+  });
+
+  onDestroy(() => {
+    if (!savedSettings) revertDistancePreview();
   });
 
   loadCurrent();
@@ -1306,6 +1345,7 @@
                       name="distance-unit"
                       value={option.value}
                       bind:group={settings.distanceUnit}
+                      onchange={() => previewDistanceUnit(option.value)}
                     />
                     <span>{option.label}</span>
                   </label>
@@ -2027,7 +2067,7 @@
       </div>
 
       <div class="button-group">
-        <button type="button" onclick={closeWindow} class="cancel-button">Cancel</button>
+        <button type="button" onclick={cancelWindow} class="cancel-button">Cancel</button>
         <button type="submit" class="save-button" disabled={saving}
                 title={daemonHint}>
           {saving ? "Saving..." : "Save Settings"}

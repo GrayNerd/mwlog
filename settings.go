@@ -832,6 +832,16 @@ func (a *App) GetSettings() Settings {
 	return a.currentSettings()
 }
 
+// PreviewDistanceUnit broadcasts a live distance-unit choice to the open
+// windows while the Settings radio button is being changed. It does not
+// modify or persist the saved settings.
+func (a *App) PreviewDistanceUnit(unit string) {
+	if unit != DistanceMiles {
+		unit = DistanceKilometers
+	}
+	emitEvent("distanceUnitChanged", unit)
+}
+
 // SaveSettings validates and applies new settings from the Settings window and
 // persists them.
 //

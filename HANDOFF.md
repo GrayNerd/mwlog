@@ -20,6 +20,7 @@ screen captures) and the source.
 
 | Commit    | Summary                                                                  |
 | --------- | ------------------------------------------------------------------------ |
+| `d60f9b6` | Map Filter/Legend, proof-based colours, PR fix, ol.css; Logbook cleanup   |
 | `0402adc` | Update README/handoff; report legend, tab order, QSL field width          |
 | `b4feb94` | Custom date calendars, balanced list heights, form layout, 768px minimum |
 | `9e31d2f` | Code-review fixes: import coordinates, attachments, validation, buttons  |

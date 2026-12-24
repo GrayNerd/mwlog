@@ -6,7 +6,7 @@
 name: "mwlog"
 arch: ${GOARCH}
 platform: "linux"
-version: "0.1.0"
+version: "0.1.0-alpha"
 section: "default"
 priority: "extra"
 maintainer: "Kenneth W. Boyd <the.other.ken@gmail.com>"
@@ -49,6 +49,13 @@ overrides:
 archlinux:
   pkgbase: mwlog
   packager: "Kenneth W. Boyd <the.other.ken@gmail.com>"
+
+# nfpm only appends the prerelease to Arch's pkgver when an epoch is present
+# (arch/arch.go builds "epoch:version-prerelease-rel" only inside `if Epoch`),
+# so a bare 0.1.0-alpha would ship as pkgver 0.1.0 and look like the final
+# release. Epoch 0 is the normal explicit form and triggers that path. It is a
+# top-level nfpm field, not an archlinux one.
+epoch: "0"
 
 # scripts section to ensure desktop database is updated after install
 scripts:

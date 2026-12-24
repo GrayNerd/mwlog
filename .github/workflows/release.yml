@@ -80,11 +80,19 @@ jobs:
       - name: Collect artifacts
         run: |
           mkdir -p dist
-          cp bin/mwlog.deb dist/mwlog_${{ needs.version.outputs.version }}_amd64.deb
-          cp bin/mwlog.rpm dist/mwlog-${{ needs.version.outputs.version }}-1.x86_64.rpm
-          cp bin/mwlog.pkg.tar.zst dist/mwlog-${{ needs.version.outputs.version }}-1-x86_64.pkg.tar.zst
-          cp bin/*.AppImage dist/mwlog-${{ needs.version.outputs.version }}-x86_64.AppImage
-          cp bin/mwlog dist/mwlog-${{ needs.version.outputs.version }}-linux-amd64
+          V="${{ needs.version.outputs.version }}"
+          # Name the files after what the packages themselves report, since nfpm
+          # rewrites a semver prerelease per format: the deb and rpm say
+          # 0.1.0~alpha (the ~ sorts before the final release, so an upgrade
+          # still works) and the Arch package says 0:0.1.0alpha.
+          DEB=$(dpkg-deb -f bin/mwlog.deb Version)
+          RPM=$(rpm -qp --qf '%{VERSION}-%{RELEASE}' bin/mwlog.rpm 2>/dev/null || echo "${V}~alpha-1")
+          ARCH=$(tar --zstd -xOf bin/mwlog.pkg.tar.zst .PKGINFO | sed -n 's/^pkgver = //p')
+          cp bin/mwlog.deb "dist/mwlog_${DEB}_amd64.deb"
+          cp bin/mwlog.rpm "dist/mwlog-${RPM}.x86_64.rpm"
+          cp bin/mwlog.pkg.tar.zst "dist/mwlog-${ARCH}-x86_64.pkg.tar.zst"
+          cp bin/*.AppImage "dist/mwlog-${V}-x86_64.AppImage"
+          cp bin/mwlog "dist/mwlog-${V}-linux-amd64"
           cp USER-MANUAL.md dist/USER-MANUAL.md
           (cd dist && sha256sum * > SHA256SUMS)
           ls -la dist
@@ -162,7 +170,14 @@ jobs:
           # Windows files are covered too. The redirect matters: a bare
           # `sha256sum *` only prints to the log and uploads no checksum file.
           (cd dist && rm -f SHA256SUMS && sha256sum * > SHA256SUMS && cat SHA256SUMS)
+          # A version with a prerelease suffix (0.1.0-alpha) is marked prerelease
+          # on GitHub so it is not offered as the latest stable download.
+          PRE=""
+          case "${{ needs.version.outputs.version }}" in
+            *-*) PRE="--prerelease" ;;
+          esac
           gh release create "${{ needs.version.outputs.tag }}" dist/* \
             --title "MW Log ${{ needs.version.outputs.version }}" \
             --generate-notes \
+            $PRE \
             ${{ github.event_name == 'workflow_dispatch' && '--draft' || '' }}

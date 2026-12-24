@@ -98,6 +98,78 @@ func readBuildConfig() (string, error) {
 	return string(data), nil
 }
 
+// The version is declared in three places that serve different consumers:
+// build/config.yml (the build assets and About window), licence.go (appVersion,
+// shown in About) and build/linux/nfpm/nfpm.yaml (the deb/rpm/Arch packages, read
+// directly by nfpm and NOT from config.yml). A release that updated one and not
+// the others would ship packages whose version disagrees with the app, so fail
+// when they drift.
+func TestAppVersionMatchesPackagingMetadata(t *testing.T) {
+	config, err := readBuildConfig()
+	if err != nil {
+		t.Skipf("build/config.yml not readable: %v", err)
+	}
+	if !strings.Contains(config, `version: "`+appVersion+`"`) {
+		t.Errorf("appVersion %q is not the version in build/config.yml", appVersion)
+	}
+
+	nfpm, err := os.ReadFile(filepath.Join("build", "linux", "nfpm", "nfpm.yaml"))
+	if err != nil {
+		t.Fatalf("could not read nfpm.yaml: %v", err)
+	}
+	if !strings.Contains(string(nfpm), `version: "`+appVersion+`"`) {
+		t.Errorf("appVersion %q is not the version in build/linux/nfpm/nfpm.yaml (nfpm does not read config.yml)", appVersion)
+	}
+}
+
+// A prerelease version must not leak into the Windows version resources: the
+// Win32 fixed file version, the assemblyIdentity and NSIS's VIProductVersion all
+// require digits only, and makensis aborts on "0.1.0-alpha.0". The numeric form
+// is derived by dropping the prerelease suffix.
+func TestWindowsVersionResourcesAreNumeric(t *testing.T) {
+	if !strings.Contains(appVersion, "-") {
+		t.Skipf("appVersion %q has no prerelease suffix to check", appVersion)
+	}
+
+	info, err := os.ReadFile(filepath.Join("build", "windows", "info.json"))
+	if err != nil {
+		t.Fatalf("could not read windows/info.json: %v", err)
+	}
+	manifest, err := os.ReadFile(filepath.Join("build", "windows", "wails.exe.manifest"))
+	if err != nil {
+		t.Fatalf("could not read wails.exe.manifest: %v", err)
+	}
+	nsis, err := os.ReadFile(filepath.Join("build", "windows", "nsis", "wails_tools.nsh"))
+	if err != nil {
+		t.Fatalf("could not read wails_tools.nsh: %v", err)
+	}
+
+	for name, data := range map[string][]byte{
+		"windows/info.json":            info,
+		"wails.exe.manifest":           manifest,
+		"windows/nsis/wails_tools.nsh": nsis,
+	} {
+		if strings.Contains(string(data), appVersion) {
+			t.Errorf("%s carries the prerelease version %q; it must use a numeric version", name, appVersion)
+		}
+	}
+
+	// The values that must be present instead: 4-part numeric for the Win32
+	// resources, which is the version with the suffix removed.
+	numeric := strings.SplitN(appVersion, "-", 2)[0]
+	for _, want := range []string{numeric} {
+		if !strings.Contains(string(info), want) {
+			t.Errorf("windows/info.json does not carry %q", want)
+		}
+		if !strings.Contains(string(manifest), want) {
+			t.Errorf("wails.exe.manifest does not carry %q", want)
+		}
+		if !strings.Contains(string(nsis), want) {
+			t.Errorf("wails_tools.nsh does not carry %q", want)
+		}
+	}
+}
+
 // The About window shows the repository address and opens it in the browser, so
 // the value has to be a real, absolute https URL on the project, not a leftover
 // placeholder that a user would find but could not usefully follow.

@@ -1,7 +1,12 @@
 .task
 bin
 node_modules
-frontend/dist
+# The built frontend. Everything is ignored except the placeholder page, which
+# is tracked so `go build ./...` and `go test ./...` work in a fresh clone (the
+# //go:embed all:frontend/dist in main.go needs at least one file, and an empty
+# directory cannot be committed). A real build overwrites the placeholder.
+frontend/dist/*
+!frontend/dist/index.html
 build/bin
 build/linux/appimage/build
 build/linux/appimage/*.AppImage

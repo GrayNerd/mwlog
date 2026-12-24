@@ -662,7 +662,14 @@ mwlog/
 1. Fork the repository and create a feature branch.
 2. Make your changes and build (`wails3 build` for production, or
    `wails3 build DEV=true` for development).
-3. Commit, push, and open a pull request.
+3. Run the tests with `wails3 task test` (Go and frontend, the same suites CI
+   runs). `go test ./...` on its own also works straight from a fresh clone — no
+   frontend build needed, because `frontend/dist/index.html` is a tracked
+   placeholder that `wails3 build` later overwrites.
+4. Commit, push, and open a pull request.
+
+CI runs on every pull request: Go vet, gofmt, `go test ./...`, a production-tag
+compile, and the frontend tests and build.
 
 ## License
 

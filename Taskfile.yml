@@ -44,6 +44,22 @@ tasks:
     cmds:
       - task: common:generate:bindings
 
+  test:
+    summary: Runs the Go and frontend unit tests
+    desc: |
+      Runs every test suite in one command, which is what CI runs. The Go tests
+      need neither a built frontend nor a network: frontend/dist ships a tracked
+      placeholder page so //go:embed resolves in a fresh clone, and go.sum is
+      committed, so nothing is tidied behind your back.
+    cmds:
+      - task: test:go
+      - task: test:frontend
+
+  test:go:
+    summary: Runs the Go unit tests
+    cmds:
+      - go test ./...
+
   test:frontend:
     summary: Runs the frontend unit tests (Node's built-in test runner)
     dir: frontend

@@ -313,6 +313,7 @@ preference, follow the same pattern (register in `main.go`, emit in
 go test ./...                      # Go unit tests
 go build ./...                     # backend compile (development variant)
 go build -tags production ./...   # production variant
+wails3 task test                   # Go + frontend tests in one command (same as CI)
 wails3 task generate:bindings      # after Go model/service changes
 cd frontend && npm run build      # Svelte/Vite build
 cd frontend && npm test           # frontend unit tests (node --test)
@@ -323,8 +324,29 @@ wails3 build                      # production binary in bin/
 `wails3 build` compiles with the `production` tag and uses the `mwlog` data
 directory; `wails3 build DEV=true` and `wails3 dev` use `mwlog-dev`.
 
+`go test ./...` and `go build ./...` work in a **fresh clone** with no frontend
+build first. That is deliberate: `main.go` embeds `frontend/dist` with
+`//go:embed`, which fails on a missing or empty directory, and git cannot store an
+empty directory. So `frontend/dist/index.html` is a tracked placeholder page
+(it explains that the frontend is unbuilt), and `.gitignore` ignores the rest of
+the folder. A real frontend build overwrites the placeholder.
+
+`task` itself is not installed here; `wails3` bundles its runner, so use
+`wails3 task <name>`.
+
 Bindings **must** be regenerated whenever an exported Go method or model
 changes; otherwise the typed JS layer and `eventdata.d.ts` drift.
+
+### CI
+
+`.github/workflows/ci.yml` runs on every push to `main` and every pull request:
+Go vet, gofmt, `go test ./...`, a production-tag compile, then the frontend tests
+and build. It installs the cgo dependencies the Linux backend needs (`gtk4` and
+`webkitgtk-6.0`, plus `x11`) because both go-sqlite3 and Wails compile C.
+
+One step exists only to protect the fresh-clone property: it fails the job if
+`frontend/dist/index.html` is not in the tree, because without it a clone cannot
+compile at all.
 
 ### Windows cross-compile (CGO)
 
@@ -431,10 +453,11 @@ objects fail to link with undefined `__ubsan_handle_*` symbols). Without
     app palette (panel background, themed buttons), which only works because
     `ol.css` supplies the geometry.
 11. All Go files are `gofmt`-clean; run `gofmt -w .` after editing.
-12. `bin/`, `frontend/dist/`, `node_modules/`, and the linuxdeploy/AppImage
-    scratch output (`build/linux/appimage/build`, `*.AppImage`, and the copied
-    binary/icon) are gitignored. The built binary and `bin/settings.json` are
-    local artifacts, not source.
+12. `bin/`, `node_modules/`, and the linuxdeploy/AppImage scratch output
+    (`build/linux/appimage/build`, `*.AppImage`, and the copied binary/icon) are
+    gitignored. The built binary and `bin/settings.json` are local artifacts, not
+    source. `frontend/dist` is ignored **except** `frontend/dist/index.html`, the
+    tracked placeholder that lets a fresh clone compile (see Build / verify).
 13. **Licence and About.** `LICENSE` is the MIT text and is the single source of
     truth: `licence.go` embeds it with `//go:embed` and hands it to the About
     window (`#about`, menu item **About MW Log**), so the permission notice

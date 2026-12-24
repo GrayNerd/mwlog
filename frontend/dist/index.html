@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<!--
+  Placeholder for an unbuilt tree.
+
+  This file is tracked so that `go build ./...` and `go test ./...` work in a
+  fresh clone: main.go embeds frontend/dist with //go:embed, which fails when the
+  directory is missing or empty, and git cannot store an empty directory. A real
+  frontend build (wails3 build, or npm run build in frontend/) overwrites it.
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MW Log - frontend not built</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #1a1a2e;
+        --fg: #eee;
+        --fg-dim: #a0a0a0;
+        --accent: #00d9ff;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        line-height: 1.5;
+      }
+      main {
+        max-width: 34rem;
+        padding: 2rem;
+      }
+      h1 {
+        margin: 0 0 0.5rem;
+        font-size: 1.35rem;
+      }
+      p {
+        margin: 0 0 0.75rem;
+        color: var(--fg-dim);
+      }
+      code {
+        padding: 0.15rem 0.4rem;
+        border-radius: 4px;
+        background: rgba(255, 255, 255, 0.08);
+        color: var(--accent);
+        font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>The MW Log frontend has not been built</h1>
+      <p>
+        This binary was compiled from a source tree whose
+        <code>frontend/dist</code> folder still held only the placeholder page.
+        The Go side built, so the program starts, but there is no interface to
+        show yet.
+      </p>
+      <p>Build the application properly, which builds the frontend first:</p>
+      <p><code>wails3 build</code></p>
+      <p>
+        When working in the source tree, <code>wails3 dev</code> runs the
+        frontend dev server instead.
+      </p>
+    </main>
+  </body>
+</html>

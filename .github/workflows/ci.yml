@@ -1,0 +1,77 @@
+# Build and test every push and pull request.
+#
+# The main job is the one that matters: it compiles and tests the Go side with
+# no build step in front of it. That is the situation a fresh clone is in, and
+# `go test ./...` used to fail there because main.go embeds frontend/dist with
+# //go:embed and the folder is gitignored. frontend/dist/index.html is now a
+# tracked placeholder page, and the "unbuilt tree" step below fails the job if
+# that ever regresses.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Go and frontend tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Both go-sqlite3 and the Wails Linux backend use cgo: gtk4 and
+      # webkitgtk-6.0 are the pkg-config packages the bindings ask for.
+      - name: Install cgo dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc libc6-dev pkg-config \
+            libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      # Catches the regression this placeholder exists for: if frontend/dist is
+      # not tracked, or holds no embeddable file, the Go side cannot build.
+      - name: Fail if the embed target is missing from the tree
+        run: |
+          test -f frontend/dist/index.html || {
+            echo "::error file=.gitignore::frontend/dist/index.html is not tracked, so a fresh clone cannot compile (main.go embeds frontend/dist)"
+            exit 1
+          }
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Check gofmt
+        run: test -z "$(gofmt -l . | grep -v node_modules)" || (gofmt -l . | grep -v node_modules; echo "::error::files need gofmt"; exit 1)
+
+      - name: Go tests
+        run: go test ./...
+
+      - name: Production compile
+        run: go build -tags production -o /dev/null .
+
+      - name: Frontend tests
+        working-directory: frontend
+        run: npm test
+
+      - name: Frontend build
+        working-directory: frontend
+        run: npm run build

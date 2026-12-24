@@ -56,9 +56,6 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - uses: arduino/setup-task@v2
-        with:
-          version: 3.x
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -66,6 +63,8 @@ jobs:
             gcc libc6-dev pkg-config \
             libgtk-4-dev libwebkitgtk-6.0-dev libx11-dev \
             libfuse2 file
+      # `task` is not installed: wails3 bundles the task runner, so
+      # `wails3 task <name>` is all that is needed (as in the local docs).
       - name: Install wails3
         run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
       - name: Build binary and frontend
@@ -111,9 +110,6 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - uses: arduino/setup-task@v2
-        with:
-          version: 3.x
       - name: Install wails3
         run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
       - name: Install NSIS

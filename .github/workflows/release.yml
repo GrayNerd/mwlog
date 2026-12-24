@@ -113,7 +113,17 @@ jobs:
       - name: Install wails3
         run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
       - name: Install NSIS
-        run: choco install nsis -y --no-progress
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress
+          # chocolatey does not put NSIS on PATH for later steps, so makensis is
+          # "executable file not found" when the installer task runs. Add it.
+          $nsis = Join-Path ${env:ProgramFiles(x86)} 'NSIS'
+          if (-not (Test-Path (Join-Path $nsis 'makensis.exe'))) {
+            $nsis = Join-Path $env:ProgramFiles 'NSIS'
+          }
+          $nsis | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          & (Join-Path $nsis 'makensis.exe') /VERSION
       - name: Build with cgo enabled
         run: wails3 build CGO_ENABLED=1
         env:

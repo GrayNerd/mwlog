@@ -93,8 +93,16 @@ jobs:
           # name anyway, so drop it (and guard the rest).
           ARCH_FILE="${ARCH#*:}"
           ARCH_FILE="${ARCH_FILE//:/_}"
-          cp bin/mwlog.deb "dist/mwlog_${DEB}_amd64.deb"
-          cp bin/mwlog.rpm "dist/mwlog-${RPM}.x86_64.rpm"
+          # GitHub rewrites "~" in asset names (it became "." on the v0.1.0-alpha
+          # release), so a deb/rpm whose version carries "~alpha" gets a filename
+          # that does not match the package inside. Use "_" in the file name and
+          # keep "~" in the package itself, which is the part apt/dnf compare.
+          # The package file names below are also what the download table in the
+          # release notes refers to.
+          DEB_FILE="${DEB//\\~/_}"
+          RPM_FILE="${RPM//\\~/_}"
+          cp bin/mwlog.deb "dist/mwlog_${DEB_FILE}_amd64.deb"
+          cp bin/mwlog.rpm "dist/mwlog-${RPM_FILE}.x86_64.rpm"
           cp bin/mwlog.pkg.tar.zst "dist/mwlog-${ARCH_FILE}-x86_64.pkg.tar.zst"
           cp bin/*.AppImage "dist/mwlog-${V}-x86_64.AppImage"
           cp bin/mwlog "dist/mwlog-${V}-linux-amd64"

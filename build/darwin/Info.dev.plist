@@ -11,7 +11,7 @@
 		<key>CFBundleIconName</key>
 		<string>appicon</string>
 		<key>CFBundleIdentifier</key>
-		<string>com.ken.mwlog</string>
+		<string>com.graynerd.mwlog</string>
 		<key>CFBundleName</key>
 		<string>MW Log</string>
 		<key>CFBundlePackageType</key>

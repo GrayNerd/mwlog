@@ -468,6 +468,27 @@ objects fail to link with undefined `__ubsan_handle_*` symbols). Without
     BSD-2-Clause, OSM ODbL and the rest) are listed in `thirdPartyCredits` and
     shown in the same window. Editing `frontend/package.json` metadata needs a
     matching `npm install --package-lock-only` so the lockfile root agrees.
+14. **The bundle identifier is `com.graynerd.mwlog`** (`info.productIdentifier`
+    in `build/config.yml`). It reaches four places: `CFBundleIdentifier` in
+    `build/darwin/Info.plist` and `Info.dev.plist`, the `assemblyIdentity` in
+    `build/windows/wails.exe.manifest` (compiled into the exe by
+    `wails3 generate syso`), and `<Identity Name>` / `<Application Id>` in the
+    MSIX manifests. It is metadata only:
+    - It does **not** affect the data directory. `appDataPath` uses
+      `gap.NewScope(gap.User, appDataScopeName())`, so the folder is
+      `<share>/mwlog` (or `mwlog-dev`) and changing the identifier never moves a
+      user's database. `TestAppDataPathUsesScopeNameOnly` fails if a
+      `NewVendorScope` switch ever leaks the id into the path.
+    - It does **not** affect Windows installs: the NSIS installer keys off
+      `INFO_COMPANYNAME`/`INFO_PRODUCTNAME` (install dir, shortcuts, uninstall
+      key, Publisher), and the manifest's only `dependentAssembly` is
+      Common-Controls.
+    - On macOS it is the LaunchServices identity, so changing it makes the app a
+      "different app" to Gatekeeper/TCC (permission grants are keyed on it) even
+      though `settings.json` and `mwlog.db` are untouched.
+    `companyName` ("ken") is deliberately separate: it names the installer
+    directory and uninstall registry key, so changing it would orphan an
+    existing install.
 
 ## Possible next steps
 

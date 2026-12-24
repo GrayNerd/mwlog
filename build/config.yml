@@ -7,7 +7,7 @@ version: '3'
 info:
   companyName: "ken" # The name of the company
   productName: "MW Log" # The name of the application
-  productIdentifier: "com.ken.mwlog" # The unique product identifier
+  productIdentifier: "com.graynerd.mwlog" # The unique product identifier
   description: "AM/MW Radio DX Logger" # The application description
   copyright: "(c) 2026, Kenneth W. Boyd" # Copyright text
   comments: "MW Log - a desktop application for logging medium wave (MW) radio contacts" # Comments

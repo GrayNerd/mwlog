@@ -8,27 +8,27 @@
         AllowPromptForPassword="false">
     </Settings>
     <Installer
-        Path="wails3-ref"
+        Path="mwlog"
         Arguments=""
-        InstallLocation="C:\Program Files\My Company\My Product">
+        InstallLocation="C:\Program Files\MW Log">
     </Installer>
     <PackageInformation
-        PackageName="My Product"
-        PackageDisplayName="My Product"
-        PublisherName="CN=My Company"
-        PublisherDisplayName="My Company"
+        PackageName="MW Log"
+        PackageDisplayName="MW Log"
+        PublisherName="CN=Kenneth W. Boyd"
+        PublisherDisplayName="Kenneth W. Boyd"
         Version="0.1.0.0"
-        PackageDescription="A wails3-ref application">
+        PackageDescription="AM/MW Radio DX Logger">
         <Capabilities>
             <Capability Name="runFullTrust" />
             
         </Capabilities>
         <Applications>
             <Application
-                Id="com.graynerd.wails3ref"
-                Description="A wails3-ref application"
-                DisplayName="My Product"
-                ExecutableName="wails3-ref"
+                Id="com.graynerd.mwlog"
+                Description="AM/MW Radio DX Logger"
+                DisplayName="MW Log"
+                ExecutableName="mwlog"
                 EntryPoint="Windows.FullTrustApplication">
                 
             </Application>
@@ -41,13 +41,13 @@
         </Dependencies>
         <Properties>
             <Framework>false</Framework>
-            <DisplayName>My Product</DisplayName>
-            <PublisherDisplayName>My Company</PublisherDisplayName>
-            <Description>A wails3-ref application</Description>
+            <DisplayName>MW Log</DisplayName>
+            <PublisherDisplayName>Kenneth W. Boyd</PublisherDisplayName>
+            <Description>AM/MW Radio DX Logger</Description>
             <Logo>Assets\AppIcon.png</Logo>
         </Properties>
     </PackageInformation>
-    <SaveLocation PackagePath="wails3-ref.msix" />
+    <SaveLocation PackagePath="mwlog.msix" />
     <PackageIntegrity>
         <CertificatePath></CertificatePath>
     </PackageIntegrity>

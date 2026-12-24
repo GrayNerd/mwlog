@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -34,6 +35,37 @@ func requireMissing(t *testing.T, path string) {
 		t.Errorf("expected %s not to exist, but it does", path)
 	} else if !os.IsNotExist(err) {
 		t.Errorf("unexpected error checking %s: %v", path, err)
+	}
+}
+
+// The per-user data directory is named by appDataScopeName, not by the bundle
+// identifier in build/config.yml. appDataPath resolves through gap.NewScope,
+// which joins only the scope type and the app name, so changing productIdentifier
+// (com.ken.mwlog -> com.graynerd.mwlog) must not move an existing install's data.
+// A switch to gap.NewVendorScope, or passing the identifier in, would silently
+// relocate everyone's database and settings; this test fails if that happens.
+func TestAppDataPathUsesScopeNameOnly(t *testing.T) {
+	path, err := appDataPath(logDatabaseFile)
+	if err != nil {
+		t.Fatalf("appDataPath returned an error: %v", err)
+	}
+
+	// The directory holding the file must be named after the scope, and the
+	// file must sit directly inside it.
+	dir := filepath.Dir(path)
+	if want := appDataScopeName(); filepath.Base(dir) != want {
+		t.Errorf("data directory = %q, want its last element to be %q", dir, want)
+	}
+	if base := filepath.Base(path); base != logDatabaseFile {
+		t.Errorf("data path = %q, want it to end in %q", path, logDatabaseFile)
+	}
+
+	// A reverse-DNS bundle id in the path means the identifier leaked into the
+	// data location; that would move everyone's data when it changes.
+	for _, part := range strings.Split(filepath.ToSlash(dir), "/") {
+		if strings.Contains(part, "com.ken") || strings.Contains(part, "com.graynerd") {
+			t.Fatalf("data directory %q contains a bundle identifier; the data path must not depend on productIdentifier", dir)
+		}
 	}
 }
 

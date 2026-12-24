@@ -159,8 +159,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # Recompute checksums over everything that will be published, so the
-          # Windows files are covered too.
-          (cd dist && rm -f SHA256SUMS && sha256sum *)
+          # Windows files are covered too. The redirect matters: a bare
+          # `sha256sum *` only prints to the log and uploads no checksum file.
+          (cd dist && rm -f SHA256SUMS && sha256sum * > SHA256SUMS && cat SHA256SUMS)
           gh release create "${{ needs.version.outputs.tag }}" dist/* \
             --title "MW Log ${{ needs.version.outputs.version }}" \
             --generate-notes \

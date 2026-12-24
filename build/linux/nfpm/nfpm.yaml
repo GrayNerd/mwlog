@@ -6,7 +6,7 @@
 name: "mwlog"
 arch: ${GOARCH}
 platform: "linux"
-version: "0.1.0-alpha"
+version: "0.1.1-alpha"
 section: "default"
 priority: "extra"
 maintainer: "Kenneth W. Boyd <the.other.ken@gmail.com>"

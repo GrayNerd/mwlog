@@ -142,6 +142,13 @@ tasks:
 
   create:msix:package:
     summary: Creates an MSIX package
+    desc: |
+      MSIX packaging is only used with `wails3 package FORMAT=msix`. The tool
+      reads identity (productIdentifier, companyName, productName) from
+      build/config.yml, so build/windows/msix/*.xml are not consulted: they are
+      leftover scaffolding from `wails3 init` and would only be used via
+      MANIFEST. Signing needs a real certificate whose subject matches
+      PUBLISHER (CN=...), otherwise the package installs only in developer mode.
     deps:
       - task: build
         vars:
@@ -149,18 +156,20 @@ tasks:
     cmds:
       - |-
         wails3 tool msix \
-          --config "{{.ROOT_DIR}}/wails.json" \
+          --config "{{.ROOT_DIR}}/build/config.yml" \
           --name "{{.APP_NAME}}" \
           --executable "{{.ROOT_DIR}}/{{.BIN_DIR}}/{{.APP_NAME}}.exe" \
           --arch "{{.ARCH}}" \
           --out "{{.ROOT_DIR}}/{{.BIN_DIR}}/{{.APP_NAME}}-{{.ARCH}}.msix" \
           {{if .CERT_PATH}}--cert "{{.CERT_PATH}}"{{end}} \
           {{if .PUBLISHER}}--publisher "{{.PUBLISHER}}"{{end}} \
+          {{if .MANIFEST}}--manifest "{{.MANIFEST}}"{{end}} \
           {{if .USE_MSIX_TOOL}}--use-msix-tool{{else}}--use-makeappx{{end}}
     vars:
       ARCH: '{{.ARCH | default ARCH}}'
       CERT_PATH: '{{.CERT_PATH | default ""}}'
       PUBLISHER: '{{.PUBLISHER | default ""}}'
+      MANIFEST: '{{.MANIFEST | default ""}}'
       USE_MSIX_TOOL: '{{.USE_MSIX_TOOL | default "false"}}'
 
   install:msix:tools:

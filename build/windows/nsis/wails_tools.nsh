@@ -8,7 +8,7 @@
     !define INFO_PROJECTNAME "mwlog"
 !endif
 !ifndef INFO_COMPANYNAME
-    !define INFO_COMPANYNAME "ken"
+    !define INFO_COMPANYNAME "GrayNerd"
 !endif
 !ifndef INFO_PRODUCTNAME
     !define INFO_PRODUCTNAME "MW Log"

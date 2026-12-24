@@ -490,9 +490,32 @@ objects fail to link with undefined `__ubsan_handle_*` symbols). Without
     - On macOS it is the LaunchServices identity, so changing it makes the app a
       "different app" to Gatekeeper/TCC (permission grants are keyed on it) even
       though `settings.json` and `mwlog.db` are untouched.
-    `companyName` ("ken") is deliberately separate: it names the installer
-    directory and uninstall registry key, so changing it would orphan an
-    existing install.
+    `companyName` ("GrayNerd") is a separate value: it names the Windows
+    installer directory (`$PROGRAMFILES64\GrayNerd\MW Log`), the uninstall
+    registry key (`…\Uninstall\GrayNerdMW Log`), the `Publisher` value, the
+    Windows `CompanyName` resource, the nfpm `vendor` field and the MSIX
+    `<PublisherDisplayName>`. It was changed from the old "ken" after confirming
+    no releases or tags existed, so no install could be orphaned; changing it
+    again once installers have shipped would leave the old directory and
+    uninstall entry behind.
+15. **Windows packaging (NSIS and MSIX).** `wails3 package` builds NSIS by
+    default; `FORMAT=msix` switches to MSIX. Both read their identity from
+    `build/config.yml`, so there is nothing to edit per format.
+    - `build/windows/nsis/wails_tools.nsh` and `build/windows/info.json` are
+      **generated** ("DO NOT EDIT"): `wails3 task common:update:build-assets`
+      rewrites them, and it also pulls in unrelated template drift (it recreates
+      `build/ios/`, adds WebView2 guards, changes the `info.json` locale key). If
+      you only need a value change, edit the generated line directly and leave
+      the rest alone.
+    - `build/windows/msix/app_manifest.xml` and `template.xml` are **not read by
+      the build**. `wails3 tool msix` generates `AppxManifest.xml` from
+      `build/config.yml` plus `--publisher`, and only uses `build/` templates when
+      `MANIFEST` is passed (the Taskfile now forwards it). The committed copies
+      have been pointed at MW Log's identity so they are not misleading, but they
+      remain inert scaffolding from `wails3 init`.
+    - MSIX signing needs a certificate whose subject matches the `PUBLISHER`
+      (`CN=…`) used for the package; otherwise it only installs in developer
+      mode. Nothing is signed in this repository today.
 
 ## Possible next steps
 

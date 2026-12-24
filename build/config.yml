@@ -5,7 +5,7 @@ version: '3'
 
 # This information is used to generate the build assets.
 info:
-  companyName: "ken" # The name of the company
+  companyName: "GrayNerd" # The name of the company
   productName: "MW Log" # The name of the application
   productIdentifier: "com.graynerd.mwlog" # The unique product identifier
   description: "AM/MW Radio DX Logger" # The application description
